@@ -1,0 +1,1875 @@
+{
+ "type": "FeatureCollection",
+ "_note": "Historical persons with full biographies. Each Point.geometry is the birthplace; properties.deathPlace is the death lat/lon. properties.timeline is a chronological list of life events.",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Qin Shi Huang",
+    "altName": "秦始皇 (Ying Zheng)",
+    "birthYear": -259,
+    "deathYear": -210,
+    "deathPlace": [
+     114.5,
+     37.1
+    ],
+    "civ": "Han Dynasty",
+    "wikipedia": "https://en.wikipedia.org/wiki/Qin_Shi_Huang",
+    "keywords": [
+     "Qin dynasty",
+     "China",
+     "Great Wall",
+     "Terracotta Army",
+     "Legalism",
+     "first emperor",
+     "Han Dynasty"
+    ],
+    "description": "Ying Zheng, later Qin Shi Huang ('First Emperor of Qin'), unified the Warring States into the first centralised Chinese empire in 221 BCE. Ascending to the Qin throne at age 13, he crushed the six rival states by 221 BCE, abolished feudalism, standardised the script, currency, weights and axle widths, and began construction of the Great Wall by connecting existing northern walls. His rule was harsh — Confucian scholars were reportedly executed and books burned — but his reforms defined the shape of the Chinese state for two millennia. He died on tour searching for an elixir of immortality; his tomb near Xi'an contains the Terracotta Army of over 8,000 life-size soldiers.",
+    "timeline": [
+     {
+      "year": -259,
+      "text": "Born in Handan, capital of the state of Zhao, as Ying Zheng, hostage prince of Qin."
+     },
+     {
+      "year": -246,
+      "text": "Becomes king of Qin at age 13; Lü Buwei serves as regent."
+     },
+     {
+      "year": -238,
+      "text": "Comes of age; purges Lü Buwei and the queen dowager's faction, taking direct rule."
+     },
+     {
+      "year": -230,
+      "text": "Begins the conquest of the six rival states, starting with Han."
+     },
+     {
+      "year": -221,
+      "text": "Defeats Qi, the last rival state; unifies China. Proclaims himself Shi Huangdi — 'First Sovereign Emperor'."
+     },
+     {
+      "year": -220,
+      "text": "Standardises the script, currency, weights, measures and axle-widths across the empire."
+     },
+     {
+      "year": -215,
+      "text": "Begins linking earlier northern walls into what becomes the Great Wall of China."
+     },
+     {
+      "year": -213,
+      "text": "Prime minister Li Si orders the burning of books critical of Qin rule."
+     },
+     {
+      "year": -210,
+      "text": "Dies on the road during his fifth imperial tour; his death is concealed for weeks. Buried near modern Xi'an with the Terracotta Army."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.49,
+     36.61
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Alexander the Great",
+    "altName": "Ἀλέξανδρος",
+    "birthYear": -356,
+    "deathYear": -323,
+    "deathPlace": [
+     44.42,
+     32.54
+    ],
+    "civ": "Macedonian Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Alexander_the_Great",
+    "keywords": [
+     "Macedonian Empire",
+     "Achaemenid Persia",
+     "Hellenistic",
+     "Aristotle",
+     "conquest",
+     "Babylon"
+    ],
+    "description": "Alexander III of Macedon became king at age 20 after his father Philip II's assassination. In just twelve years he built the largest empire the ancient world had yet seen, defeating the Persian king Darius III at Issus and Gaugamela, conquering Egypt where he founded Alexandria, and pushing as far as the Indus. Trained in his youth by Aristotle, he spread Greek culture across three continents, launching the Hellenistic age. He died at 32 in Babylon of a fever, with no clear successor; his empire fragmented among his generals within a decade.",
+    "timeline": [
+     {
+      "year": -356,
+      "text": "Born in Pella, capital of Macedon, to King Philip II and Olympias."
+     },
+     {
+      "year": -343,
+      "text": "Aristotle becomes his tutor, teaching him philosophy, literature, and science."
+     },
+     {
+      "year": -338,
+      "text": "At 18 commands the cavalry at Chaeronea, decisively defeating Athens and Thebes."
+     },
+     {
+      "year": -336,
+      "text": "Philip II is assassinated; Alexander becomes king of Macedon at 20."
+     },
+     {
+      "year": -334,
+      "text": "Crosses the Hellespont into Asia with 40,000 troops; wins the Battle of the Granicus."
+     },
+     {
+      "year": -333,
+      "text": "Defeats Darius III at Issus."
+     },
+     {
+      "year": -332,
+      "text": "Conquers Egypt and founds Alexandria."
+     },
+     {
+      "year": -331,
+      "text": "Decisive victory over Persia at Gaugamela."
+     },
+     {
+      "year": -326,
+      "text": "Battle of the Hydaspes against King Porus in the Punjab; his army refuses to march further east."
+     },
+     {
+      "year": -323,
+      "text": "Dies of fever in Nebuchadnezzar's palace in Babylon, aged 32."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     22.52,
+     40.75
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Julius Caesar",
+    "altName": "Gaius Iulius Caesar",
+    "birthYear": -100,
+    "deathYear": -44,
+    "deathPlace": [
+     12.48,
+     41.9
+    ],
+    "civ": "Roman Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Julius_Caesar",
+    "keywords": [
+     "Roman Empire",
+     "Republic",
+     "Gallic Wars",
+     "Cleopatra",
+     "Ides of March",
+     "Rubicon"
+    ],
+    "description": "Roman general, statesman, and author who played a critical role in the end of the Roman Republic. Rose through the cursus honorum via military successes in Hispania and then the conquest of Gaul (58-50 BCE), which he documented in the Commentarii de Bello Gallico. Crossed the Rubicon in 49 BCE, starting civil war against Pompey. Defeated Pompey at Pharsalus, was proclaimed dictator perpetuo, and pursued reforms including the Julian calendar. Assassinated on the Ides of March 44 BCE by a conspiracy of senators fearing tyranny.",
+    "timeline": [
+     {
+      "year": -100,
+      "text": "Born in Rome into a patrician family of declining fortune."
+     },
+     {
+      "year": -60,
+      "text": "Forms the First Triumvirate with Pompey and Crassus."
+     },
+     {
+      "year": -58,
+      "text": "Begins the Gallic Wars; over eight years conquers all of Gaul."
+     },
+     {
+      "year": -55,
+      "text": "First expeditions to Britain and across the Rhine."
+     },
+     {
+      "year": -49,
+      "text": "Crosses the Rubicon with the 13th Legion, saying 'alea iacta est'."
+     },
+     {
+      "year": -48,
+      "text": "Defeats Pompey at Pharsalus; meets Cleopatra in Egypt."
+     },
+     {
+      "year": -46,
+      "text": "Introduces the Julian calendar."
+     },
+     {
+      "year": -44,
+      "text": "Assassinated in the Senate on the Ides of March by Brutus, Cassius and other senators."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.48,
+     41.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Augustus",
+    "altName": "Gaius Octavius / Imperator Caesar Divi Filius Augustus",
+    "birthYear": -63,
+    "deathYear": 14,
+    "deathPlace": [
+     14.36,
+     40.79
+    ],
+    "civ": "Roman Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Augustus",
+    "keywords": [
+     "Roman Empire",
+     "Principate",
+     "Pax Romana",
+     "Mark Antony",
+     "Cleopatra",
+     "Actium"
+    ],
+    "description": "Grand-nephew and adopted heir of Julius Caesar; founder of the Roman Empire and its first emperor. Formed the Second Triumvirate with Mark Antony and Lepidus, defeated Caesar's assassins at Philippi, then eliminated Antony and Cleopatra at Actium (31 BCE). Consolidated power under the fiction of restoring the Republic, receiving the title Augustus in 27 BCE. Reigned 41 years, presiding over the Pax Romana — an era of peace and prosperity that reshaped the Mediterranean.",
+    "timeline": [
+     {
+      "year": -63,
+      "text": "Born Gaius Octavius in Rome."
+     },
+     {
+      "year": -44,
+      "text": "Named heir in Caesar's will; arrives in Rome aged 18."
+     },
+     {
+      "year": -42,
+      "text": "Defeats Brutus and Cassius at Philippi."
+     },
+     {
+      "year": -31,
+      "text": "Defeats Antony and Cleopatra at the Battle of Actium."
+     },
+     {
+      "year": -27,
+      "text": "The Senate grants him the title Augustus; the Principate begins."
+     },
+     {
+      "year": -19,
+      "text": "Virgil dies leaving the Aeneid, commissioned under Augustus."
+     },
+     {
+      "year": 9,
+      "text": "Loses three legions at the Teutoburg Forest — a permanent limit on Roman expansion."
+     },
+     {
+      "year": 14,
+      "text": "Dies in Nola aged 75; succeeded by Tiberius."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.48,
+     41.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Cyrus the Great",
+    "altName": "Kūruš (کوروش)",
+    "birthYear": -600,
+    "deathYear": -530,
+    "deathPlace": [
+     60.0,
+     40.0
+    ],
+    "civ": "Achaemenid Persia",
+    "wikipedia": "https://en.wikipedia.org/wiki/Cyrus_the_Great",
+    "keywords": [
+     "Achaemenid Persia",
+     "Persia",
+     "Iran",
+     "tolerance",
+     "Babylon",
+     "Cyrus Cylinder"
+    ],
+    "description": "Founder of the Achaemenid Empire — the largest the world had yet seen. Overthrew the Median king Astyages around 550 BCE, then defeated Croesus of Lydia (546) and captured Babylon (539). Famous for religious tolerance, permitting exiled Jews to return to Jerusalem and rebuild the Temple. The 'Cyrus Cylinder' is sometimes cited as an early human-rights charter.",
+    "timeline": [
+     {
+      "year": -600,
+      "text": "Born, probably in Anshan (modern Fars, Iran)."
+     },
+     {
+      "year": -559,
+      "text": "Becomes king of the small kingdom of Anshan."
+     },
+     {
+      "year": -550,
+      "text": "Defeats his overlord Astyages of Media; founds the Achaemenid Empire."
+     },
+     {
+      "year": -546,
+      "text": "Defeats Croesus of Lydia at the Battle of Thymbra."
+     },
+     {
+      "year": -539,
+      "text": "Enters Babylon peacefully; issues the Cyrus Cylinder."
+     },
+     {
+      "year": -530,
+      "text": "Dies fighting the Massagetae in Central Asia."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     53.1,
+     30.2
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ashoka",
+    "altName": "Aśoka Maurya (अशोक)",
+    "birthYear": -304,
+    "deathYear": -232,
+    "deathPlace": [
+     85.1,
+     25.6
+    ],
+    "civ": "Maurya Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Ashoka",
+    "keywords": [
+     "Maurya Empire",
+     "India",
+     "Buddhism",
+     "Kalinga",
+     "edicts",
+     "nonviolence"
+    ],
+    "description": "Third emperor of the Maurya dynasty and one of India's most influential rulers. After a bloody war of expansion in Kalinga (~261 BCE) that killed hundreds of thousands, Ashoka renounced violent conquest, converted to Buddhism, and dispatched missionaries as far as the Hellenistic kingdoms and Sri Lanka. His edicts, inscribed on pillars and rocks across the subcontinent, promote dharma, tolerance, and the welfare of subjects.",
+    "timeline": [
+     {
+      "year": -304,
+      "text": "Born, likely in Pataliputra (modern Patna)."
+     },
+     {
+      "year": -268,
+      "text": "Becomes emperor after a war of succession."
+     },
+     {
+      "year": -261,
+      "text": "Conquest of Kalinga; over 100,000 dead. Ashoka is remorseful."
+     },
+     {
+      "year": -260,
+      "text": "Converts to Buddhism; begins the great Edicts of Ashoka."
+     },
+     {
+      "year": -250,
+      "text": "Dispatches Buddhist missions across Asia and Egypt."
+     },
+     {
+      "year": -232,
+      "text": "Dies. The Mauryan Empire declines within decades."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     85.1,
+     25.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Genghis Khan",
+    "altName": "Temüjin (Чингис хаан)",
+    "birthYear": 1162,
+    "deathYear": 1227,
+    "deathPlace": [
+     106.0,
+     39.0
+    ],
+    "civ": "Mongol Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Genghis_Khan",
+    "keywords": [
+     "Mongol Empire",
+     "Steppe",
+     "Khwarazmian",
+     "conquest",
+     "Karakorum"
+    ],
+    "description": "Born Temüjin, unified the warring Mongol tribes and founded the Mongol Empire — the largest contiguous land empire in history. Waged campaigns against the Jin dynasty of northern China, the Khwarazmian Empire in Central Asia, and beyond. Died in 1227 during a campaign against the Western Xia; his empire was divided among his sons and grandsons and continued to expand for another 30 years.",
+    "timeline": [
+     {
+      "year": 1162,
+      "text": "Born Temüjin on the Mongolian steppe."
+     },
+     {
+      "year": 1206,
+      "text": "Proclaimed Genghis Khan at a great kurultai; unifies the Mongol tribes."
+     },
+     {
+      "year": 1215,
+      "text": "Captures Zhongdu (modern Beijing) from the Jin dynasty."
+     },
+     {
+      "year": 1219,
+      "text": "Invades the Khwarazmian Empire, sacking Samarkand and Bukhara."
+     },
+     {
+      "year": 1227,
+      "text": "Dies during the campaign against the Western Xia."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.0,
+     47.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Confucius",
+    "altName": "孔子 (Kǒngzǐ)",
+    "birthYear": -551,
+    "deathYear": -479,
+    "deathPlace": [
+     117.0,
+     35.6
+    ],
+    "civ": "Han Dynasty",
+    "wikipedia": "https://en.wikipedia.org/wiki/Confucius",
+    "keywords": [
+     "China",
+     "philosophy",
+     "Analects",
+     "Lu",
+     "virtue",
+     "Han Dynasty",
+     "Tang Dynasty"
+    ],
+    "description": "Chinese philosopher whose teachings on personal virtue, social harmony, and just government became the foundation of East Asian ethics for two millennia. Lived during the tumultuous Spring and Autumn period; wandered from state to state seeking a ruler willing to implement his ideas. His disciples compiled the Analects, one of the most influential texts in world history.",
+    "timeline": [
+     {
+      "year": -551,
+      "text": "Born in the state of Lu (modern Shandong)."
+     },
+     {
+      "year": -501,
+      "text": "Serves briefly as a magistrate in Lu."
+     },
+     {
+      "year": -497,
+      "text": "Leaves Lu and begins his fourteen years of wandering."
+     },
+     {
+      "year": -484,
+      "text": "Returns to Lu and devotes himself to teaching and editing the classics."
+     },
+     {
+      "year": -479,
+      "text": "Dies in Lu, aged 72. His disciples record his teachings."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     117.0,
+     35.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Siddhartha Gautama (the Buddha)",
+    "altName": "बुद्ध",
+    "birthYear": -563,
+    "deathYear": -483,
+    "deathPlace": [
+     83.9,
+     27.5
+    ],
+    "civ": "Maurya Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Gautama_Buddha",
+    "keywords": [
+     "Buddhism",
+     "India",
+     "dharma",
+     "enlightenment",
+     "Bodh Gaya",
+     "Nirvana"
+    ],
+    "description": "Founder of Buddhism. Born a prince of the Shakya clan in the Himalayan foothills; renounced his palace at 29 after encountering the 'four sights' of old age, sickness, death, and asceticism. After six years of seeking, attained enlightenment under a pipal tree in Bodh Gaya. Taught the Middle Way, Four Noble Truths, and Noble Eightfold Path for 45 years, forming the sangha that spread across Asia.",
+    "timeline": [
+     {
+      "year": -563,
+      "text": "Born in Lumbini, in the Shakya kingdom (modern Nepal border)."
+     },
+     {
+      "year": -534,
+      "text": "Great Renunciation: leaves palace, wife, and infant son to seek truth."
+     },
+     {
+      "year": -528,
+      "text": "Attains enlightenment under the Bodhi tree in Bodh Gaya."
+     },
+     {
+      "year": -527,
+      "text": "First sermon at Sarnath — the 'Turning of the Wheel of Dharma'."
+     },
+     {
+      "year": -483,
+      "text": "Attains Parinirvana at Kushinagar, aged 80."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     83.28,
+     27.48
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Cleopatra VII",
+    "altName": "Cleopatra Thea Philopator",
+    "birthYear": -69,
+    "deathYear": -30,
+    "deathPlace": [
+     29.9,
+     31.2
+    ],
+    "civ": "Roman Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Cleopatra",
+    "keywords": [
+     "Ptolemaic",
+     "Egypt",
+     "Julius Caesar",
+     "Mark Antony",
+     "Actium",
+     "Alexandria"
+    ],
+    "description": "Last active pharaoh of Ptolemaic Egypt. Ruled jointly with her father and later her brothers before allying with Julius Caesar to consolidate power. After Caesar's assassination she allied with (and married) Mark Antony against Octavian. Their defeat at Actium (31 BCE) and subsequent suicides ended Ptolemaic Egypt, which became a Roman province.",
+    "timeline": [
+     {
+      "year": -69,
+      "text": "Born in Alexandria, daughter of Ptolemy XII."
+     },
+     {
+      "year": -51,
+      "text": "Becomes co-ruler with her brother-husband Ptolemy XIII."
+     },
+     {
+      "year": -48,
+      "text": "Meets Julius Caesar in Alexandria."
+     },
+     {
+      "year": -47,
+      "text": "Bears Caesar a son, Caesarion."
+     },
+     {
+      "year": -41,
+      "text": "Meets Mark Antony at Tarsus."
+     },
+     {
+      "year": -31,
+      "text": "Defeated with Antony at the Battle of Actium."
+     },
+     {
+      "year": -30,
+      "text": "Dies by asp bite (traditionally) in Alexandria, aged 39. Egypt becomes Roman."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     29.9,
+     31.2
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Constantine the Great",
+    "altName": "Flavius Valerius Aurelius Constantinus",
+    "birthYear": 272,
+    "deathYear": 337,
+    "deathPlace": [
+     28.95,
+     41.0
+    ],
+    "civ": "Roman Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Constantine_the_Great",
+    "keywords": [
+     "Roman Empire",
+     "Byzantine Empire",
+     "Christianity",
+     "Milvian Bridge",
+     "Constantinople"
+    ],
+    "description": "Reunified the fragmented Roman Empire, legalised Christianity via the Edict of Milan (313), and moved the imperial capital from Rome to Byzantium — renamed Constantinople — in 330. Convened the Council of Nicaea (325) which formulated the Nicene Creed. Baptised on his deathbed.",
+    "timeline": [
+     {
+      "year": 272,
+      "text": "Born in Naissus (modern Niš, Serbia)."
+     },
+     {
+      "year": 306,
+      "text": "Proclaimed emperor by his troops at York after his father's death."
+     },
+     {
+      "year": 312,
+      "text": "Wins the Battle of the Milvian Bridge; sees a vision of the cross."
+     },
+     {
+      "year": 313,
+      "text": "Edict of Milan grants tolerance to Christians throughout the empire."
+     },
+     {
+      "year": 325,
+      "text": "Convenes the First Council of Nicaea."
+     },
+     {
+      "year": 330,
+      "text": "Founds Constantinople as the new capital."
+     },
+     {
+      "year": 337,
+      "text": "Dies at Nicomedia; baptised on his deathbed."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     21.9,
+     43.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Suleiman the Magnificent",
+    "altName": "Kanuni Sultan Süleyman (قانونى سلطان سليمان)",
+    "birthYear": 1494,
+    "deathYear": 1566,
+    "deathPlace": [
+     17.3,
+     46.1
+    ],
+    "civ": "Ottoman Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Suleiman_the_Magnificent",
+    "keywords": [
+     "Ottoman Empire",
+     "Kanuni",
+     "Hungary",
+     "Vienna",
+     "Barbarossa",
+     "harem"
+    ],
+    "description": "Longest-reigning Ottoman sultan (46 years) and presided over the empire's political, military, and economic peak. Conquered Belgrade and Rhodes, defeated the Hungarian king at Mohács (1526), besieged Vienna (1529), and made the Ottoman navy the dominant force in the Mediterranean under Barbarossa. Codified Ottoman law (the Kanuns) — hence his Turkish epithet 'Kanuni' (the Lawgiver).",
+    "timeline": [
+     {
+      "year": 1494,
+      "text": "Born in Trabzon, son of Selim I."
+     },
+     {
+      "year": 1520,
+      "text": "Becomes sultan at age 26."
+     },
+     {
+      "year": 1521,
+      "text": "Captures Belgrade."
+     },
+     {
+      "year": 1522,
+      "text": "Takes Rhodes from the Knights Hospitaller."
+     },
+     {
+      "year": 1526,
+      "text": "Crushes Hungary at Mohács."
+     },
+     {
+      "year": 1529,
+      "text": "Besieges Vienna unsuccessfully."
+     },
+     {
+      "year": 1538,
+      "text": "Barbarossa's fleet wins the Battle of Preveza."
+     },
+     {
+      "year": 1566,
+      "text": "Dies during the siege of Szigetvár, aged 71."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     39.7,
+     41.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Peter the Great",
+    "altName": "Пётр I Алексеевич",
+    "birthYear": 1672,
+    "deathYear": 1725,
+    "deathPlace": [
+     30.3,
+     59.9
+    ],
+    "civ": "Russian Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Peter_the_Great",
+    "keywords": [
+     "Russian Empire",
+     "Westernisation",
+     "St. Petersburg",
+     "Sweden",
+     "Great Northern War",
+     "navy"
+    ],
+    "description": "Tsar and later first Emperor of Russia. Modernised Russia along Western European lines: sent nobles abroad, built a navy from nothing, founded St Petersburg (1703) as a 'window on the west', and reformed the calendar, army, church, and administration. Defeated Sweden in the Great Northern War, elevating Russia to a major European power.",
+    "timeline": [
+     {
+      "year": 1672,
+      "text": "Born in Moscow."
+     },
+     {
+      "year": 1682,
+      "text": "Becomes co-tsar at age 10 with his half-brother Ivan V."
+     },
+     {
+      "year": 1697,
+      "text": "Undertakes the 'Grand Embassy' — an 18-month tour of Western Europe."
+     },
+     {
+      "year": 1700,
+      "text": "Great Northern War against Sweden begins."
+     },
+     {
+      "year": 1703,
+      "text": "Founds Saint Petersburg on the Baltic."
+     },
+     {
+      "year": 1709,
+      "text": "Defeats Charles XII of Sweden at Poltava."
+     },
+     {
+      "year": 1721,
+      "text": "Proclaimed 'Emperor of All Russia'; Great Northern War ends."
+     },
+     {
+      "year": 1725,
+      "text": "Dies in St Petersburg aged 52."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     37.6,
+     55.75
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Napoleon Bonaparte",
+    "altName": "Napoleone Buonaparte",
+    "birthYear": 1769,
+    "deathYear": 1821,
+    "deathPlace": [
+     -5.72,
+     -15.94
+    ],
+    "civ": "British Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Napoleon",
+    "keywords": [
+     "France",
+     "Napoleonic Code",
+     "Waterloo",
+     "Russian Empire",
+     "British Empire",
+     "Egypt"
+    ],
+    "description": "Corsican-born French military and political leader; rose during the French Revolution, seized power in 1799, and crowned himself Emperor in 1804. His campaigns dominated Europe for a decade; his Napoleonic Code became the model for civil law in much of the world. Invaded Russia in 1812 with disastrous losses; defeated at Leipzig (1813) and finally at Waterloo (1815). Exiled to Saint Helena in the South Atlantic, where he died in 1821.",
+    "timeline": [
+     {
+      "year": 1769,
+      "text": "Born in Ajaccio, Corsica."
+     },
+     {
+      "year": 1793,
+      "text": "Distinguishes himself at the siege of Toulon."
+     },
+     {
+      "year": 1799,
+      "text": "Coup of 18 Brumaire; becomes First Consul."
+     },
+     {
+      "year": 1804,
+      "text": "Crowns himself Emperor of the French in Notre-Dame."
+     },
+     {
+      "year": 1805,
+      "text": "Victory at Austerlitz — 'the sun of Austerlitz'."
+     },
+     {
+      "year": 1812,
+      "text": "Invades Russia; catastrophic retreat from Moscow."
+     },
+     {
+      "year": 1814,
+      "text": "Abdicates; exiled to Elba."
+     },
+     {
+      "year": 1815,
+      "text": "Hundred Days ending in defeat at Waterloo."
+     },
+     {
+      "year": 1821,
+      "text": "Dies on Saint Helena aged 51."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     8.74,
+     41.93
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Kublai Khan",
+    "altName": "忽必烈 (Хубилай хаан)",
+    "birthYear": 1215,
+    "deathYear": 1294,
+    "deathPlace": [
+     116.4,
+     39.9
+    ],
+    "civ": "Mongol Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Kublai_Khan",
+    "keywords": [
+     "Mongol Empire",
+     "Yuan Dynasty",
+     "China",
+     "Marco Polo",
+     "Beijing",
+     "Japan"
+    ],
+    "description": "Grandson of Genghis Khan; fifth Great Khan of the Mongol Empire and founder of the Yuan dynasty in China (1271). Completed the conquest of Song China, moved his capital to Khanbaliq (modern Beijing), and hosted Marco Polo at his court. Twice attempted (and failed) to invade Japan.",
+    "timeline": [
+     {
+      "year": 1215,
+      "text": "Born in Mongolia."
+     },
+     {
+      "year": 1260,
+      "text": "Proclaimed Great Khan after his brother Möngke's death."
+     },
+     {
+      "year": 1271,
+      "text": "Founds the Yuan dynasty in China."
+     },
+     {
+      "year": 1274,
+      "text": "First failed invasion of Japan (repelled by the kamikaze)."
+     },
+     {
+      "year": 1279,
+      "text": "Defeats the Southern Song; unites all of China under Mongol rule."
+     },
+     {
+      "year": 1294,
+      "text": "Dies in Khanbaliq aged 78."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.0,
+     47.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Mahatma Gandhi",
+    "altName": "मोहनदास करमचन्द गान्धी",
+    "birthYear": 1869,
+    "deathYear": 1948,
+    "deathPlace": [
+     77.2,
+     28.6
+    ],
+    "civ": "British Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Mahatma_Gandhi",
+    "keywords": [
+     "India",
+     "British Empire",
+     "independence",
+     "nonviolence",
+     "salt march",
+     "partition"
+    ],
+    "description": "Indian lawyer and anti-colonial nationalist who led the Indian independence movement against British rule through nonviolent civil disobedience. Developed the philosophy of satyagraha ('truth-force'); led the Salt March (1930) and Quit India Movement (1942). His work helped end the British Raj in 1947; assassinated by a Hindu nationalist in 1948, months after independence.",
+    "timeline": [
+     {
+      "year": 1869,
+      "text": "Born in Porbandar, Gujarat."
+     },
+     {
+      "year": 1893,
+      "text": "Moves to South Africa; develops satyagraha over 21 years."
+     },
+     {
+      "year": 1915,
+      "text": "Returns to India; joins the Indian National Congress."
+     },
+     {
+      "year": 1930,
+      "text": "Leads the 240-mile Salt March defying the British salt monopoly."
+     },
+     {
+      "year": 1942,
+      "text": "Launches the Quit India Movement; imprisoned."
+     },
+     {
+      "year": 1947,
+      "text": "India and Pakistan gain independence; partition violence."
+     },
+     {
+      "year": 1948,
+      "text": "Assassinated in New Delhi."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.6,
+     21.65
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Hannibal",
+    "altName": "Hannibal Barca",
+    "birthYear": -247,
+    "deathYear": -183,
+    "deathPlace": [
+     29.5,
+     40.75
+    ],
+    "civ": "",
+    "wikipedia": "https://en.wikipedia.org/wiki/Hannibal",
+    "keywords": [
+     "Carthage",
+     "Punic Wars",
+     "Rome",
+     "Cannae",
+     "Alps"
+    ],
+    "description": "Hannibal Barca, Carthage's greatest general, carried the Second Punic War into Italy itself. His crossing of the Alps with war elephants and his double envelopment at Cannae are still studied in every military academy; yet Rome's refusal to break, and its counterstrike in Africa, doomed his cause. Exiled after the war, he advised eastern kings against Rome until, cornered, he took poison.",
+    "timeline": [
+     {
+      "year": -247,
+      "text": "Born in Carthage, son of the general Hamilcar Barca, who makes him swear eternal enmity to Rome."
+     },
+     {
+      "year": -221,
+      "text": "Takes command of Carthaginian forces in Iberia."
+     },
+     {
+      "year": -218,
+      "text": "Crosses the Alps into Italy with elephants; wins at Trebia."
+     },
+     {
+      "year": -216,
+      "text": "Destroys the Roman army at Cannae, the bloodiest day of ancient warfare."
+     },
+     {
+      "year": -202,
+      "text": "Defeated by Scipio at Zama; the war ends."
+     },
+     {
+      "year": -195,
+      "text": "Flees Carthage into exile at eastern courts."
+     },
+     {
+      "year": -183,
+      "text": "Takes poison at Libyssa rather than be handed to Rome."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     10.32,
+     36.85
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Socrates",
+    "altName": "Σωκράτης",
+    "birthYear": -470,
+    "deathYear": -399,
+    "deathPlace": [
+     23.73,
+     37.98
+    ],
+    "civ": "",
+    "wikipedia": "https://en.wikipedia.org/wiki/Socrates",
+    "keywords": [
+     "philosophy",
+     "Athens",
+     "Plato",
+     "hemlock"
+    ],
+    "description": "Socrates wrote nothing, yet his relentless public questioning of Athens' certainties made him the founding figure of Western philosophy. Condemned for impiety and corrupting the young, he refused escape and drank the hemlock, arguing that the examined life mattered more than life itself. We know him through his students, above all Plato.",
+    "timeline": [
+     {
+      "year": -470,
+      "text": "Born in Athens to a stonemason and a midwife."
+     },
+     {
+      "year": -432,
+      "text": "Serves as a hoplite at Potidaea, saving the life of Alcibiades."
+     },
+     {
+      "year": -423,
+      "text": "Caricatured in Aristophanes' comedy The Clouds."
+     },
+     {
+      "year": -406,
+      "text": "Alone resists the illegal mass trial of the Arginusae generals."
+     },
+     {
+      "year": -399,
+      "text": "Tried, condemned, and executed by hemlock; Plato immortalises the trial."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.73,
+     37.98
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Aristotle",
+    "altName": "Ἀριστοτέλης",
+    "birthYear": -384,
+    "deathYear": -322,
+    "deathPlace": [
+     23.6,
+     38.46
+    ],
+    "civ": "Macedonian Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Aristotle",
+    "keywords": [
+     "philosophy",
+     "logic",
+     "Alexander the Great",
+     "Lyceum",
+     "Macedonian Empire"
+    ],
+    "description": "Aristotle systematised nearly every field of knowledge of his age - logic, biology, physics, ethics, politics, poetics. Student of Plato and tutor of Alexander the Great, he founded the Lyceum in Athens, and his works, translated and commented from Baghdad to Paris, framed science and philosophy for two thousand years.",
+    "timeline": [
+     {
+      "year": -384,
+      "text": "Born at Stagira in northern Greece."
+     },
+     {
+      "year": -367,
+      "text": "Enters Plato's Academy in Athens, remaining twenty years."
+     },
+     {
+      "year": -343,
+      "text": "Summoned by Philip II to tutor the young Alexander."
+     },
+     {
+      "year": -335,
+      "text": "Returns to Athens and founds the Lyceum."
+     },
+     {
+      "year": -323,
+      "text": "Anti-Macedonian feeling after Alexander's death forces him from Athens."
+     },
+     {
+      "year": -322,
+      "text": "Dies at Chalcis on Euboea."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.75,
+     40.59
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Wu Zetian",
+    "altName": "武則天 (Wu Zhao)",
+    "birthYear": 624,
+    "deathYear": 705,
+    "deathPlace": [
+     112.45,
+     34.62
+    ],
+    "civ": "Tang Dynasty",
+    "wikipedia": "https://en.wikipedia.org/wiki/Wu_Zetian",
+    "keywords": [
+     "Tang Dynasty",
+     "empress",
+     "Zhou dynasty",
+     "Luoyang",
+     "China"
+    ],
+    "description": "Wu Zetian (武則天) rose from junior concubine to become the only woman in Chinese history to rule as emperor in her own name. Ruthless with rivals and served by a secret police, she nevertheless expanded the examination system, promoted able commoners, patronised Buddhism, and left the Tang state stronger than she found it.",
+    "timeline": [
+     {
+      "year": 624,
+      "text": "Born Wu Zhao; enters Taizong's palace as a junior concubine at 14."
+     },
+     {
+      "year": 655,
+      "text": "Becomes empress consort to Gaozong, eliminating her rivals."
+     },
+     {
+      "year": 660,
+      "text": "Effectively rules as Gaozong's health fails."
+     },
+     {
+      "year": 690,
+      "text": "Proclaims her own Zhou dynasty, ruling from Luoyang as emperor."
+     },
+     {
+      "year": 705,
+      "text": "Deposed in a palace coup months before her death; the Tang is restored."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     108.9,
+     34.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Saladin",
+    "altName": "صلاح الدين (Salah ad-Din)",
+    "birthYear": 1137,
+    "deathYear": 1193,
+    "deathPlace": [
+     36.3,
+     33.51
+    ],
+    "civ": "",
+    "wikipedia": "https://en.wikipedia.org/wiki/Saladin",
+    "keywords": [
+     "Ayyubid",
+     "Jerusalem",
+     "Crusades",
+     "Egypt",
+     "Damascus"
+    ],
+    "description": "Saladin, a Kurdish officer who rose to rule Egypt and Syria, united the Muslim Near East and destroyed the crusader field army at Hattin in 1187, retaking Jerusalem after 88 years. Even his enemies recorded his generosity - sparing the city's inhabitants and duelling chivalrously with Richard the Lionheart in the Third Crusade.",
+    "timeline": [
+     {
+      "year": 1137,
+      "text": "Born at Tikrit on the Tigris, of Kurdish family."
+     },
+     {
+      "year": 1169,
+      "text": "Becomes vizier of Egypt; soon its effective ruler."
+     },
+     {
+      "year": 1174,
+      "text": "Takes Damascus and begins uniting Syria and Egypt."
+     },
+     {
+      "year": 1187,
+      "text": "Crushes the crusaders at Hattin and retakes Jerusalem."
+     },
+     {
+      "year": 1192,
+      "text": "Concludes peace with Richard the Lionheart, keeping Jerusalem."
+     },
+     {
+      "year": 1193,
+      "text": "Dies at Damascus, having given away most of his personal wealth."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     43.68,
+     34.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Marco Polo",
+    "altName": "",
+    "birthYear": 1254,
+    "deathYear": 1324,
+    "deathPlace": [
+     12.34,
+     45.44
+    ],
+    "civ": "",
+    "wikipedia": "https://en.wikipedia.org/wiki/Marco_Polo",
+    "keywords": [
+     "Venice",
+     "Silk Road",
+     "Kublai Khan",
+     "Mongol Empire",
+     "travel"
+    ],
+    "description": "The Venetian merchant Marco Polo spent 24 years travelling the Mongol world, serving at the court of Kublai Khan. The book he dictated in a Genoese prison - Il Milione - gave Europe its first detailed picture of China's cities, paper money and postal roads, and later guided Columbus's imagination.",
+    "timeline": [
+     {
+      "year": 1254,
+      "text": "Born into a Venetian merchant family."
+     },
+     {
+      "year": 1271,
+      "text": "Sets out for the East with his father and uncle."
+     },
+     {
+      "year": 1275,
+      "text": "Reaches Kublai Khan's summer court at Shangdu."
+     },
+     {
+      "year": 1292,
+      "text": "Escorts a Mongol princess by sea toward Persia, beginning the journey home."
+     },
+     {
+      "year": 1298,
+      "text": "Captured at war with Genoa; dictates his travels to Rustichello."
+     },
+     {
+      "year": 1324,
+      "text": "Dies in Venice, insisting he had told 'not half of what I saw'."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.34,
+     45.44
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Zheng He",
+    "altName": "鄭和",
+    "birthYear": 1371,
+    "deathYear": 1433,
+    "deathPlace": [
+     75.78,
+     11.25
+    ],
+    "civ": "",
+    "wikipedia": "https://en.wikipedia.org/wiki/Zheng_He",
+    "keywords": [
+     "Ming",
+     "treasure voyages",
+     "navigation",
+     "Indian Ocean",
+     "China"
+    ],
+    "description": "Zheng He (鄭和), a Muslim eunuch admiral of the Ming, commanded seven treasure voyages between 1405 and 1433 with fleets of over 300 ships and 27,000 men - the largest wooden vessels ever built. His expeditions carried Chinese power and trade to India, Arabia and East Africa decades before Europe's age of exploration.",
+    "timeline": [
+     {
+      "year": 1371,
+      "text": "Born Ma He to a Muslim family in Yunnan."
+     },
+     {
+      "year": 1381,
+      "text": "Captured as a boy by Ming forces; enters the household of the future Yongle Emperor."
+     },
+     {
+      "year": 1405,
+      "text": "Commands the first treasure voyage from Nanjing to Calicut."
+     },
+     {
+      "year": 1414,
+      "text": "A giraffe from Malindi reaches the Ming court as tribute."
+     },
+     {
+      "year": 1431,
+      "text": "Sets out on the seventh and final voyage."
+     },
+     {
+      "year": 1433,
+      "text": "Dies, probably at sea on the return from Calicut."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     102.7,
+     25.05
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Joan of Arc",
+    "altName": "Jeanne d'Arc",
+    "birthYear": 1412,
+    "deathYear": 1431,
+    "deathPlace": [
+     1.09,
+     49.44
+    ],
+    "civ": "",
+    "wikipedia": "https://en.wikipedia.org/wiki/Joan_of_Arc",
+    "keywords": [
+     "Hundred Years' War",
+     "France",
+     "Orleans",
+     "martyr"
+    ],
+    "description": "An illiterate peasant girl who heard voices commanding her to save France, Joan of Arc talked her way to the Dauphin, was given an army at seventeen, and broke the English siege of Orleans in nine days. Captured and sold to the English, she was burned as a heretic at nineteen - and rehabilitated, then canonised, centuries later.",
+    "timeline": [
+     {
+      "year": 1412,
+      "text": "Born at Domremy in Lorraine."
+     },
+     {
+      "year": 1425,
+      "text": "Begins hearing the voices of saints urging her mission."
+     },
+     {
+      "year": 1429,
+      "text": "Lifts the siege of Orleans; Charles VII is crowned at Reims at her side."
+     },
+     {
+      "year": 1430,
+      "text": "Captured at Compiegne and sold to the English."
+     },
+     {
+      "year": 1431,
+      "text": "Burned at the stake in Rouen's marketplace, aged about nineteen."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.67,
+     48.44
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Mehmed II",
+    "altName": "محمد ثانى (Mehmed the Conqueror)",
+    "birthYear": 1432,
+    "deathYear": 1481,
+    "deathPlace": [
+     29.0,
+     40.9
+    ],
+    "civ": "Ottoman Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Mehmed_the_Conqueror",
+    "keywords": [
+     "Ottoman Empire",
+     "Constantinople",
+     "conqueror",
+     "Istanbul"
+    ],
+    "description": "Mehmed II took Constantinople at 21, ending the thousand-year Byzantine Empire and making the city his capital. Speaking perhaps five languages, he saw himself as heir to the Roman Caesars, rebuilt Istanbul with mosques, markets and colleges, and doubled the Ottoman realm across Anatolia and the Balkans.",
+    "timeline": [
+     {
+      "year": 1432,
+      "text": "Born at Edirne, third son of Murad II."
+     },
+     {
+      "year": 1451,
+      "text": "Becomes sultan on his father's death and begins planning the great siege."
+     },
+     {
+      "year": 1453,
+      "text": "Takes Constantinople after a 53-day siege; hauls ships overland into the Golden Horn."
+     },
+     {
+      "year": 1461,
+      "text": "Extinguishes the last Byzantine remnant at Trebizond."
+     },
+     {
+      "year": 1481,
+      "text": "Dies on campaign, possibly poisoned, aged 49."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     26.56,
+     41.68
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Leonardo da Vinci",
+    "altName": "",
+    "birthYear": 1452,
+    "deathYear": 1519,
+    "deathPlace": [
+     0.98,
+     47.41
+    ],
+    "civ": "",
+    "wikipedia": "https://en.wikipedia.org/wiki/Leonardo_da_Vinci",
+    "keywords": [
+     "Renaissance",
+     "painting",
+     "anatomy",
+     "engineering",
+     "Florence"
+    ],
+    "description": "Painter of the Mona Lisa and The Last Supper, Leonardo da Vinci filled thousands of notebook pages with anatomy, flying machines, hydraulics and optics - the archetype of the Renaissance polymath. He finished few works, but what survives changed painting permanently, and his dissections were a century ahead of medicine.",
+    "timeline": [
+     {
+      "year": 1452,
+      "text": "Born at Vinci, near Florence, an illegitimate son of a notary."
+     },
+     {
+      "year": 1472,
+      "text": "Qualifies as a master in Florence's painters' guild under Verrocchio."
+     },
+     {
+      "year": 1482,
+      "text": "Enters the service of Ludovico Sforza in Milan."
+     },
+     {
+      "year": 1498,
+      "text": "Completes The Last Supper."
+     },
+     {
+      "year": 1503,
+      "text": "Begins the Mona Lisa in Florence."
+     },
+     {
+      "year": 1516,
+      "text": "Accepts Francis I's invitation to France with the Mona Lisa in his baggage."
+     },
+     {
+      "year": 1519,
+      "text": "Dies at Amboise in the Loire valley."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     10.92,
+     43.79
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Christopher Columbus",
+    "altName": "Cristoforo Colombo",
+    "birthYear": 1451,
+    "deathYear": 1506,
+    "deathPlace": [
+     -4.72,
+     41.65
+    ],
+    "civ": "",
+    "wikipedia": "https://en.wikipedia.org/wiki/Christopher_Columbus",
+    "keywords": [
+     "exploration",
+     "Atlantic",
+     "Spain",
+     "Americas"
+    ],
+    "description": "A Genoese weaver's son convinced the ocean was narrower than the geographers said, Columbus sold his westward scheme to Castile and in 1492 stumbled onto a hemisphere unknown to Europe. Four voyages brought colonisation, exchange and catastrophe to the peoples of the Americas; he died still insisting he had reached Asia.",
+    "timeline": [
+     {
+      "year": 1451,
+      "text": "Born in Genoa."
+     },
+     {
+      "year": 1485,
+      "text": "Begins pitching a westward route to Asia at the Portuguese and Spanish courts."
+     },
+     {
+      "year": 1492,
+      "text": "Sails from Palos with three ships; makes landfall in the Bahamas on 12 October."
+     },
+     {
+      "year": 1493,
+      "text": "Returns in triumph; a second, colonising voyage follows."
+     },
+     {
+      "year": 1500,
+      "text": "Arrested in Hispaniola and shipped home in chains."
+     },
+     {
+      "year": 1506,
+      "text": "Dies at Valladolid, wealthy but embittered."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     8.93,
+     44.41
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Elizabeth I",
+    "altName": "",
+    "birthYear": 1533,
+    "deathYear": 1603,
+    "deathPlace": [
+     -0.33,
+     51.47
+    ],
+    "civ": "British Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Elizabeth_I",
+    "keywords": [
+     "Tudor",
+     "England",
+     "Armada",
+     "Virgin Queen"
+    ],
+    "description": "Daughter of Henry VIII and the executed Anne Boleyn, Elizabeth I survived prison and plots to reign 44 years, steering Protestant England between Catholic powers, defeating the Spanish Armada, and presiding over the age of Shakespeare, Drake and Raleigh - all while refusing to marry and share her crown.",
+    "timeline": [
+     {
+      "year": 1533,
+      "text": "Born at Greenwich Palace."
+     },
+     {
+      "year": 1554,
+      "text": "Imprisoned in the Tower by her sister Mary during Wyatt's rebellion."
+     },
+     {
+      "year": 1558,
+      "text": "Crowned queen at 25."
+     },
+     {
+      "year": 1588,
+      "text": "Rallies the army at Tilbury as the Armada is scattered."
+     },
+     {
+      "year": 1601,
+      "text": "Delivers the Golden Speech to her last Parliament."
+     },
+     {
+      "year": 1603,
+      "text": "Dies at Richmond, ending the Tudor line."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     0.0,
+     51.48
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Isaac Newton",
+    "altName": "",
+    "birthYear": 1643,
+    "deathYear": 1727,
+    "deathPlace": [
+     -0.13,
+     51.51
+    ],
+    "civ": "British Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Isaac_Newton",
+    "keywords": [
+     "physics",
+     "gravity",
+     "calculus",
+     "Principia",
+     "Royal Society"
+    ],
+    "description": "Isaac Newton unified the falling apple and the orbiting Moon under one law of gravitation, invented calculus in parallel with Leibniz, and decomposed white light with a prism. His Principia of 1687 made the universe calculable; he spent his later decades running the Royal Mint and the Royal Society with equal severity.",
+    "timeline": [
+     {
+      "year": 1643,
+      "text": "Born at Woolsthorpe, Lincolnshire, on Christmas Day (old style)."
+     },
+     {
+      "year": 1665,
+      "text": "Plague closes Cambridge; in two miracle years at home he lays the foundations of calculus, optics and gravitation."
+     },
+     {
+      "year": 1672,
+      "text": "Elected to the Royal Society for his reflecting telescope."
+     },
+     {
+      "year": 1687,
+      "text": "Publishes the Principia Mathematica."
+     },
+     {
+      "year": 1696,
+      "text": "Moves to London as Warden, later Master, of the Mint."
+     },
+     {
+      "year": 1727,
+      "text": "Dies in London and is buried in Westminster Abbey."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.62,
+     52.81
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Catherine the Great",
+    "altName": "Екатерина Великая",
+    "birthYear": 1729,
+    "deathYear": 1796,
+    "deathPlace": [
+     30.31,
+     59.94
+    ],
+    "civ": "Russian Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Catherine_the_Great",
+    "keywords": [
+     "Russian Empire",
+     "Enlightenment",
+     "St Petersburg",
+     "empress"
+    ],
+    "description": "A minor German princess who seized the Russian throne from her own husband, Catherine the Great reigned 34 years, annexing Crimea and partitioning Poland while corresponding with Voltaire and assembling the Hermitage's art. Her reign is remembered as the golden age of the Russian nobility - built on serfdom she declined to touch.",
+    "timeline": [
+     {
+      "year": 1729,
+      "text": "Born Sophie of Anhalt-Zerbst at Stettin."
+     },
+     {
+      "year": 1745,
+      "text": "Marries the heir to the Russian throne and takes the name Ekaterina."
+     },
+     {
+      "year": 1762,
+      "text": "Deposes Peter III in a guards' coup and is proclaimed empress."
+     },
+     {
+      "year": 1774,
+      "text": "Defeats the Ottomans; annexes Crimea in 1783."
+     },
+     {
+      "year": 1773,
+      "text": "Survives the Pugachev peasant rebellion."
+     },
+     {
+      "year": 1796,
+      "text": "Dies at St Petersburg after 34 years of rule."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.55,
+     53.43
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Abraham Lincoln",
+    "altName": "",
+    "birthYear": 1809,
+    "deathYear": 1865,
+    "deathPlace": [
+     -77.04,
+     38.9
+    ],
+    "civ": "",
+    "wikipedia": "https://en.wikipedia.org/wiki/Abraham_Lincoln",
+    "keywords": [
+     "United States",
+     "Civil War",
+     "emancipation",
+     "Gettysburg"
+    ],
+    "description": "Born in a one-room Kentucky log cabin, self-taught lawyer Abraham Lincoln was elected president on the eve of the Union's rupture. He held the United States together through four years of civil war, proclaimed emancipation, and redefined the nation 'of the people, by the people, for the people' - before being assassinated five days after victory.",
+    "timeline": [
+     {
+      "year": 1809,
+      "text": "Born near Hodgenville, Kentucky."
+     },
+     {
+      "year": 1834,
+      "text": "Elected to the Illinois legislature; teaches himself law."
+     },
+     {
+      "year": 1858,
+      "text": "The Lincoln-Douglas debates make him a national figure."
+     },
+     {
+      "year": 1860,
+      "text": "Elected sixteenth president; secession begins within weeks."
+     },
+     {
+      "year": 1863,
+      "text": "Issues the Emancipation Proclamation; delivers the Gettysburg Address."
+     },
+     {
+      "year": 1865,
+      "text": "Assassinated by John Wilkes Booth at Ford's Theatre, five days after Appomattox."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -85.74,
+     37.53
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Marie Curie",
+    "altName": "Maria Skłodowska",
+    "birthYear": 1867,
+    "deathYear": 1934,
+    "deathPlace": [
+     6.68,
+     45.92
+    ],
+    "civ": "",
+    "wikipedia": "https://en.wikipedia.org/wiki/Marie_Curie",
+    "keywords": [
+     "physics",
+     "chemistry",
+     "radioactivity",
+     "Nobel Prize",
+     "Poland"
+    ],
+    "description": "Barred from university in Russian-ruled Poland, Maria Sklodowska studied by night school and moved to Paris, where with Pierre Curie she isolated polonium and radium and coined the word 'radioactivity'. The first woman to win a Nobel Prize and the only person to win in two sciences, she died of the radiation she had spent her life studying.",
+    "timeline": [
+     {
+      "year": 1867,
+      "text": "Born in Warsaw under Russian rule."
+     },
+     {
+      "year": 1891,
+      "text": "Moves to Paris to study physics at the Sorbonne."
+     },
+     {
+      "year": 1898,
+      "text": "With Pierre Curie announces the discovery of polonium and radium."
+     },
+     {
+      "year": 1903,
+      "text": "Shares the Nobel Prize in Physics - the first woman laureate."
+     },
+     {
+      "year": 1911,
+      "text": "Wins a second Nobel, in Chemistry."
+     },
+     {
+      "year": 1914,
+      "text": "Equips mobile X-ray units - 'petites Curies' - for the war front."
+     },
+     {
+      "year": 1934,
+      "text": "Dies of aplastic anaemia caused by decades of radiation exposure."
+     }
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     21.01,
+     52.23
+    ]
+   }
+  }
+ ]
+}

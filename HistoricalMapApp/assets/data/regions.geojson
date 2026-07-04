@@ -1,0 +1,284 @@
+{
+  "type": "FeatureCollection",
+  "_note": "Multi-snapshot GeoJSON. Features sharing properties.name merge into one civilization; each feature is one polygon snapshot valid in [startYear, endYear]. Hand-simplified shapes — swap for Natural Earth / Running Reality when ready. GeoJSON coords are [lon, lat].",
+  "features": [
+
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Roman Empire",
+        "startYear": -509, "endYear": -27,
+        "summary": "Imperial Rome (here including the Republic that preceded it) spanned the Mediterranean basin from Iberia to Syria.",
+        "wikipedia": "https://en.wikipedia.org/wiki/Roman_Empire",
+        "mentions": ["Macedonian Empire", "Achaemenid Persia", "Byzantine Empire", "Ottoman Empire"]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "_label": "Roman Republic, ~50 BCE peak",
+        "coordinates": [[
+          [-9, 42], [3, 44], [10, 47], [16, 46], [24, 41],
+          [30, 41], [37, 37], [37, 33], [33, 32], [25, 31],
+          [15, 32], [5, 36], [-2, 35], [-9, 36], [-9, 42]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Roman Empire",
+        "startYear": -27, "endYear": 285
+      },
+      "geometry": {
+        "type": "Polygon",
+        "_label": "Principate / Empire peak ~117 CE (Trajan)",
+        "coordinates": [[
+          [-9, 43], [3, 50], [8, 51], [16, 48], [28, 45],
+          [40, 41], [44, 36], [37, 31], [33, 30], [32, 30],
+          [22, 31], [12, 32], [10, 35], [-5, 35], [-9, 36], [-9, 43]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Roman Empire",
+        "startYear": 285, "endYear": 476
+      },
+      "geometry": {
+        "type": "Polygon",
+        "_label": "Late Western Empire (~400 CE)",
+        "coordinates": [[
+          [-9, 43], [3, 50], [8, 50], [16, 47], [26, 44],
+          [36, 40], [38, 36], [36, 31], [33, 30], [32, 30],
+          [22, 31], [12, 32], [10, 35], [-5, 35], [-9, 36], [-9, 43]
+        ]]
+      }
+    },
+
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Han Dynasty",
+        "startYear": -202, "endYear": 9,
+        "summary": "The Han dynasty unified much of what is now eastern China and established the Silk Road trade network.",
+        "wikipedia": "https://en.wikipedia.org/wiki/Han_dynasty",
+        "mentions": ["Tang Dynasty", "Qing Dynasty", "Mongol Empire"]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "_label": "Western Han",
+        "coordinates": [[
+          [100, 24], [110, 23], [116, 24], [120, 30], [121, 38],
+          [113, 40], [105, 39], [101, 35], [100, 28], [100, 24]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Han Dynasty",
+        "startYear": 25, "endYear": 220
+      },
+      "geometry": {
+        "type": "Polygon",
+        "_label": "Eastern Han",
+        "coordinates": [[
+          [98, 22], [110, 21], [118, 22], [121, 30], [122, 40],
+          [113, 41], [105, 40], [100, 35], [98, 28], [98, 22]
+        ]]
+      }
+    },
+
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Achaemenid Persia",
+        "startYear": -550, "endYear": -330,
+        "summary": "The first Persian Empire, founded by Cyrus the Great, stretched from the Aegean to the Indus.",
+        "wikipedia": "https://en.wikipedia.org/wiki/Achaemenid_Empire",
+        "mentions": ["Macedonian Empire", "Maurya Empire", "Roman Empire"]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [25, 40], [38, 41], [50, 41], [60, 40], [70, 39],
+          [72, 32], [68, 27], [60, 25], [50, 26], [43, 24],
+          [35, 22], [30, 24], [27, 29], [25, 34], [25, 40]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Maurya Empire",
+        "startYear": -322, "endYear": -184,
+        "summary": "The Maurya Empire unified the Indian subcontinent under Chandragupta and Ashoka.",
+        "wikipedia": "https://en.wikipedia.org/wiki/Maurya_Empire",
+        "mentions": ["Macedonian Empire", "Achaemenid Persia", "British Empire"]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [68, 8], [78, 7], [85, 10], [90, 22], [88, 26],
+          [80, 30], [73, 33], [68, 30], [65, 25], [66, 18],
+          [68, 12], [68, 8]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Mongol Empire",
+        "startYear": 1206, "endYear": 1368,
+        "summary": "The largest contiguous land empire in history, founded by Genghis Khan.",
+        "wikipedia": "https://en.wikipedia.org/wiki/Mongol_Empire",
+        "mentions": ["Byzantine Empire", "Han Dynasty", "Tang Dynasty", "Russian Empire"]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [45, 50], [60, 56], [80, 60], [105, 60], [125, 55],
+          [135, 48], [128, 40], [115, 38], [100, 40], [85, 42],
+          [70, 40], [55, 38], [45, 38], [42, 44], [45, 50]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Ottoman Empire",
+        "startYear": 1299, "endYear": 1922,
+        "summary": "A Turkic empire centered on Anatolia that, at its height, controlled southeastern Europe, western Asia, and North Africa.",
+        "wikipedia": "https://en.wikipedia.org/wiki/Ottoman_Empire",
+        "mentions": ["Byzantine Empire", "Mongol Empire", "Russian Empire", "British Empire"]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [16, 47], [25, 47], [33, 45], [40, 42], [45, 38],
+          [50, 32], [50, 25], [45, 18], [40, 13], [35, 16],
+          [30, 23], [22, 28], [16, 32], [12, 36], [14, 42], [16, 47]
+        ]]
+      }
+    },
+
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Macedonian Empire",
+        "startYear": -336, "endYear": -323,
+        "summary": "The empire of Alexander the Great, briefly stretching from Greece to the Indus before fracturing on his death.",
+        "wikipedia": "https://en.wikipedia.org/wiki/Macedonian_Empire",
+        "mentions": ["Achaemenid Persia", "Maurya Empire", "Roman Empire"]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [20, 42], [27, 41], [38, 41], [50, 39], [62, 38],
+          [72, 35], [70, 29], [60, 26], [50, 26], [40, 24],
+          [33, 27], [28, 31], [22, 35], [20, 38], [20, 42]
+        ]]
+      }
+    },
+
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Byzantine Empire",
+        "startYear": 330, "endYear": 1453,
+        "summary": "The continuation of the Roman Empire in its eastern provinces, centered on Constantinople.",
+        "wikipedia": "https://en.wikipedia.org/wiki/Byzantine_Empire",
+        "mentions": ["Roman Empire", "Ottoman Empire", "Mongol Empire"]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "_label": "Justinian-era peak ~555 CE (simplified)",
+        "coordinates": [[
+          [14, 43], [22, 45], [28, 42], [35, 42], [40, 40],
+          [40, 36], [37, 32], [33, 30], [28, 31], [22, 33],
+          [16, 37], [13, 40], [14, 43]
+        ]]
+      }
+    },
+
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Tang Dynasty",
+        "startYear": 618, "endYear": 907,
+        "summary": "A Chinese imperial dynasty regarded as a golden age of cosmopolitan culture and military power.",
+        "wikipedia": "https://en.wikipedia.org/wiki/Tang_dynasty",
+        "mentions": ["Han Dynasty", "Qing Dynasty", "Mongol Empire"]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [80, 35], [90, 38], [100, 40], [110, 42], [120, 42],
+          [122, 35], [120, 28], [115, 22], [108, 21], [100, 23],
+          [92, 26], [85, 30], [80, 35]
+        ]]
+      }
+    },
+
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Russian Empire",
+        "startYear": 1721, "endYear": 1917,
+        "summary": "A vast empire spanning Eastern Europe, the Caucasus, Siberia, and parts of Central Asia.",
+        "wikipedia": "https://en.wikipedia.org/wiki/Russian_Empire",
+        "mentions": ["Mongol Empire", "Ottoman Empire", "Qing Dynasty", "British Empire"]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [22, 70], [60, 70], [100, 72], [140, 72], [175, 68],
+          [175, 55], [150, 48], [130, 45], [110, 50], [85, 50],
+          [65, 42], [50, 42], [35, 50], [22, 55], [22, 70]
+        ]]
+      }
+    },
+
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "British Empire",
+        "startYear": 1707, "endYear": 1947,
+        "summary": "At its peak the largest empire in history, covering nearly a quarter of the world's land surface.",
+        "wikipedia": "https://en.wikipedia.org/wiki/British_Empire",
+        "mentions": ["Russian Empire", "Ottoman Empire", "Qing Dynasty", "Maurya Empire"]
+      },
+      "geometry": {
+        "type": "MultiPolygon",
+        "_label": "British Isles + simplified colonies (Canada, India, Australia, S. Africa, NZ)",
+        "coordinates": [
+          [[[ -8, 50], [-6, 55], [-3, 58], [1, 58], [2, 53], [2, 51], [-1, 50], [-5, 50], [-8, 50]]],
+          [[[-141, 60], [-141, 72], [-100, 75], [-60, 75], [-55, 60], [-75, 45], [-90, 48], [-110, 50], [-141, 60]]],
+          [[[68, 8], [78, 7], [88, 12], [92, 22], [94, 28], [88, 33], [76, 33], [68, 30], [68, 8]]],
+          [[[113, -22], [114, -30], [125, -34], [135, -36], [150, -38], [153, -28], [148, -17], [135, -12], [125, -16], [113, -22]]],
+          [[[17, -28], [30, -22], [33, -25], [32, -34], [22, -34], [17, -32], [17, -28]]],
+          [[[166, -47], [174, -46], [178, -40], [177, -35], [170, -34], [166, -41], [166, -47]]]
+        ]
+      }
+    },
+
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Qing Dynasty",
+        "startYear": 1636, "endYear": 1912,
+        "summary": "The last imperial dynasty of China, founded by the Manchus.",
+        "wikipedia": "https://en.wikipedia.org/wiki/Qing_dynasty",
+        "mentions": ["Tang Dynasty", "Han Dynasty", "Mongol Empire", "British Empire", "Russian Empire"]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [75, 40], [90, 50], [105, 53], [125, 53], [135, 48],
+          [125, 40], [122, 32], [118, 22], [108, 21], [98, 23],
+          [85, 28], [78, 33], [75, 40]
+        ]]
+      }
+    }
+  ]
+}

@@ -1,9 +1,12 @@
 include "./vendor/premake/premake_customization/solution_items.lua"
 include "Dependencies.lua"
 
-workspace "Hazel"
+-- The product is HistoricalMapApp; Hazel is the engine library underneath.
+-- This names the generated solution HistoricalMapApp.sln and makes the app
+-- the startup project (F5 runs the globe, not the editor).
+workspace "HistoricalMapApp"
 	architecture "x86_64"
-	startproject "Hazelnut"
+	startproject "HistoricalMapApp"
 
 	configurations
 	{
@@ -37,6 +40,10 @@ group ""
 group "Core"
 	include "Hazel"
 	include "Hazel-ScriptCore"
+group ""
+
+group "App"
+	include "HistoricalMapApp"
 group ""
 
 group "Tools"

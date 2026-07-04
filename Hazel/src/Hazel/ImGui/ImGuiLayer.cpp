@@ -22,7 +22,7 @@ namespace Hazel {
 	{
 	}
 
-	void ImGuiLayer::OnAttach()
+	void ImGuiLayer::OnAttach()	
 	{
 		HZ_PROFILE_FUNCTION();
 

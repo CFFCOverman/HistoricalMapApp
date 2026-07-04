@@ -1,0 +1,3 @@
+{
+  "_deprecated": "M2 replaces this file with regions.geojson (real GeoJSON FeatureCollection). The runtime no longer reads this file; you can delete it."
+}

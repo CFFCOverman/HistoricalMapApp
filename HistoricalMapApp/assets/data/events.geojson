@@ -1,0 +1,1494 @@
+{
+ "type": "FeatureCollection",
+ "_note": "Curated historical events. Each Point feature is a single moment in time + place. Coordinates are [lon, lat]; year is astronomical (negative = BCE). Hand-edit freely; HistoricalMapApp reads this every run.",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Founding of the Roman Republic",
+    "year": -509,
+    "civ": "Roman Empire",
+    "description": "Traditional date for the overthrow of the last Roman king and the establishment of the Roman Republic."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5,
+     41.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Punic Wars begin",
+    "year": -264,
+    "civ": "Roman Empire",
+    "description": "Rome and Carthage begin a series of three wars that establish Roman supremacy in the western Mediterranean."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     10.3,
+     37.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Caesar crosses the Rubicon",
+    "year": -49,
+    "civ": "Roman Empire",
+    "description": "Julius Caesar leads a legion across the Rubicon river, igniting civil war."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.4,
+     44.1
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Assassination of Julius Caesar",
+    "year": -44,
+    "civ": "Roman Empire",
+    "description": "Caesar is assassinated in the Senate on the Ides of March."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5,
+     41.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Augustus becomes first Emperor",
+    "year": -27,
+    "civ": "Roman Empire",
+    "description": "Octavian is granted the title Augustus, inaugurating the Roman Empire."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5,
+     41.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Eruption of Vesuvius",
+    "year": 79,
+    "civ": "Roman Empire",
+    "description": "Mount Vesuvius erupts, burying Pompeii and Herculaneum."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.4,
+     40.8
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Empire at maximum extent",
+    "year": 117,
+    "civ": "Roman Empire",
+    "description": "Emperor Trajan dies; the Roman Empire reaches its greatest territorial extent."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.0,
+     36.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Constantine legalizes Christianity",
+    "year": 313,
+    "civ": "Roman Empire",
+    "description": "The Edict of Milan grants religious toleration throughout the Roman Empire."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     9.2,
+     45.5
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Fall of Western Rome",
+    "year": 476,
+    "civ": "Roman Empire",
+    "description": "Romulus Augustulus is deposed by Odoacer, conventionally marking the fall of the Western Roman Empire."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5,
+     41.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Han Dynasty founded",
+    "year": -202,
+    "civ": "Han Dynasty",
+    "description": "Liu Bang defeats Xiang Yu and establishes the Han Dynasty."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     109,
+     34.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Reign of Emperor Wu begins",
+    "year": -141,
+    "civ": "Han Dynasty",
+    "description": "Emperor Wu of Han ascends; under him the empire expands dramatically and the Silk Road opens."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     108.9,
+     34.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Cai Lun invents paper",
+    "year": 105,
+    "civ": "Han Dynasty",
+    "description": "Court official Cai Lun is credited with the invention of papermaking."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     113.0,
+     34.7
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "End of Han Dynasty",
+    "year": 220,
+    "civ": "Han Dynasty",
+    "description": "The last Han emperor abdicates; the Three Kingdoms period begins."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     113.0,
+     34.7
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Cyrus founds Persian Empire",
+    "year": -550,
+    "civ": "Achaemenid Persia",
+    "description": "Cyrus the Great overthrows the Median king and founds the Achaemenid Empire."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     53.0,
+     32.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Battle of Marathon",
+    "year": -490,
+    "civ": "Achaemenid Persia",
+    "description": "Athenian and Plataean forces defeat the invading Persian army of Darius I."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.9,
+     38.1
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Battle of Thermopylae",
+    "year": -480,
+    "civ": "Achaemenid Persia",
+    "description": "A Greek coalition led by Spartan king Leonidas holds a narrow pass against Xerxes' invasion."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     22.5,
+     38.8
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Battle of Gaugamela",
+    "year": -331,
+    "civ": "Achaemenid Persia",
+    "description": "Alexander the Great decisively defeats Darius III, ending the Persian Empire."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     43.4,
+     36.4
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Alexander becomes king",
+    "year": -336,
+    "civ": "Macedonian Empire",
+    "description": "Alexander succeeds his father Philip II as king of Macedon."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     22.5,
+     40.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Alexander invades Persia",
+    "year": -334,
+    "civ": "Macedonian Empire",
+    "description": "Alexander crosses the Hellespont, beginning his campaign against the Persian Empire."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     26.4,
+     40.2
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Alexander dies in Babylon",
+    "year": -323,
+    "civ": "Macedonian Empire",
+    "description": "Alexander dies aged 32; his empire fragments into the successor Hellenistic kingdoms."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.4,
+     32.5
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Chandragupta founds Maurya",
+    "year": -322,
+    "civ": "Maurya Empire",
+    "description": "Chandragupta Maurya overthrows the Nanda Dynasty and founds the Maurya Empire."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     85.1,
+     25.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ashoka conquers Kalinga",
+    "year": -261,
+    "civ": "Maurya Empire",
+    "description": "After a bloody war for Kalinga, Ashoka converts to Buddhism and renounces conquest."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     85.8,
+     20.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Genghis Khan unites Mongols",
+    "year": 1206,
+    "civ": "Mongol Empire",
+    "description": "Temüjin is proclaimed Genghis Khan and unifies the Mongol tribes."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     106.9,
+     47.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Death of Genghis Khan",
+    "year": 1227,
+    "civ": "Mongol Empire",
+    "description": "Genghis Khan dies during the campaign against the Western Xia."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     106.9,
+     47.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sack of Baghdad",
+    "year": 1258,
+    "civ": "Mongol Empire",
+    "description": "Hulagu Khan's Mongols sack Baghdad, ending the Abbasid Caliphate."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.4,
+     33.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Founding of Constantinople",
+    "year": 330,
+    "civ": "Byzantine Empire",
+    "description": "Constantine the Great dedicates Constantinople as the new capital of the Roman Empire."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.95,
+     41.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Reconquest under Justinian",
+    "year": 540,
+    "civ": "Byzantine Empire",
+    "description": "Justinian's general Belisarius briefly recovers Italy and North Africa for the Empire."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5,
+     41.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Fall of Constantinople",
+    "year": 1453,
+    "civ": "Byzantine Empire",
+    "description": "Mehmed II's Ottoman army captures Constantinople, ending the Byzantine Empire."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.95,
+     41.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Tang Dynasty founded",
+    "year": 618,
+    "civ": "Tang Dynasty",
+    "description": "Li Yuan founds the Tang Dynasty, ushering in a golden age of Chinese civilization."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     108.9,
+     34.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "An Lushan Rebellion begins",
+    "year": 755,
+    "civ": "Tang Dynasty",
+    "description": "General An Lushan rebels against the Tang court, devastating much of north China."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     116.4,
+     39.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "End of Tang Dynasty",
+    "year": 907,
+    "civ": "Tang Dynasty",
+    "description": "The last Tang emperor abdicates; the Five Dynasties and Ten Kingdoms period begins."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     108.9,
+     34.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ottoman conquest of Constantinople",
+    "year": 1453,
+    "civ": "Ottoman Empire",
+    "description": "Mehmed II makes Constantinople his capital."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.95,
+     41.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ottoman siege of Vienna fails",
+    "year": 1683,
+    "civ": "Ottoman Empire",
+    "description": "An Ottoman army under Kara Mustafa is defeated outside Vienna by a Polish-Habsburg force."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     16.4,
+     48.2
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Acts of Union form Great Britain",
+    "year": 1707,
+    "civ": "British Empire",
+    "description": "The Kingdoms of England and Scotland unite as the Kingdom of Great Britain."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.1,
+     51.5
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Battle of Plassey",
+    "year": 1757,
+    "civ": "British Empire",
+    "description": "Robert Clive's victory establishes the East India Company as the dominant power in Bengal."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     88.3,
+     23.8
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Indian Rebellion of 1857",
+    "year": 1857,
+    "civ": "British Empire",
+    "description": "A major uprising against East India Company rule that leads to direct Crown rule of India."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     78.0,
+     27.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Indian independence",
+    "year": 1947,
+    "civ": "British Empire",
+    "description": "British India is partitioned into India and Pakistan; the British Raj ends."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.2,
+     28.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Russian Empire proclaimed",
+    "year": 1721,
+    "civ": "Russian Empire",
+    "description": "Peter the Great is proclaimed Emperor of All Russia."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     30.3,
+     59.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Napoleon invades Russia",
+    "year": 1812,
+    "civ": "Russian Empire",
+    "description": "Napoleon's Grande Armée invades Russia; the campaign ends in catastrophic retreat."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     37.6,
+     55.8
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Russian Revolution",
+    "year": 1917,
+    "civ": "Russian Empire",
+    "description": "The February and October Revolutions overthrow the Romanovs and end the Empire."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     30.3,
+     59.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Qing capture Beijing",
+    "year": 1644,
+    "civ": "Qing Dynasty",
+    "description": "Manchu forces enter Beijing; the Qing Dynasty replaces the Ming."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     116.4,
+     39.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "First Opium War",
+    "year": 1839,
+    "civ": "Qing Dynasty",
+    "description": "Trade disputes between Qing China and Britain erupt into war; China is forced to cede Hong Kong."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     113.3,
+     23.1
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "End of Qing Dynasty",
+    "year": 1912,
+    "civ": "Qing Dynasty",
+    "description": "The last emperor, Puyi, abdicates; the Republic of China is proclaimed."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     116.4,
+     39.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Qin unifies China",
+    "year": -221,
+    "civ": "",
+    "description": "Ying Zheng, king of Qin, conquers the last of the six Warring States and proclaims himself Qin Shi Huang (秦始皇), the First Emperor. He standardises script, currency, weights and axle widths across the new empire ruled from Xianyang."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     108.9,
+     34.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Burning of the books",
+    "year": -213,
+    "civ": "",
+    "description": "On the advice of chancellor Li Si, Qin Shi Huang (秦始皇) orders the burning of the histories of the conquered states and restricts private scholarship, one of the most infamous acts of the Qin regime."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     108.9,
+     34.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Construction of the Terracotta Army",
+    "year": -215,
+    "civ": "",
+    "description": "Hundreds of thousands of workers labour on the mausoleum of Qin Shi Huang (秦始皇) near modern Xi'an, filling its pits with thousands of life-size terracotta soldiers, chariots and horses."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     109.28,
+     34.38
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Death of the First Emperor",
+    "year": -210,
+    "civ": "",
+    "description": "Qin Shi Huang (秦始皇) dies at Shaqiu during an inspection tour while searching for an elixir of immortality. Within four years the Qin dynasty collapses in revolt, clearing the way for the Han."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.5,
+     37.1
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Zhang Qian opens the Silk Road",
+    "year": -138,
+    "civ": "Han Dynasty",
+    "description": "Emperor Wu sends the envoy Zhang Qian west through the Hexi Corridor. His reports on Central Asia open the trade routes later called the Silk Road, linking Han China to Persia and Rome."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     94.66,
+     40.14
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Battle of Red Cliffs",
+    "year": 208,
+    "civ": "Han Dynasty",
+    "description": "The southern warlords Sun Quan and Liu Bei burn Cao Cao's fleet on the Yangtze, blocking the reunification of the crumbling Han empire and setting the stage for the Three Kingdoms."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     113.9,
+     29.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Wu Zetian proclaims the Zhou dynasty",
+    "year": 690,
+    "civ": "Tang Dynasty",
+    "description": "Wu Zetian (武則天), the only woman to rule China in her own name, interrupts the Tang and declares her own Zhou dynasty from Luoyang, ruling with a formidable secret police and an expanded examination system."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.45,
+     34.62
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Battle of Talas",
+    "year": 751,
+    "civ": "Tang Dynasty",
+    "description": "Abbasid and Tang armies clash on the Talas river in Central Asia. The Arab victory checks Tang expansion westward, and captured Chinese artisans are said to have carried papermaking into the Islamic world."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     72.5,
+     42.5
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Kublai Khan founds the Yuan dynasty",
+    "year": 1271,
+    "civ": "Mongol Empire",
+    "description": "Kublai Khan, grandson of Genghis Khan, proclaims the Yuan dynasty from Khanbaliq (Beijing), completing the Mongol conquest of China with the fall of the Southern Song in 1279."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     116.4,
+     39.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Marco Polo reaches Khanbaliq",
+    "year": 1275,
+    "civ": "Mongol Empire",
+    "description": "The Venetian merchant Marco Polo arrives at the court of Kublai Khan after a journey of three and a half years, and serves the Great Khan for seventeen years; his book astonishes Europe."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     116.4,
+     39.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Mongol invasions of Japan fail",
+    "year": 1281,
+    "civ": "Mongol Empire",
+    "description": "Kublai Khan's second invasion fleet is wrecked off Kyushu by a typhoon the Japanese call kamikaze, the divine wind. The defeat marks the eastern limit of Mongol expansion."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     130.3,
+     33.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Zheng He's treasure fleet sails",
+    "year": 1405,
+    "civ": "",
+    "description": "The admiral Zheng He (鄭和) leads the first of seven Ming treasure voyages from Nanjing with over 300 ships, reaching Southeast Asia, India, Arabia and the coast of East Africa."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     118.8,
+     32.1
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Buddha delivers the first sermon",
+    "year": -528,
+    "civ": "",
+    "description": "After his awakening at Bodh Gaya, Siddhartha Gautama teaches the Four Noble Truths at the deer park of Sarnath, setting in motion the tradition that becomes Buddhism."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     83.02,
+     25.38
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ashoka embraces Buddhism",
+    "year": -260,
+    "civ": "Maurya Empire",
+    "description": "Horrified by the slaughter of his Kalinga campaign, the Maurya emperor Ashoka turns to Buddhism, carving edicts of moral law on rocks and pillars across the subcontinent."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     85.1,
+     25.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Trial of Socrates",
+    "year": -399,
+    "civ": "",
+    "description": "An Athenian jury condemns the philosopher Socrates to death by hemlock for impiety and corrupting the young. His student Plato turns the trial into the founding drama of Western philosophy."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.73,
+     37.98
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Aristotle tutors Alexander",
+    "year": -343,
+    "civ": "Macedonian Empire",
+    "description": "Philip II hires the philosopher Aristotle to tutor his son Alexander at Mieza. The pairing of the age's greatest mind and its greatest conqueror shapes both Greek science and imperial ambition."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     22.53,
+     40.63
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Founding of Alexandria",
+    "year": -331,
+    "civ": "Macedonian Empire",
+    "description": "Alexander the Great founds Alexandria on the Egyptian coast. Under the Ptolemies its library and lighthouse make it the intellectual capital of the Mediterranean world."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     29.92,
+     31.2
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Hannibal crosses the Alps",
+    "year": -218,
+    "civ": "",
+    "description": "The Carthaginian general Hannibal leads his army and war elephants over the Alps into Italy, opening the Second Punic War with one of the most audacious marches in military history."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     7.0,
+     45.2
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Battle of Cannae",
+    "year": -216,
+    "civ": "Roman Empire",
+    "description": "Hannibal annihilates a Roman army perhaps twice the size of his own at Cannae in the deadliest single day of ancient warfare. Rome refuses to surrender and grinds on to victory."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     16.13,
+     41.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Destruction of Carthage",
+    "year": -146,
+    "civ": "Roman Empire",
+    "description": "After a three-year siege, Rome razes Carthage, ending the Punic Wars. In the same year Corinth falls, leaving Rome master of the Mediterranean."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     10.32,
+     36.85
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Spartacus revolt",
+    "year": -73,
+    "civ": "Roman Empire",
+    "description": "The Thracian gladiator Spartacus breaks out of a school at Capua and raises a slave army that defeats successive Roman forces for two years before being crushed by Crassus."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.43,
+     40.75
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Battle of Actium",
+    "year": -31,
+    "civ": "Roman Empire",
+    "description": "Octavian's fleet defeats Mark Antony and Cleopatra VII off Actium. Their deaths the next year end the Ptolemaic kingdom and leave Octavian - soon Augustus - sole master of Rome."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     20.72,
+     38.93
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Council of Nicaea",
+    "year": 325,
+    "civ": "Byzantine Empire",
+    "description": "Constantine the Great convenes the first ecumenical council of the Christian church at Nicaea, which issues the Nicene Creed and sets the pattern of imperial involvement in doctrine."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     29.72,
+     40.43
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Hagia Sophia completed",
+    "year": 537,
+    "civ": "Byzantine Empire",
+    "description": "Justinian dedicates the Hagia Sophia, the largest building in the world, exclaiming - tradition says - 'Solomon, I have outdone thee.' Its dome defines Byzantine architecture for a millennium."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.98,
+     41.01
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Plague of Justinian",
+    "year": 541,
+    "civ": "Byzantine Empire",
+    "description": "Bubonic plague reaches Constantinople from Egypt, killing perhaps a quarter of the eastern Mediterranean's population and blunting Justinian's reconquest of the West."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.98,
+     41.01
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Hijra to Medina",
+    "year": 622,
+    "civ": "",
+    "description": "Muhammad and his followers leave Mecca for Yathrib (Medina). The journey, the Hijra, becomes year one of the Islamic calendar and the founding moment of the Muslim community."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     39.61,
+     24.47
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Charlemagne crowned Emperor",
+    "year": 800,
+    "civ": "",
+    "description": "On Christmas Day Pope Leo III crowns the Frankish king Charlemagne 'Emperor of the Romans' in St Peter's, reviving the imperial title in the West after three centuries."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.48,
+     41.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Norman conquest of England",
+    "year": 1066,
+    "civ": "",
+    "description": "William of Normandy defeats King Harold at Hastings. Norman rule rewires English land, law and language - the Domesday Book follows within twenty years."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     0.49,
+     50.91
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Saladin retakes Jerusalem",
+    "year": 1187,
+    "civ": "",
+    "description": "After crushing the crusader army at Hattin, Saladin takes Jerusalem, permitting ransom rather than massacre. The fall triggers the Third Crusade against him."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     35.23,
+     31.78
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Magna Carta sealed",
+    "year": 1215,
+    "civ": "",
+    "description": "At Runnymede, rebel barons force King John to seal the Magna Carta, conceding that the king himself is subject to law - a clause cited for the next eight hundred years."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.56,
+     51.44
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Black Death reaches Europe",
+    "year": 1347,
+    "civ": "",
+    "description": "Genoese galleys carry plague from the Black Sea to Sicily. Within five years the Black Death kills between a third and half of Europe's population, upending its economy and church."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.51,
+     35.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Joan of Arc lifts the siege of Orleans",
+    "year": 1429,
+    "civ": "",
+    "description": "A seventeen-year-old peasant, Joan of Arc, convinces the Dauphin to give her an army and breaks the English siege of Orleans in nine days, turning the Hundred Years' War."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     1.91,
+     47.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Gutenberg prints the Bible",
+    "year": 1455,
+    "civ": "",
+    "description": "Johannes Gutenberg completes his 42-line Bible at Mainz using movable metal type. Printing spreads to every major European city within a generation, transforming knowledge itself."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     8.27,
+     50.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Columbus reaches the Americas",
+    "year": 1492,
+    "civ": "",
+    "description": "Christopher Columbus, sailing for Castile, makes landfall in the Bahamas believing he has reached Asia. The voyage begins the permanent linkage - and collision - of two hemispheres."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -74.5,
+     24.1
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Leonardo paints the Mona Lisa",
+    "year": 1503,
+    "civ": "",
+    "description": "In Florence, Leonardo da Vinci begins the portrait of Lisa del Giocondo. Painter, anatomist and engineer, Leonardo embodies the Renaissance ideal of the universal genius."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     11.25,
+     43.77
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "First circumnavigation completed",
+    "year": 1522,
+    "civ": "",
+    "description": "The Victoria limps into Spain with 18 survivors of Magellan's 270-man expedition, completing the first voyage around the world and proving the ocean girdles the globe."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -5.6,
+     36.01
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Suleiman codifies Ottoman law",
+    "year": 1530,
+    "civ": "Ottoman Empire",
+    "description": "Suleiman the Magnificent, called Kanuni - the Lawgiver - harmonises imperial law across the Ottoman realm at its zenith, while his armies press to the gates of Vienna."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.98,
+     41.01
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Battle of Lepanto",
+    "year": 1571,
+    "civ": "Ottoman Empire",
+    "description": "The Holy League's galleys destroy the Ottoman fleet off Lepanto in the last great oared naval battle. The Ottomans rebuild within a year, but the aura of invincibility is broken."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     21.3,
+     38.2
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Defeat of the Spanish Armada",
+    "year": 1588,
+    "civ": "British Empire",
+    "description": "Storms and English fireships scatter Philip II's invasion fleet. Under Elizabeth I, England's survival opens the way for its naval and colonial rise."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -1.6,
+     50.2
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Newton publishes the Principia",
+    "year": 1687,
+    "civ": "British Empire",
+    "description": "Isaac Newton's Principia Mathematica states the laws of motion and universal gravitation, uniting the physics of the heavens and the earth in a single mathematical system."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.13,
+     51.51
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Founding of St Petersburg",
+    "year": 1703,
+    "civ": "Russian Empire",
+    "description": "Peter the Great founds St Petersburg on captured Swedish marshland as Russia's 'window on Europe', moving the capital there from Moscow within a decade."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     30.31,
+     59.94
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Catherine the Great takes the throne",
+    "year": 1762,
+    "civ": "Russian Empire",
+    "description": "A palace coup deposes Peter III in favour of his wife, Catherine the Great, whose 34-year reign expands the empire to the Black Sea and makes her court a centre of the Enlightenment."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     30.31,
+     59.94
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "American Declaration of Independence",
+    "year": 1776,
+    "civ": "",
+    "description": "Thirteen British colonies declare independence at Philadelphia, asserting that all men are created equal - a phrase that echoes through every later revolution."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.15,
+     39.95
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "French Revolution begins",
+    "year": 1789,
+    "civ": "",
+    "description": "Parisians storm the Bastille. Within three years France abolishes the monarchy, and the revolution's wars carry its ideas - and Napoleon Bonaparte - across Europe."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     2.35,
+     48.86
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Battle of Waterloo",
+    "year": 1815,
+    "civ": "",
+    "description": "Napoleon Bonaparte's final army is broken by Wellington and Bluecher south of Brussels, ending a quarter-century of revolutionary and Napoleonic wars in a single afternoon."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     4.41,
+     50.68
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Emancipation Proclamation",
+    "year": 1863,
+    "civ": "",
+    "description": "Abraham Lincoln proclaims enslaved people in the rebelling states forever free, transforming the American Civil War into a war against slavery itself."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -77.04,
+     38.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Marie Curie wins the Nobel Prize",
+    "year": 1903,
+    "civ": "",
+    "description": "Marie Curie shares the physics prize for research on radioactivity - the first woman to win a Nobel - and later wins a second in chemistry, still unmatched across two sciences."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     2.34,
+     48.85
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "First World War begins",
+    "year": 1914,
+    "civ": "",
+    "description": "The assassination of Archduke Franz Ferdinand at Sarajevo drags Europe's alliance blocs into a war that destroys four empires and kills some seventeen million people."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     18.41,
+     43.86
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Gandhi's Salt March",
+    "year": 1930,
+    "civ": "British Empire",
+    "description": "Mahatma Gandhi walks 240 miles to the sea at Dandi to make salt in defiance of the British monopoly, turning nonviolent civil disobedience into a mass movement."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     72.63,
+     20.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Apollo 11 Moon landing",
+    "year": 1969,
+    "civ": "",
+    "description": "Apollo 11 carries the first humans to the lunar surface. Armstrong's small step, watched by a fifth of humanity, marks the farthest reach of exploration begun with rafts and sails."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.6,
+     28.6
+    ]
+   }
+  }
+ ]
+}

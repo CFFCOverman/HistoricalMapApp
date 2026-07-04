@@ -1,0 +1,439 @@
+# HistoricalMapApp
+
+**Created by Xuhao Chao.**
+
+An interactive 3D history globe on the **Hazel** engine (TheCherno). Log in,
+spin the planet like Google Earth, click any civilization / event / city
+to inspect it, add items to a comparison basket, and watch history unfold
+as the year slider auto-advances.
+
+## The final product vision
+
+The user goal, restated:
+
+> A 3D globe you can log into, drag and zoom around, with terrain and
+> street views. Cities are pinned; events on those cities filter by
+> timeline; as time advances, events change. The app is educational —
+> it helps users **compare similarities and differences** between
+> historical events. Keywords in the information feed are clickable and
+> link to related items across the globe. Think Excel, but a 3D globe
+> instead of a spreadsheet, driven by the user's curiosity.
+
+Everything that fits inside a native C++/Hazel app ships here. Everything
+that needs a real backend or a real terrain-tile / street-view service
+is scaffolded so you can plug the real thing in without changing the
+UI code. See **Going full-fidelity** at the bottom for the plug points.
+
+## What ships in this build
+
+### Data
+- **13 civilizations** with time-varying polygon borders (multi-snapshot,
+  multi-polygon). `assets/data/regions.geojson`.
+- **~45 historical events** at real lat/lon with descriptions.
+  `assets/data/events.geojson`.
+- **30 cities** — ancient and modern hubs, with keywords for cross-linking.
+  `assets/data/cities.geojson`.
+- **16 person biographies** with full life stories, timelines, and native
+  names (Qin Shi Huang 秦始皇, Alexander, Caesar, Augustus, Cyrus, Ashoka,
+  Genghis Khan, Confucius, Buddha, Cleopatra, Constantine, Suleiman, Peter
+  the Great, Napoleon, Kublai Khan, Gandhi). `assets/data/persons.geojson`.
+- **10 continent coastlines** on the globe. `assets/data/coastlines.geojson`.
+
+### The 3D globe (M20)
+- Perspective `OrbitCamera` — right-drag orbits, mouse wheel zooms,
+  clicking a civ eases the camera in to distance ≈ 130. Camera-facing
+  disc behind the sphere occludes back-side geometry.
+- All geometry is real 3D world space; Renderer2D projects with the
+  perspective matrix.
+- Coastlines, graticule, polygon outlines, event pulses, city pins, click
+  marker all render as billboards or great-circle arcs.
+
+### Animations
+- Smooth ease toward `SetTargetYaw/Pitch/Distance` (exponential curve).
+- Idle auto-rotation after 3 seconds of no input (3°/sec).
+- Selected civ outline pulses at 3.5 Hz.
+- Event markers pulse at 5 Hz brighter as the year approaches.
+
+### Login + local profile (M24)
+- On first launch a modal asks for a display name. Skip = "Guest".
+- Sign-out button on the Controls window.
+- Profile name + Favorites persist to `assets/data/session.yaml`.
+
+### Global search (M22)
+- Search box at the top of Controls. Substring-matches across civilization
+  names + summaries, event names + descriptions + civ names, and city
+  names + descriptions.
+- Match rows are clickable — each one flies the camera to the target and
+  selects it in the Information window.
+
+### Comparison basket (M23) — "Excel in 3D"
+- Any civ, event, or city has an **Add to comparison** button.
+- **Show comparison** opens a floating window with a side-by-side table:
+  Type, Time, Description, Keywords/Mentions across every item.
+- Basket persists across the session (Empty resets it).
+
+### Keyword cross-linking (M22)
+- Every civ has a `mentions` array in the GeoJSON; every city has a
+  `keywords` array.
+- These render as colored chips under the item description. Click a chip
+  and:
+  - If it matches a civ name → fly-to that civ and select it.
+  - Otherwise → drop the keyword into the search box for a full sweep.
+
+### Favorites (M24)
+- Favorite / Unfavorite button on the Information window.
+- Persists across sessions.
+
+### Two-window UI (M14)
+- **Controls** — profile strip, search, comparison shortcut, year slider,
+  playback, active civ list.
+- **Information** — the selected civ's summary, mention chips, nearby
+  events, AI briefing, Wikipedia fetch, comparison / favorite controls.
+- **Comparison** — the side-by-side table (M23).
+- **City** — dedicated pane when a city is selected.
+- **HUD** — big BCE/CE year at top-center.
+- Each is a normal ImGui window — freely move / dock / resize.
+
+### Playback (M5)
+- Play / Pause / Restart / Loop / Speed (1–500 years/sec). Spacebar toggles.
+- Year auto-advances via a fractional accumulator (framerate-independent).
+
+### 45 curated historical events with pulsing markers (M12/M19)
+- Live in `assets/data/events.geojson`.
+- Panel lists nearby events within ±200 years of the slider.
+- Every event row is clickable and jumps to that year.
+- Event markers on the globe pulse when within ±50 years of `m_Year`.
+
+### Person biographies (M26)
+- Purple diamond markers on the globe at each person's birthplace, shown
+  only while that person is alive at the slider year.
+- Clicking a marker (or a search result) opens a **Biography** window:
+  - Name + native / alternate script (e.g. `秦始皇 (Ying Zheng)`)
+  - Lifetime years, affiliated civilization
+  - Full paragraph description
+  - **Timeline** — full life events; each row is clickable and jumps the
+    year slider + flies the camera to the birthplace.
+  - Keyword chips for cross-linking to civs.
+- Persons appear in the global search alongside civs, events, cities.
+
+### External links — Street View / Wikipedia (M27)
+- Info window, City pane, Biography pane each carry:
+  - **Open Wikipedia** — launches the browser at `wikipedia.org/wiki/<slug>`
+    or the pre-set URL if present.
+  - **Open in Google Maps** — opens the city / civ centroid / person
+    birthplace on maps.google.com.
+  - **Street View** — opens
+    `google.com/maps/@?api=1&map_action=pano&viewpoint=<lat>,<lng>` at that
+    exact location. Clicking it takes you straight into Google's real
+    street-level 360° viewer for that spot — the closest we can get to
+    embedded street view without shipping a Chromium webview.
+- All done via `OpenUrl(url)` — Windows `start`, macOS `open`, Linux
+  `xdg-open`. No embedded webview yet — see "Going full-fidelity" for CEF.
+
+### Async info fetch — LIVE Wikipedia + AI briefing (M13/M29)
+- **On Windows the Wikipedia fetch is real**: `HttpsWikipediaClient` hits
+  `en.wikipedia.org/api/rest_v1/page/summary/<title>` over WinHTTP (ships
+  with the OS — no vendored TLS stack needed). Timeouts and HTTP errors
+  surface in the Information window; offline = degraded, not broken.
+- On other platforms the offline `StubWikipediaClient` remains the default.
+- The AI briefing remains a stub (`StubAIEventClient`).
+- Both are `Async` interfaces that return via
+  `Application::SubmitToMainThread`, with a token-based stale-result discard.
+
+### Filled empires (M30)
+- Every region snapshot is ear-clip triangulated at load
+  (`Triangulate.h`, cached in `RegionSnapshot::Triangles`) and rendered as
+  a solid tinted polygon — on both the flat map and the 3D globe — via a
+  new engine primitive `Renderer2D::DrawTriangle`.
+
+### Event similarity — the comparison engine (M28)
+- `SimilarityIndex.h` builds a TF-IDF bag-of-words vector per event
+  (name double-weighted) and answers "most similar events" by cosine.
+- Click any event (search result, nearby list) → the **Event** window
+  opens with details, external links, Add-to-comparison, and the
+  **top-5 most similar events across the whole globe and timeline**, each
+  with a % score and a clickable fly-to. Hover a match for its description.
+
+### In-app Reader (M32)
+- Every civilization, event, city, and person window carries a **Read
+  here** button. It fetches the **full Wikipedia article** (plaintext,
+  resolved through Wikipedia search — native scripts like 秦始皇 work) over
+  WinHTTP and shows it in a scrollable **Reader** window *inside the app* —
+  no external browser. "Open in browser" remains as a fallback.
+- `WikipediaClient::FetchArticleAsync` + `HttpsWikipediaClient` override;
+  articles capped at 60k chars for UI responsiveness.
+
+### Person cross-links (M33)
+- Any person mentioned in an event — by name, native script (秦始皇,
+  武則天, 鄭和), or distinctive name token ("Caesar", "Alexander") —
+  appears as a purple **People** chip under the event. One click opens
+  their full **Biography** window: life story, clickable timeline,
+  keywords, and now a Read-here full article.
+- The civilization Information window lists all its people as chips too.
+
+### Expanded database (M34)
+- **93 events** (was 43) — the Qin unification, burning of the books,
+  Terracotta Army and the First Emperor's death (all cross-linked to
+  秦始皇), Red Cliffs, Wu Zetian's Zhou, Talas, the Yuan founding, Zheng
+  He's voyages, Marathon-to-Waterloo European history, the Americas,
+  and the twentieth century up to Apollo 11.
+- **32 biographies** (was 16) — added Hannibal, Socrates, Aristotle,
+  Wu Zetian (武則天), Saladin, Marco Polo, Zheng He (鄭和), Joan of Arc,
+  Mehmed II, Leonardo, Columbus, Elizabeth I, Newton, Catherine the
+  Great, Lincoln, and Marie Curie — each with a full clickable timeline.
+
+### Every word is a link (M35)
+- `DrawLinkedText` lays text out word by word: hover any word — in a civ
+  summary, event description, biography, Wikipedia extract, the AI
+  briefing, or the Reader article itself — and it underlines; click and
+  the Reader opens on that word. Chain from article to article without
+  ever leaving the app.
+
+### Data-driven AI briefing (M36)
+- `LocalAIEventClient` replaces the canned stub: briefings are now
+  synthesised live from the databases — the civilization's summary, all
+  of its recorded events, unaffiliated events near the click point, and
+  the births/deaths of its people — sorted into a clickable chronicle.
+  Works for every civ and improves automatically as data grows. Swap in
+  a real LLM later by implementing the same `AIEventClient` interface.
+
+### AI comparison analysis (M37)
+- The Comparison window's **Analyze similarities & differences** button
+  produces a pairwise report over the basket: contemporaneity or time
+  gap, geographic proximity (haversine), shared themes (token
+  intersection), distinctive themes per item, and TF-IDF text-similarity
+  scores for event pairs. The report itself is linked text — click any
+  term to read about it.
+
+### Presentation polish (M38)
+- **Launches maximized** (glfwMaximizeWindow at startup).
+- **Deep-space navy ImGui theme** — rounded, translucent panels with blue
+  accents (`ApplyFancyTheme`).
+- **Starfield**: 220 twinkling stars billboarded on a distant sphere.
+- **Atmosphere glow**: two soft camera-facing rings hug the globe's
+  silhouette; the clear color in globe mode is deep space.
+- Fix: clicking a word inside the Reader no longer asserts — the click
+  is dispatched after the text loop finishes (the article body was being
+  replaced while still being iterated).
+
+### Timeline ribbon (M31)
+- A draggable strip under the year slider spanning the full −3000…2025
+  range. Every event is a tick tinted by its civilization; millennium
+  gridlines are labeled; the current year is a bright cursor.
+- Click or drag anywhere on it to scrub time; hover to preview the events
+  under the mouse.
+
+## Controls
+
+| Input | Action |
+|---|---|
+| Right-drag (globe mode) | Orbit the camera around the planet |
+| Mouse wheel | Zoom in / out (distance 110–800) |
+| Left click on globe | Pick a civilization + nearest city; fly camera in |
+| Left click in panels | Select from lists, chips, rows |
+| Search box | Filter civs / events / cities by substring |
+| Add to comparison | Basket the current civ / event / city |
+| Space | Play / pause the year slider |
+| Play / Pause / Restart | Year auto-advance controls |
+| Auto-rotate checkbox | Idle drift when no input |
+| Reset orientation | Eases camera back to default pose |
+| 3D globe view checkbox | Toggle 3D perspective vs. flat equirectangular |
+
+## Build
+
+Full instructions live in the earlier README versions and in the source
+tree. Short form:
+1. Clone TheCherno/Hazel, run `scripts\Setup.bat`.
+2. Drop this folder in as a sibling of `Sandbox/`, add
+   `include "HistoricalMapApp"` to the root `premake5.lua`.
+3. Copy Hazel's shaders + fonts into `HistoricalMapApp/assets/`.
+4. Regenerate + build in Visual Studio. Set HistoricalMapApp as startup.
+
+## Source tree
+
+```
+HistoricalMapApp/
+├── premake5.lua
+├── assets/
+│   ├── shaders/            ← copy from Hazel
+│   ├── fonts/              ← copy from Hazel
+│   ├── textures/world_map.png   ← optional; only used in flat mode
+│   └── data/
+│       ├── regions.geojson       ← civilizations + polygon snapshots
+│       ├── events.geojson        ← ~45 historical events
+│       ├── cities.geojson        ← 30 city hubs
+│       ├── coastlines.geojson    ← continent outlines
+│       └── session.yaml          ← auto-generated user session + profile
+└── src/
+    ├── App.cpp                    ← entry point + working-dir probe
+    ├── HistoricalMapLayer.h/.cpp  ← the whole scene
+    ├── OrbitCamera.h/.cpp         ← perspective orbit camera
+    ├── GlobeView.h                ← lat/lon → 3D sphere + slerp
+    ├── MapProjection.h            ← flat equirectangular math
+    ├── Polygon.h                  ← point-in-polygon + bbox
+    ├── RegionDatabase.h/.cpp      ← Civilization / Snapshot / lookup
+    ├── RegionLoader.h/.cpp        ← GeoJSON reader
+    ├── EventDatabase.h            ← events + nearby lookup
+    ├── EventLoader.h/.cpp
+    ├── CityDatabase.h             ← cities + nearest lookup
+    ├── CityLoader.h/.cpp
+    ├── PersonDatabase.h           ← persons + biography + nearest lookup
+    ├── PersonLoader.h/.cpp
+    ├── OpenUrl.h                  ← cross-platform launch-URL-in-browser
+    ├── CoastlineLoader.h/.cpp
+    ├── WikipediaClient.h/.cpp     ← async info interface
+    ├── StubWikipediaClient.h/.cpp
+    ├── AIEventClient.h            ← async AI briefing interface
+    ├── StubAIEventClient.h/.cpp
+    ├── SessionState.h/.cpp        ← save/load year + profile
+    └── YearFormat.h               ← BCE/CE formatter
+```
+
+## Going full-fidelity
+
+The ambitious version of the product needs three external systems this
+codebase deliberately does not include. Each has a clean plug point.
+
+### 1. Real user accounts
+
+Today: `m_ShowLoginModal` collects a display name; it saves to
+`session.yaml`. There's no password, no server.
+
+Full-fidelity: replace the login modal with an OAuth flow (Google, Apple)
+or a REST call to your own auth service. Store the token in a
+`ProfileService` class; expose `GetDisplayName()` / `GetToken()`. The
+comparison basket and favorites would then round-trip to your server so
+the user can pick up on any device.
+
+*Plug point:* `HistoricalMapLayer::OnImGuiRender()`, the `if
+(m_ShowLoginModal)` block, plus `SessionState::ProfileName`.
+
+### 2. Real terrain
+
+Today: the globe is a graticule + coastlines + a solid dark back disc.
+
+Full-fidelity: for a Google-Earth-style planet you need:
+- A globe **mesh** (icosphere with ~10k triangles).
+- A **height/normal texture** (SRTM DEM or Blue Marble Next Generation).
+- A **shader** that samples the height map to displace vertices and does
+  Phong lighting.
+- **Tiled LOD** for zoomed-in views — as you fly in, load
+  higher-resolution terrain tiles for the region on-screen.
+
+None of that is a small drop-in; it's a multi-week task in its own right.
+`OrbitCamera` and the picking math are already correct for a real sphere,
+so the camera code doesn't change.
+
+*Plug point:* the `RenderGlobe()` function replaces its current wireframe
+with a `Renderer3D::DrawMesh(globeMesh, terrainMaterial)` call.
+
+### 3. Street view / live imagery
+
+Today: **Street View button opens the user's browser** at the exact
+lat/lon in Google's real Street View viewer (via
+`google.com/maps/@?api=1&map_action=pano&viewpoint=<lat>,<lng>`). Same
+interaction model as clicking a pin in Google Maps.
+
+Full-fidelity (in-app viewer): two viable paths:
+- **Embed a webview** using Chromium Embedded Framework (CEF). When the
+  user clicks a city, open a docked panel that loads Google Street View
+  or Mapillary at that lat/lon.
+- **Bake tiles offline** — download the tiles you care about into
+  `assets/streetview/<lat>_<lon>/` and stitch them into a small
+  360° viewer.
+
+The city info window is already the natural home for this feature; add a
+"Street View" button next to "Add to comparison".
+
+*Plug point:* the `if (!m_SelectedCityName.empty())` block near the
+bottom of `OnImGuiRender`.
+
+## Roadmap items — status
+
+1. ~~**Filled polygons**~~ — **DONE (M30)**: `Triangulate.h` ear-clipper +
+   `Renderer2D::DrawTriangle`; empires are solid tinted regions on both views.
+2. ~~**Live Wikipedia**~~ — **DONE (M29)** on Windows via
+   `HttpsWikipediaClient` (WinHTTP + Wikipedia REST summary endpoint).
+3. ~~**Timeline scrubbing ribbon**~~ — **DONE (M31)**: draggable ribbon with
+   per-event ticks in the Controls window.
+4. ~~**Similarity search**~~ — **DONE (M28)**: `SimilarityIndex.h` TF-IDF +
+   cosine, surfaced in the Event window as clickable top-5 matches.
+5. **Editor mode inside Hazelnut** — still open: drag polygons and event
+   pins visually.
+6. **Event narratives** — still open: longer-form article per event (the
+   live client can fetch any title; needs a per-event `wikipedia` property
+   in `events.geojson`).
+
+### Tectonic plates — two layers (M39)
+- **Layer 1, NOW**: today's 10 major plate boundaries (Pacific, North &
+  South American, Eurasian, African, Indo-Australian, Antarctic, Nazca,
+  Arabian, Caribbean) as bright per-plate outlines on globe and flat map.
+  `assets/data/plates.geojson`, loaded by `PlateLoader`.
+- **Layer 2, PAST**: a "million years ago" slider rewinds each plate along
+  its present-day GPS drift vector. The rewound plate renders as a tinted
+  translucent ghost fill with a dimmer outline, and a gold motion trail
+  connects past centroid → present centroid, so past-vs-now is unmistakable.
+- Why not the historical year slider? Plates move centimetres per year —
+  over the app's ±5000-year timeline that's metres, invisible at globe
+  scale. The UI explains this; the deep-time slider (0–200 Ma) is the
+  honest way to align tectonics with time. Linear extrapolation is a
+  labeled classroom simplification, not real paleogeography.
+
+## Putting this repo under Git
+
+The `.gitignore` is set up so a fresh clone builds cleanly:
+
+- **Committed**: all sources (`Hazel/src`, `HistoricalMapApp/src`,
+  `Hazelnut`, `Sandbox`), premake scripts, `assets/data/*.geojson`,
+  shaders, fonts, docs.
+- **Ignored (generated)**: `bin/`, `bin-int/`, `.vs/`, all `.sln` /
+  `.vcxproj*` files (recreate with `scripts\Win-GenProjects.bat`),
+  shader caches (`assets/cache/`), logs, `imgui.ini`, and your personal
+  `session.yaml`.
+- **Sub-libraries (git submodules, see `.gitmodules`)**: spdlog, GLFW,
+  imgui, glm, yaml-cpp, ImGuizmo, Box2D, msdf-atlas-gen live under
+  `Hazel/vendor/` as submodule references, not copied source. After
+  cloning: `git submodule update --init --recursive` (or run
+  `scripts\Setup.bat`, which also fetches the Vulkan SDK — itself
+  ignored, never committed).
+
+First push to your own repository:
+
+```bat
+git remote rename origin upstream     rem keep TheCherno/Hazel reachable
+git remote add origin <your-repo-url>
+git add -A
+git commit -m "HistoricalMapApp: 3D history globe on Hazel"
+git push -u origin master
+```
+
+## Workspace layout
+
+The Premake workspace is now named **HistoricalMapApp** — your product is
+the top-level thing; Hazel, Hazelnut and Sandbox are the engine and tools
+under it. After regenerating, open **`HistoricalMapApp.sln`** (delete the
+old `Hazel.sln`; it's stale and gitignored). F5 launches the globe
+directly — HistoricalMapApp is the startup project, grouped under "App"
+in the Solution Explorer.
+
+The on-disk layout (`<repo>/HistoricalMapApp` next to `<repo>/Hazel`) is
+the standard pattern for Hazel apps and is fine to keep. The alternative —
+your app as the repo root with the engine as a `Hazel/` submodule — is
+cleaner only once the engine is consumed as a true dependency; not worth
+the churn now.
+
+## After pulling these changes
+
+Re-run `scripts\Win-GenProjects.bat` before building — there are new
+source files (`HttpsWikipediaClient.h/.cpp`, `Triangulate.h`,
+`SimilarityIndex.h`) and a new Windows link dependency (`winhttp.lib`),
+both picked up from the premake files. The engine itself gained
+`Renderer2D::DrawTriangle`, so Hazel rebuilds too.
+
+## Credits
+
+Created by **Xuhao Chao**. Built on the Hazel engine by TheCherno
+(Apache-2.0). Article text fetched from Wikipedia (CC BY-SA 4.0,
+attributed in-app). Open Sans font (SIL OFL 1.1). Historical data is
+hand-curated seed content — swap for Natural Earth (borders), Running
+Reality (time-varying borders), or Wikipedia (events) at scale.

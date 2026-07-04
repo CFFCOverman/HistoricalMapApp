@@ -1,0 +1,733 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Pacific Plate",
+    "driftLon": -0.62,
+    "driftLat": 0.18,
+    "description": "The largest plate, almost entirely oceanic. Moves WNW at ~8 cm/yr; its rim is the Ring of Fire."
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       140,
+       50
+      ],
+      [
+       160,
+       55
+      ],
+      [
+       175,
+       52
+      ],
+      [
+       -170,
+       52
+      ],
+      [
+       -150,
+       55
+      ],
+      [
+       -130,
+       50
+      ],
+      [
+       -125,
+       40
+      ],
+      [
+       -115,
+       25
+      ],
+      [
+       -105,
+       15
+      ],
+      [
+       -105,
+       0
+      ],
+      [
+       -110,
+       -15
+      ],
+      [
+       -120,
+       -30
+      ],
+      [
+       -135,
+       -45
+      ],
+      [
+       -155,
+       -55
+      ],
+      [
+       -175,
+       -60
+      ],
+      [
+       170,
+       -55
+      ],
+      [
+       155,
+       -40
+      ],
+      [
+       145,
+       -20
+      ],
+      [
+       135,
+       0
+      ],
+      [
+       130,
+       20
+      ],
+      [
+       132,
+       35
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "North American Plate",
+    "driftLon": -0.16,
+    "driftLat": -0.04,
+    "description": "Carries North America, Greenland and the western North Atlantic. Drifts slowly WSW ~2 cm/yr."
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -170,
+       52
+      ],
+      [
+       -150,
+       55
+      ],
+      [
+       -130,
+       50
+      ],
+      [
+       -125,
+       40
+      ],
+      [
+       -115,
+       25
+      ],
+      [
+       -105,
+       15
+      ],
+      [
+       -95,
+       14
+      ],
+      [
+       -85,
+       12
+      ],
+      [
+       -75,
+       20
+      ],
+      [
+       -60,
+       45
+      ],
+      [
+       -45,
+       60
+      ],
+      [
+       -30,
+       70
+      ],
+      [
+       -10,
+       80
+      ],
+      [
+       -40,
+       85
+      ],
+      [
+       -80,
+       84
+      ],
+      [
+       -120,
+       75
+      ],
+      [
+       -160,
+       64
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "South American Plate",
+    "driftLon": -0.18,
+    "driftLat": 0.0,
+    "description": "Carries South America and the southwestern Atlantic; pushed west ~2 cm/yr as the Atlantic opens."
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -82,
+       5
+      ],
+      [
+       -70,
+       12
+      ],
+      [
+       -60,
+       10
+      ],
+      [
+       -45,
+       0
+      ],
+      [
+       -30,
+       -10
+      ],
+      [
+       -35,
+       -25
+      ],
+      [
+       -50,
+       -40
+      ],
+      [
+       -62,
+       -55
+      ],
+      [
+       -72,
+       -50
+      ],
+      [
+       -78,
+       -35
+      ],
+      [
+       -81,
+       -15
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Eurasian Plate",
+    "driftLon": 0.16,
+    "driftLat": 0.0,
+    "description": "Europe and most of Asia. Creeps east ~2 cm/yr; its southern rim collides with Africa, Arabia and India."
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -10,
+       80
+      ],
+      [
+       -30,
+       70
+      ],
+      [
+       -10,
+       60
+      ],
+      [
+       0,
+       50
+      ],
+      [
+       -10,
+       40
+      ],
+      [
+       0,
+       35
+      ],
+      [
+       15,
+       38
+      ],
+      [
+       25,
+       35
+      ],
+      [
+       35,
+       35
+      ],
+      [
+       45,
+       38
+      ],
+      [
+       60,
+       30
+      ],
+      [
+       75,
+       35
+      ],
+      [
+       90,
+       30
+      ],
+      [
+       105,
+       25
+      ],
+      [
+       120,
+       25
+      ],
+      [
+       132,
+       35
+      ],
+      [
+       140,
+       50
+      ],
+      [
+       160,
+       55
+      ],
+      [
+       175,
+       52
+      ],
+      [
+       140,
+       75
+      ],
+      [
+       60,
+       84
+      ],
+      [
+       0,
+       84
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "African Plate",
+    "driftLon": 0.12,
+    "driftLat": 0.16,
+    "description": "Africa plus the surrounding ocean floor. Moves NE ~2.5 cm/yr, slowly closing the Mediterranean; the East African Rift is tearing it in two."
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -10,
+       40
+      ],
+      [
+       0,
+       35
+      ],
+      [
+       15,
+       38
+      ],
+      [
+       25,
+       35
+      ],
+      [
+       35,
+       35
+      ],
+      [
+       32,
+       28
+      ],
+      [
+       35,
+       15
+      ],
+      [
+       42,
+       12
+      ],
+      [
+       45,
+       0
+      ],
+      [
+       40,
+       -15
+      ],
+      [
+       35,
+       -30
+      ],
+      [
+       20,
+       -40
+      ],
+      [
+       0,
+       -40
+      ],
+      [
+       -15,
+       -30
+      ],
+      [
+       -18,
+       -10
+      ],
+      [
+       -20,
+       5
+      ],
+      [
+       -18,
+       20
+      ],
+      [
+       -15,
+       30
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Indo-Australian Plate",
+    "driftLon": 0.15,
+    "driftLat": 0.48,
+    "description": "India and Australia on one (slowly splitting) plate, charging north ~6 cm/yr - the collision that raises the Himalaya."
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       45,
+       0
+      ],
+      [
+       42,
+       12
+      ],
+      [
+       50,
+       15
+      ],
+      [
+       60,
+       20
+      ],
+      [
+       70,
+       25
+      ],
+      [
+       75,
+       35
+      ],
+      [
+       90,
+       30
+      ],
+      [
+       105,
+       25
+      ],
+      [
+       120,
+       25
+      ],
+      [
+       130,
+       20
+      ],
+      [
+       135,
+       0
+      ],
+      [
+       145,
+       -20
+      ],
+      [
+       155,
+       -40
+      ],
+      [
+       130,
+       -50
+      ],
+      [
+       100,
+       -50
+      ],
+      [
+       75,
+       -45
+      ],
+      [
+       60,
+       -30
+      ],
+      [
+       50,
+       -15
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Antarctic Plate",
+    "driftLon": 0.02,
+    "driftLat": 0.0,
+    "description": "Ringed almost entirely by spreading ridges; nearly stationary, rotating slowly in place."
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -180,
+       -60
+      ],
+      [
+       -120,
+       -62
+      ],
+      [
+       -60,
+       -62
+      ],
+      [
+       0,
+       -58
+      ],
+      [
+       60,
+       -58
+      ],
+      [
+       120,
+       -60
+      ],
+      [
+       179,
+       -60
+      ],
+      [
+       179,
+       -77
+      ],
+      [
+       60,
+       -77
+      ],
+      [
+       0,
+       -77
+      ],
+      [
+       -60,
+       -77
+      ],
+      [
+       -120,
+       -77
+      ],
+      [
+       -180,
+       -77
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Nazca Plate",
+    "driftLon": 0.6,
+    "driftLat": 0.0,
+    "description": "Oceanic plate diving eastward under South America at ~7 cm/yr, raising the Andes and firing its volcanoes."
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -105,
+       5
+      ],
+      [
+       -82,
+       5
+      ],
+      [
+       -81,
+       -15
+      ],
+      [
+       -78,
+       -35
+      ],
+      [
+       -90,
+       -45
+      ],
+      [
+       -110,
+       -35
+      ],
+      [
+       -115,
+       -20
+      ],
+      [
+       -110,
+       -5
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Arabian Plate",
+    "driftLon": 0.14,
+    "driftLat": 0.2,
+    "description": "Split from Africa by the Red Sea rift; presses NE into Eurasia, crumpling the Zagros mountains."
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       32,
+       28
+      ],
+      [
+       35,
+       15
+      ],
+      [
+       42,
+       12
+      ],
+      [
+       50,
+       15
+      ],
+      [
+       60,
+       20
+      ],
+      [
+       58,
+       30
+      ],
+      [
+       45,
+       38
+      ],
+      [
+       35,
+       35
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Caribbean Plate",
+    "driftLon": 0.18,
+    "driftLat": 0.0,
+    "description": "A small plate sliding east between the Americas; its edges make the Antilles arc and its earthquakes."
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -88,
+       10
+      ],
+      [
+       -78,
+       8
+      ],
+      [
+       -62,
+       10
+      ],
+      [
+       -60,
+       18
+      ],
+      [
+       -70,
+       20
+      ],
+      [
+       -85,
+       18
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

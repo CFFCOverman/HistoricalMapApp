@@ -1,0 +1,68 @@
+#pragma once
+
+// HistoricalPerson — a first-class biography. People are the entities users
+// most naturally ask about ("who was 秦始皇?"). Each carries a description,
+// their lifetime, birth/death coordinates, and a timeline of life events.
+// Keywords are used by the global search + comparison cross-links.
+
+#include <string>
+#include <vector>
+#include <cmath>
+
+#include "MapProjection.h"
+
+namespace HistoricalMap {
+
+	struct LifeEvent
+	{
+		int         Year = 0;   // astronomical
+		std::string Text;
+	};
+
+	struct HistoricalPerson
+	{
+		std::string Name;           // primary display name (e.g. "Qin Shi Huang")
+		std::string AlternateName;  // native / other-script name (e.g. "秦始皇")
+		int         BirthYear = 0;
+		int         DeathYear = 0;
+		LatLon      BirthPlace{ 0.0f, 0.0f };
+		LatLon      DeathPlace{ 0.0f, 0.0f };
+		std::string CivName;        // affiliated civilization for chip navigation
+		std::string Description;    // 2-3 paragraphs summarising the life
+		std::vector<LifeEvent>    Timeline;
+		std::vector<std::string>  Keywords;
+		std::string WikipediaUrl;
+
+		bool AliveAt(int year) const
+		{
+			return year >= BirthYear && year <= DeathYear;
+		}
+	};
+
+	class PersonDatabase
+	{
+	public:
+		void Set(std::vector<HistoricalPerson> people) { m_People = std::move(people); }
+		const std::vector<HistoricalPerson>& All() const { return m_People; }
+		bool Empty() const { return m_People.empty(); }
+
+		// Nearest person marker to a click. Uses birthplace as the pin.
+		const HistoricalPerson* Nearest(const LatLon& p, float maxRadiusDeg = 6.0f) const
+		{
+			const HistoricalPerson* best = nullptr;
+			float bestD2 = maxRadiusDeg * maxRadiusDeg;
+			for (const auto& pr : m_People)
+			{
+				const float dLat = pr.BirthPlace.Latitude  - p.Latitude;
+				const float dLon = pr.BirthPlace.Longitude - p.Longitude;
+				const float d2 = dLat * dLat + dLon * dLon;
+				if (d2 < bestD2) { bestD2 = d2; best = &pr; }
+			}
+			return best;
+		}
+
+	private:
+		std::vector<HistoricalPerson> m_People;
+	};
+
+} // namespace HistoricalMap
