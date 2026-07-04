@@ -25,6 +25,11 @@ Makefile
 imgui.ini
 **/imgui.ini
 HistoricalMapApp/assets/data/session.yaml
+HistoricalMapApp/assets/data/notes.yaml
+
+# Built script-core binaries (output of the Hazel-ScriptCore project)
+Hazelnut/Resources/Scripts/Hazel-ScriptCore.dll
+Hazelnut/Resources/Scripts/Hazel-ScriptCore.pdb
 
 # ============================================================
 # Caches (rebuilt automatically)

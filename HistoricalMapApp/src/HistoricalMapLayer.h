@@ -17,6 +17,8 @@
 #include "OpenUrl.h"
 #include "SimilarityIndex.h"
 #include "PlateDatabase.h"
+#include "MusicPlayer.h"
+#include "NotesStore.h"
 
 namespace HistoricalMap {
 
@@ -163,6 +165,34 @@ namespace HistoricalMap {
 
 		// AI comparison analysis text (M37); regenerated on demand.
 		std::string m_ComparisonAnalysis;
+
+		// Phrase-selection state for DrawLinkedText (M40): press on a word,
+		// drag across neighbours, release to search the whole phrase.
+		std::string m_LinkSelId;             // widget that owns the drag
+		int         m_LinkSelAnchor = -1;    // word index where press started
+		int         m_LinkSelEnd    = -1;    // word index currently hovered
+		bool        m_LinkSelDragging = false;
+
+		// Game menu (M42) — ESC-toggled, WoW-style. Also opened by the
+		// bottom-right launcher button.
+		bool m_ShowGameMenu = false;
+
+		// Soundtrack (M43) — backend-agnostic player (see MusicPlayer.h).
+		// Lives in the Game Menu; optional on-screen mini bar (M46).
+		std::unique_ptr<MusicPlayer> m_Music;
+		bool m_ShowMusicBar = true;
+
+		// Credits roll (M46) — WoW-style auto-scrolling credits window.
+		bool  m_ShowCredits   = false;
+		float m_CreditsScroll = 0.0f;
+
+		// Notes (M44) — study notes with year/selection context.
+		NotesStore m_NotesStore;
+		bool m_ShowNotes = false;
+		int  m_NoteSel       = -1;   // selected note index
+		int  m_NoteLoadedSel = -1;   // note currently loaded into edit buffers
+		char m_NoteTitleBuf[128]  = {};
+		char m_NoteTextBuf[4096]  = {};
 
 		// In-app Reader state (M32) — full article shown inside the app.
 		bool              m_ShowReader = false;

@@ -28,8 +28,13 @@
 #include "LocalAIEventClient.h"
 #include "YearFormat.h"
 #include "SessionState.h"
+#include "Localization.h"
 
-namespace { constexpr const char* kSessionPath = "assets/data/session.yaml"; }
+namespace {
+	constexpr const char* kSessionPath = "assets/data/session.yaml";
+	constexpr const char* kNotesPath   = "assets/data/notes.yaml";
+	constexpr const char* kMusicFolder = "assets/music";
+}
 
 namespace HistoricalMap {
 
@@ -156,6 +161,34 @@ namespace HistoricalMap {
 
 		ApplyFancyTheme();
 
+		// Merge CJK glyphs into the default font so 中文 renders (both for the
+		// Chinese UI and for native names like 秦始皇 in any language). Must
+		// happen before the first frame builds the font atlas.
+#ifdef HZ_PLATFORM_WINDOWS
+		{
+			ImGuiIO& io = ImGui::GetIO();
+			ImFontConfig cfg;
+			cfg.MergeMode = true;   // merge into the font Hazel already loaded
+			const char* cjkCandidates[] = {
+				"C:/Windows/Fonts/msyh.ttc",     // Microsoft YaHei
+				"C:/Windows/Fonts/msyh.ttf",
+				"C:/Windows/Fonts/simhei.ttf",   // SimHei
+				"C:/Windows/Fonts/simsun.ttc",   // SimSun
+			};
+			for (const char* path : cjkCandidates)
+			{
+				std::error_code ec;
+				if (!std::filesystem::exists(path, ec)) continue;
+				if (io.Fonts->AddFontFromFileTTF(path, 20.0f, &cfg,
+						io.Fonts->GetGlyphRangesChineseFull()))
+				{
+					HZ_INFO("Merged CJK glyphs from {}", path);
+					break;
+				}
+			}
+		}
+#endif
+
 		// World map texture disabled by default to avoid Hazel's loader
 		// crashing on non-RGB images (grayscale PNG/JPG, palette PNG, etc.).
 		// Set HM_ENABLE_WORLD_MAP_TEXTURE=1 and supply a verified RGB image
@@ -213,6 +246,11 @@ namespace HistoricalMap {
 		// Load tectonic plates.
 		if (!PlateLoader::LoadGeoJsonFile("assets/data/plates.geojson", m_Plates))
 			HZ_WARN("HistoricalMapLayer: no tectonic plates loaded.");
+
+		// Soundtrack (M43) + Notes (M44).
+		m_Music = MusicPlayer::Create();
+		m_Music->ScanFolder(kMusicFolder);
+		m_NotesStore.Load(kNotesPath);
 
 		// Load historical persons + biographies.
 		if (!PersonLoader::LoadGeoJsonFile("assets/data/persons.geojson", m_People))
@@ -273,6 +311,7 @@ namespace HistoricalMap {
 			m_ProfileName    = saved.ProfileName;
 			m_Favorites      = saved.Favorites;
 			m_ShowLoginModal = m_ProfileName.empty();
+			SetLanguage(saved.LanguageIdx == 1 ? Language::Chinese : Language::English);
 			HZ_INFO("Session restored from {}", kSessionPath);
 		}
 	}
@@ -291,6 +330,7 @@ namespace HistoricalMap {
 		s.SelectedCivName = m_Selected.has_value() ? m_Selected->Civ.Name : std::string{};
 		s.ProfileName     = m_ProfileName;
 		s.Favorites       = m_Favorites;
+		s.LanguageIdx     = (GetLanguage() == Language::Chinese) ? 1 : 0;
 		SaveSession(kSessionPath, s);
 
 		// Bump the token so any worker that hasn't dispatched its main-thread
@@ -301,6 +341,9 @@ namespace HistoricalMap {
 		// in practice.
 		CancelFetch();
 		CancelAIBriefing();
+
+		m_NotesStore.Save(kNotesPath);
+		if (m_Music) m_Music->Stop();
 	}
 
 	void HistoricalMapLayer::OnUpdate(Hazel::Timestep ts)
@@ -309,6 +352,8 @@ namespace HistoricalMap {
 
 		m_CameraController.OnUpdate(ts);
 		m_Time += (float)ts;
+
+		if (m_Music) m_Music->Update();   // auto-advance at end of track
 
 		// Globe input: right-drag = orbit, wheel = zoom, idle = drift.
 		if (m_GlobeMode)
@@ -582,7 +627,7 @@ namespace HistoricalMap {
 				ImGui::SetWindowFontScale(scale);
 				ImGui::Text("%s", FormatYear(m_Year).c_str());
 				ImGui::SetWindowFontScale(1.0f);
-				ImGui::Text("%zu civilization(s) active", activeCount);
+				ImGui::Text(T("%zu civilization(s) active"), activeCount);
 			}
 			ImGui::End();
 		}
@@ -597,27 +642,27 @@ namespace HistoricalMap {
 			                                vp->Pos.y + vp->Size.y * 0.5f),
 			                        ImGuiCond_Always, ImVec2(0.5f, 0.5f));
 			ImGui::SetNextWindowSize(ImVec2(380.0f, 0.0f), ImGuiCond_Always);
-			ImGui::Begin("Welcome to HistoricalMapApp", nullptr,
+			ImGui::Begin(T("Welcome to HistoricalMapApp"), nullptr,
 				ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
 				ImGuiWindowFlags_NoMove   | ImGuiWindowFlags_AlwaysAutoResize);
-			ImGui::TextWrapped("An interactive 3D history globe.");
-			ImGui::TextDisabled("Created by Xuhao Chao");
+			ImGui::TextWrapped(T("An interactive 3D history globe."));
+			ImGui::TextDisabled(T("Created by Xuhao Chao"));
 			ImGui::Spacing();
-			ImGui::TextWrapped("Pick a name to begin — it's used only to save your");
-			ImGui::TextWrapped("favourites and comparisons locally.");
+			ImGui::TextWrapped(T("Pick a name to begin — it's used only to save your"));
+			ImGui::TextWrapped(T("favourites and comparisons locally."));
 			ImGui::Spacing();
 
 			static char nameBuf[64] = {};
 			ImGui::PushItemWidth(-1.0f);
 			ImGui::InputTextWithHint("##name", "your name", nameBuf, sizeof(nameBuf));
 			ImGui::PopItemWidth();
-			if (ImGui::Button("Enter") && nameBuf[0] != '\0')
+			if (ImGui::Button(T("Enter")) && nameBuf[0] != '\0')
 			{
 				m_ProfileName    = nameBuf;
 				m_ShowLoginModal = false;
 			}
 			ImGui::SameLine();
-			if (ImGui::Button("Skip"))
+			if (ImGui::Button(T("Skip")))
 			{
 				m_ProfileName    = "Guest";
 				m_ShowLoginModal = false;
@@ -626,29 +671,269 @@ namespace HistoricalMap {
 		}
 
 		// ============================================================
+		//  Menu launcher — small button pinned to the bottom-right corner.
+		// ============================================================
+		{
+			const ImGuiViewport* vp = ImGui::GetMainViewport();
+			ImGui::SetNextWindowPos(
+				ImVec2(vp->Pos.x + vp->Size.x - 16.0f, vp->Pos.y + vp->Size.y - 16.0f),
+				ImGuiCond_Always, ImVec2(1.0f, 1.0f));
+			ImGui::SetNextWindowBgAlpha(0.45f);
+			const ImGuiWindowFlags flags =
+				ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+				ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
+				ImGuiWindowFlags_NoNav | ImGuiWindowFlags_AlwaysAutoResize;
+			if (ImGui::Begin("##menuLauncher", nullptr, flags))
+			{
+				if (ImGui::Button(T("Menu")))
+					m_ShowGameMenu = !m_ShowGameMenu;
+				if (ImGui::IsItemHovered())
+					ImGui::SetTooltip("ESC");
+			}
+			ImGui::End();
+		}
+
+		// ============================================================
+		//  Game Menu (M42) — ESC-toggled, WoW-style. Settings + About +
+		//  session actions, centered on screen.
+		// ============================================================
+		if (m_ShowGameMenu)
+		{
+			const ImGuiViewport* vp = ImGui::GetMainViewport();
+			ImGui::SetNextWindowPos(
+				ImVec2(vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y * 0.5f),
+				ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+			ImGui::SetNextWindowSize(ImVec2(320.0f, 0.0f), ImGuiCond_Always);
+			ImGui::Begin(T("Game Menu"), &m_ShowGameMenu,
+				ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
+				ImGuiWindowFlags_NoMove | ImGuiWindowFlags_AlwaysAutoResize);
+
+			if (ImGui::Button(T("Return to Game"), ImVec2(-1.0f, 0.0f)))
+				m_ShowGameMenu = false;
+
+			// --- Settings ---
+			ImGui::Separator();
+			ImGui::TextDisabled("%s", T("Settings"));
+			ImGui::TextUnformatted(T("Language"));
+			ImGui::SameLine();
+			int lang = (GetLanguage() == Language::Chinese) ? 1 : 0;
+			const char* kLangs[] = { "English", "\xE4\xB8\xAD\xE6\x96\x87" };   // "中文" (UTF-8 bytes, encoding-proof)
+			ImGui::PushItemWidth(-1.0f);
+			if (ImGui::Combo("##uilang", &lang, kLangs, 2))
+				SetLanguage(lang == 1 ? Language::Chinese : Language::English);
+			ImGui::PopItemWidth();
+			if (GetLanguage() == Language::Chinese)
+				ImGui::TextDisabled("%s", T("Event/person descriptions stay in their source language."));
+
+			// --- Soundtrack (M46: lives here now, WoW-style) ---
+			ImGui::Separator();
+			ImGui::TextDisabled("%s", T("Soundtrack"));
+			if (m_Music)
+			{
+				const auto& tracks = m_Music->Tracks();
+				if (tracks.empty())
+				{
+					ImGui::TextDisabled("%s", T("Put .mp3 / .wav files into assets/music"));
+					if (ImGui::SmallButton(T("Rescan")))
+						m_Music->ScanFolder(kMusicFolder);
+				}
+				else
+				{
+					const int cur = m_Music->CurrentTrack();
+					if (cur >= 0)
+						ImGui::TextWrapped("%s %s", m_Music->IsPlaying() ? ">" : "||",
+							tracks[cur].Name.c_str());
+					else
+						ImGui::TextDisabled("%s", T("(nothing playing)"));
+
+					if (ImGui::SmallButton("|<##mus")) m_Music->Prev();
+					ImGui::SameLine();
+					if (ImGui::SmallButton(m_Music->IsPlaying() ? T("Pause##mus") : T("Play##mus")))
+						m_Music->TogglePause();
+					ImGui::SameLine();
+					if (ImGui::SmallButton(">|##mus")) m_Music->Next();
+					ImGui::SameLine();
+					if (ImGui::SmallButton(T("Stop##mus"))) m_Music->Stop();
+
+					float vol = m_Music->GetVolume();
+					ImGui::PushItemWidth(-1.0f);
+					if (ImGui::SliderFloat("##vol", &vol, 0.0f, 1.0f, "%.2f"))
+						m_Music->SetVolume(vol);
+					ImGui::PopItemWidth();
+
+					bool autoNext = m_Music->GetAutoNext();
+					if (ImGui::Checkbox(T("Auto-next"), &autoNext))
+						m_Music->SetAutoNext(autoNext);
+
+					if (tracks.size() > 1 &&
+					    ImGui::BeginChild("##tracklist", ImVec2(0.0f, 64.0f), true))
+					{
+						for (int i = 0; i < (int)tracks.size(); ++i)
+						{
+							char lbl[192];
+							std::snprintf(lbl, sizeof(lbl), "%s##trk%d", tracks[i].Name.c_str(), i);
+							if (ImGui::Selectable(lbl, i == cur))
+								m_Music->Play(i);
+						}
+						ImGui::EndChild();
+					}
+					else if (tracks.size() > 1)
+						ImGui::EndChild();
+				}
+				ImGui::Checkbox(T("Show music bar"), &m_ShowMusicBar);
+			}
+
+			// --- Credits, tucked away WoW-style ---
+			ImGui::Separator();
+			if (ImGui::Button(T("Credits"), ImVec2(-1.0f, 0.0f)))
+			{
+				m_ShowCredits   = !m_ShowCredits;
+				m_CreditsScroll = 0.0f;
+				if (m_ShowCredits) m_ShowGameMenu = false;   // credits take the stage
+			}
+
+			// --- Session ---
+			ImGui::Separator();
+			if (ImGui::Button(T("Sign out"), ImVec2(-1.0f, 0.0f)))
+			{
+				m_ProfileName.clear();
+				m_ShowLoginModal = true;
+				m_ShowGameMenu   = false;
+			}
+			if (ImGui::Button(T("Exit Game"), ImVec2(-1.0f, 0.0f)))
+				Hazel::Application::Get().Close();
+
+			ImGui::End();
+		}
+
+		// ============================================================
+		//  Music bar (M46) — compact on-screen player, bottom-center.
+		// ============================================================
+		if (m_ShowMusicBar && m_Music && !m_Music->Tracks().empty())
+		{
+			const ImGuiViewport* vp = ImGui::GetMainViewport();
+			ImGui::SetNextWindowPos(
+				ImVec2(vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y - 12.0f),
+				ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+			ImGui::SetNextWindowBgAlpha(0.55f);
+			const ImGuiWindowFlags flags =
+				ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+				ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
+				ImGuiWindowFlags_NoNav | ImGuiWindowFlags_AlwaysAutoResize;
+			if (ImGui::Begin("##musicbar", nullptr, flags))
+			{
+				const auto& tracks = m_Music->Tracks();
+				const int cur = m_Music->CurrentTrack();
+				if (ImGui::SmallButton("|<##mb")) m_Music->Prev();
+				ImGui::SameLine();
+				if (ImGui::SmallButton(m_Music->IsPlaying() ? "||##mb" : ">##mb"))
+					m_Music->TogglePause();
+				ImGui::SameLine();
+				if (ImGui::SmallButton(">|##mb")) m_Music->Next();
+				ImGui::SameLine();
+				ImGui::TextDisabled("%s",
+					cur >= 0 ? tracks[cur].Name.c_str() : T("(nothing playing)"));
+				ImGui::SameLine();
+				float vol = m_Music->GetVolume();
+				ImGui::PushItemWidth(90.0f);
+				if (ImGui::SliderFloat("##mbvol", &vol, 0.0f, 1.0f, ""))
+					m_Music->SetVolume(vol);
+				ImGui::PopItemWidth();
+			}
+			ImGui::End();
+		}
+
+		// ============================================================
+		//  Credits roll (M46) — WoW-style auto-scrolling credits.
+		// ============================================================
+		if (m_ShowCredits)
+		{
+			const ImGuiViewport* vp = ImGui::GetMainViewport();
+			ImGui::SetNextWindowPos(
+				ImVec2(vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y * 0.5f),
+				ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+			ImGui::SetNextWindowSize(ImVec2(420.0f, 470.0f), ImGuiCond_Always);
+			ImGui::Begin(T("Credits"), &m_ShowCredits,
+				ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
+				ImGuiWindowFlags_NoMove);
+
+			auto centered = [](const char* txt)
+			{
+				const float w = ImGui::CalcTextSize(txt).x;
+				ImGui::SetCursorPosX((ImGui::GetWindowWidth() - w) * 0.5f);
+				ImGui::TextUnformatted(txt);
+			};
+
+			if (ImGui::BeginChild("##creditsroll", ImVec2(0.0f, 400.0f), false,
+					ImGuiWindowFlags_NoScrollbar))
+			{
+				const float pad = 380.0f;   // start off-screen, roll up through
+				ImGui::Dummy(ImVec2(0.0f, pad));
+
+				ImGui::SetWindowFontScale(1.4f);
+				centered(T("HistoricalMapApp"));
+				ImGui::SetWindowFontScale(1.0f);
+				centered(T("A journey through five thousand years"));
+				ImGui::Dummy(ImVec2(0.0f, 30.0f));
+
+				centered(T("Created by"));
+				ImGui::SetWindowFontScale(1.2f);
+				centered("Xuhao Chao");
+				ImGui::SetWindowFontScale(1.0f);
+				centered(T("Programming, design & data"));
+				ImGui::Dummy(ImVec2(0.0f, 30.0f));
+
+				centered(T("Built with"));
+				centered("Hazel Engine - TheCherno (Apache-2.0)");
+				centered("Dear ImGui - Omar Cornut");
+				centered("Open Sans - Steve Matteson (SIL OFL 1.1)");
+				centered(T("Article text: Wikipedia (CC BY-SA 4.0)"));
+				ImGui::Dummy(ImVec2(0.0f, 30.0f));
+
+				centered(T("Special thanks"));
+				centered(T("The Hazel community"));
+				centered(T("Wikipedia contributors"));
+				centered(T("and you - the explorer of history"));
+
+				ImGui::Dummy(ImVec2(0.0f, pad));
+
+				// Auto-scroll: slow roll, loop when the tail clears the top.
+				m_CreditsScroll += ImGui::GetIO().DeltaTime * 26.0f;
+				if (m_CreditsScroll > ImGui::GetScrollMaxY() + 8.0f)
+					m_CreditsScroll = 0.0f;
+				ImGui::SetScrollY(m_CreditsScroll);
+			}
+			ImGui::EndChild();
+
+			if (ImGui::Button(T("Close##cred"), ImVec2(-1.0f, 0.0f)))
+				m_ShowCredits = false;
+			ImGui::End();
+		}
+
+		// ============================================================
 		//  Controls window
 		// ============================================================
-		ImGui::Begin("Controls");
+		ImGui::Begin(T("Controls"));
 
 		// User strip.
 		if (!m_ProfileName.empty())
 		{
-			ImGui::TextDisabled("Signed in: %s", m_ProfileName.c_str());
+			ImGui::TextDisabled(T("Signed in: %s"), m_ProfileName.c_str());
 			ImGui::SameLine();
-			if (ImGui::SmallButton("Sign out")) { m_ProfileName.clear(); m_ShowLoginModal = true; }
+			if (ImGui::SmallButton(T("Sign out"))) { m_ProfileName.clear(); m_ShowLoginModal = true; }
 			ImGui::Separator();
 		}
 
 		// Global search.
 		ImGui::PushItemWidth(-90.0f);
-		if (ImGui::InputTextWithHint("##search", "search civilizations / events / cities...",
+		if (ImGui::InputTextWithHint("##search", T("search civilizations / events / cities..."),
 		                             m_SearchBuffer, sizeof(m_SearchBuffer)))
 		{
 			// no-op — matches recomputed below
 		}
 		ImGui::PopItemWidth();
 		ImGui::SameLine();
-		if (ImGui::SmallButton("Clear##sr")) m_SearchBuffer[0] = '\0';
+		if (ImGui::SmallButton(T("Clear##sr"))) m_SearchBuffer[0] = '\0';
 
 		// Compute matches (case-insensitive substring across many fields).
 		const std::string q = [&]()
@@ -667,7 +952,7 @@ namespace HistoricalMap {
 
 		if (!q.empty())
 		{
-			ImGui::Text("Matches:");
+			ImGui::Text(T("Matches:"));
 			if (ImGui::BeginChild("##matches", ImVec2(0.0f, 130.0f), true))
 			{
 				int shown = 0;
@@ -743,24 +1028,27 @@ namespace HistoricalMap {
 						++shown;
 					}
 				}
-				if (shown == 0) ImGui::TextDisabled("(no matches)");
+				if (shown == 0) ImGui::TextDisabled(T("(no matches)"));
 			}
 			ImGui::EndChild();
 		}
 
-		if (ImGui::Button(m_ShowComparison ? "Hide comparison" : "Show comparison"))
+		if (ImGui::Button(m_ShowComparison ? T("Hide comparison") : T("Show comparison")))
 			m_ShowComparison = !m_ShowComparison;
 		ImGui::SameLine();
-		ImGui::TextDisabled("basket: %zu", m_Basket.size());
+		if (ImGui::Button(T("Notes")))
+			m_ShowNotes = !m_ShowNotes;
+		ImGui::SameLine();
+		ImGui::TextDisabled(T("basket: %zu"), m_Basket.size());
 		if (!m_Basket.empty())
 		{
 			ImGui::SameLine();
-			if (ImGui::SmallButton("Empty##bk")) m_Basket.clear();
+			if (ImGui::SmallButton(T("Empty##bk"))) m_Basket.clear();
 		}
 
 		ImGui::Separator();
 
-		ImGui::Text("Year");
+		ImGui::Text(T("Year"));
 		ImGui::SliderInt("##year", &m_Year, m_YearMin, m_YearMax);
 		ImGui::SameLine();
 		if (ImGui::SmallButton("-100")) m_Year = std::max(m_YearMin, m_Year - 100);
@@ -771,73 +1059,73 @@ namespace HistoricalMap {
 		DrawTimelineRibbon();
 
 		// Playback controls.
-		if (ImGui::Button(m_Playing ? "Pause" : "Play"))
+		if (ImGui::Button(m_Playing ? T("Pause") : T("Play")))
 		{
 			m_Playing = !m_Playing;
 			m_FractionalYear = 0.0f;
 		}
 		ImGui::SameLine();
-		if (ImGui::Button("Restart"))
+		if (ImGui::Button(T("Restart")))
 		{
 			m_Year = m_YearMin;
 			m_FractionalYear = 0.0f;
 		}
 		ImGui::SameLine();
-		ImGui::Checkbox("Loop", &m_Loop);
+		ImGui::Checkbox(T("Loop"), &m_Loop);
 
-		ImGui::SliderFloat("Speed (yrs/sec)", &m_PlaySpeed, 1.0f, 500.0f, "%.0f");
+		ImGui::SliderFloat(T("Speed (yrs/sec)"), &m_PlaySpeed, 1.0f, 500.0f, "%.0f");
 
-		ImGui::Checkbox("Show region overlays", &m_ShowOverlays);
+		ImGui::Checkbox(T("Show region overlays"), &m_ShowOverlays);
 
 		// Globe mode controls.
-		ImGui::Checkbox("3D globe view", &m_GlobeMode);
+		ImGui::Checkbox(T("3D globe view"), &m_GlobeMode);
 		if (m_GlobeMode)
 		{
 			ImGui::SameLine();
-			if (ImGui::SmallButton("Reset orientation"))
+			if (ImGui::SmallButton(T("Reset orientation")))
 			{
 				m_OrbitCamera.SetTargetYaw(0.0f);
 				m_OrbitCamera.SetTargetPitch(-15.0f);
 				m_OrbitCamera.SetTargetDistance(220.0f);
 				m_IdleSeconds = 0.0f;
 			}
-			ImGui::Checkbox("Auto-rotate when idle", &m_AutoRotate);
-			ImGui::TextDisabled("Right-drag to rotate the globe.");
+			ImGui::Checkbox(T("Auto-rotate when idle"), &m_AutoRotate);
+			ImGui::TextDisabled(T("Right-drag to rotate the globe."));
 		}
 
 		// Tectonic plates (M39): today's boundaries + continental drift rewind.
 		ImGui::Separator();
-		ImGui::Text("Tectonic plates");
-		ImGui::Checkbox("Show plate boundaries", &m_ShowPlates);
+		ImGui::Text(T("Tectonic plates"));
+		ImGui::Checkbox(T("Show plate boundaries"), &m_ShowPlates);
 		if (m_ShowPlates)
 		{
 			ImGui::PushItemWidth(-60.0f);
 			ImGui::SliderFloat("##driftma", &m_DriftMa, 0.0f, 200.0f, "%.0f million years ago");
 			ImGui::PopItemWidth();
 			ImGui::SameLine();
-			if (ImGui::SmallButton("Now##tp")) m_DriftMa = 0.0f;
+			if (ImGui::SmallButton(T("Now##tp"))) m_DriftMa = 0.0f;
 			if (m_DriftMa > 0.5f)
 			{
-				ImGui::TextDisabled("Bright outline = today. Tinted ghost = rewound position;");
-				ImGui::TextDisabled("gold trail shows each plate's path (simplified linear");
-				ImGui::TextDisabled("drift from present-day GPS velocities).");
+				ImGui::TextDisabled(T("Bright outline = today. Tinted ghost = rewound position;"));
+				ImGui::TextDisabled(T("gold trail shows each plate's path (simplified linear"));
+				ImGui::TextDisabled(T("drift from present-day GPS velocities)."));
 			}
 			else
 			{
-				ImGui::TextDisabled("Drag the slider to rewind continental drift.");
-				ImGui::TextDisabled("(Historical years move plates only metres - that's");
-				ImGui::TextDisabled("why this slider counts in millions of years.)");
+				ImGui::TextDisabled(T("Drag the slider to rewind continental drift."));
+				ImGui::TextDisabled(T("(Historical years move plates only metres - that's"));
+				ImGui::TextDisabled(T("why this slider counts in millions of years.)"));
 			}
 		}
 
 		ImGui::Separator();
-		ImGui::Text("Year: %s", FormatYear(m_Year).c_str());
+		ImGui::Text(T("Year: %s"), FormatYear(m_Year).c_str());
 
 		// Active-civilization list (click an entry to select it as if you'd
 		// clicked it on the map). Useful when the polygon is too small or
 		// off-screen to hit by mouse.
 		const auto active = m_Regions.ActiveAt(m_Year);
-		ImGui::Text("Active civilizations: %zu", active.size());
+		ImGui::Text(T("Active civilizations: %zu"), active.size());
 		if (ImGui::BeginChild("##active", ImVec2(0.0f, 160.0f), true))
 		{
 			for (const auto& a : active)
@@ -868,7 +1156,7 @@ namespace HistoricalMap {
 
 		if (m_HasLastClick)
 		{
-			ImGui::Text("Last click: lat %.2f, lon %.2f",
+			ImGui::Text(T("Last click: lat %.2f, lon %.2f"),
 				m_LastClickLatLon.Latitude, m_LastClickLatLon.Longitude);
 		}
 
@@ -876,33 +1164,21 @@ namespace HistoricalMap {
 		auto stats = Hazel::Renderer2D::GetStats();
 		ImGui::Text("Draw calls: %d  Quads: %d", stats.DrawCalls, stats.QuadCount);
 
-		// About / credits.
-		if (ImGui::CollapsingHeader("About"))
-		{
-			ImGui::TextWrapped("HistoricalMapApp");
-			ImGui::TextDisabled("Created by Xuhao Chao");
-			ImGui::Spacing();
-			ImGui::TextDisabled("Engine: Hazel (TheCherno, Apache-2.0)");
-			ImGui::TextDisabled("Article text: Wikipedia (CC BY-SA 4.0)");
-			ImGui::TextDisabled("Font: Open Sans (SIL OFL 1.1)");
-			ImGui::TextDisabled("Historical data: hand-curated seed content");
-		}
-
 		ImGui::End();   // end Controls
 
 		// ============================================================
 		//  Information window — selected civ + nav + events + AI + Wiki
 		// ============================================================
-		ImGui::Begin("Information");
+		ImGui::Begin(T("Information"));
 
 		// Back button (always visible; disabled when stack is empty).
 		const bool canGoBack = !m_NavHistory.empty();
 		if (!canGoBack)
-			ImGui::TextDisabled("<- Back");
-		else if (ImGui::SmallButton("<- Back"))
+			ImGui::TextDisabled(T("<- Back"));
+		else if (ImGui::SmallButton(T("<- Back")))
 			NavigateBack();
 		ImGui::SameLine();
-		ImGui::TextDisabled("(history: %zu)", m_NavHistory.size());
+		ImGui::TextDisabled(T("(history: %zu)"), m_NavHistory.size());
 		ImGui::Separator();
 
 		if (m_Selected.has_value())
@@ -919,19 +1195,19 @@ namespace HistoricalMap {
 			ImGui::SameLine();
 			ImGui::TextWrapped("%s", civ.Name.c_str());
 
-			ImGui::TextWrapped("Snapshot: %s",
+			ImGui::TextWrapped(T("Snapshot: %s"),
 				FormatYearRange(snap.StartYear, snap.EndYear).c_str());
-			ImGui::TextWrapped("Lifetime: %s",
+			ImGui::TextWrapped(T("Lifetime: %s"),
 				FormatYearRange(civ.FirstYear(), civ.LastYear()).c_str());
 			DrawLinkedText(civ.Summary, "civsum");   // every word links to the Reader
-			ImGui::TextWrapped("Source: %s", civ.WikipediaUrl.c_str());
-			if (ImGui::SmallButton("Read here##civ"))
+			ImGui::TextWrapped(T("Source: %s"), civ.WikipediaUrl.c_str());
+			if (ImGui::SmallButton(T("Read here##civ")))
 				OpenReader(civ.Name);
 			ImGui::SameLine();
-			if (ImGui::SmallButton("Open Wikipedia##civ"))
+			if (ImGui::SmallButton(T("Open Wikipedia##civ")))
 				OpenUrl(civ.WikipediaUrl.empty() ? WikipediaSearchUrl(civ.Name) : civ.WikipediaUrl);
 			ImGui::SameLine();
-			if (ImGui::SmallButton("Open in Google Maps##civ"))
+			if (ImGui::SmallButton(T("Open in Google Maps##civ")))
 			{
 				const auto& bb = snap.BBox;
 				OpenUrl(GoogleMapsUrl((bb.MinLat + bb.MaxLat) * 0.5f,
@@ -946,7 +1222,7 @@ namespace HistoricalMap {
 				if (!people.empty())
 				{
 					ImGui::Spacing();
-					ImGui::TextDisabled("People:");
+					ImGui::TextDisabled(T("People:"));
 					for (size_t i = 0; i < people.size(); ++i)
 					{
 						const HistoricalPerson* pr = people[i];
@@ -967,7 +1243,7 @@ namespace HistoricalMap {
 			if (!civ.Mentions.empty())
 			{
 				ImGui::Spacing();
-				ImGui::TextDisabled("Related:");
+				ImGui::TextDisabled(T("Related:"));
 				for (size_t i = 0; i < civ.Mentions.size(); ++i)
 				{
 					const std::string& mname = civ.Mentions[i];
@@ -1009,7 +1285,7 @@ namespace HistoricalMap {
 					[](const auto& a, const auto& b) { return a.Year < b.Year; });
 
 				ImGui::Separator();
-				ImGui::Text("Nearby events (%zu within ±200 years):", nearby.size());
+				ImGui::Text(T("Nearby events (%zu within ±200 years):"), nearby.size());
 				if (ImGui::BeginChild("##events", ImVec2(0.0f, 140.0f), true))
 				{
 					for (size_t i = 0; i < nearby.size(); ++i)
@@ -1025,7 +1301,7 @@ namespace HistoricalMap {
 							ImGui::TextDisabled("    %s", e.Description.c_str());
 					}
 					if (nearby.empty())
-						ImGui::TextDisabled("(none in the local database)");
+						ImGui::TextDisabled(T("(none in the local database)"));
 				}
 				ImGui::EndChild();
 			}
@@ -1033,17 +1309,17 @@ namespace HistoricalMap {
 			// === AI briefing ===
 			{
 				const bool aiBusy = (m_AIState == FetchState::Loading);
-				if (!aiBusy && ImGui::Button("Ask AI for events here, then"))
+				if (!aiBusy && ImGui::Button(T("Ask AI for events here, then")))
 					StartAIBriefing(civ);
 
 				switch (m_AIState)
 				{
 					case FetchState::Loading:
-						ImGui::TextDisabled("AI briefing loading...");
+						ImGui::TextDisabled(T("AI briefing loading..."));
 						break;
 					case FetchState::Loaded:
 						ImGui::Separator();
-						ImGui::TextWrapped("AI briefing:");
+						ImGui::TextWrapped(T("AI briefing:"));
 						if (!m_AIResult.Summary.empty())
 							DrawLinkedText(m_AIResult.Summary, "aisum");
 						for (size_t i = 0; i < m_AIResult.Events.size(); ++i)
@@ -1060,7 +1336,7 @@ namespace HistoricalMap {
 						break;
 					case FetchState::Failed:
 						ImGui::Separator();
-						ImGui::TextWrapped("AI briefing failed: %s", m_AIResult.Error.c_str());
+						ImGui::TextWrapped(T("AI briefing failed: %s"), m_AIResult.Error.c_str());
 						break;
 					case FetchState::Idle:
 					default:
@@ -1074,8 +1350,8 @@ namespace HistoricalMap {
 				bool inBasket = false;
 				for (const auto& b : m_Basket)
 					if (b.Kind == BasketKind::Civ && b.Name == civ.Name) { inBasket = true; break; }
-				if (inBasket) ImGui::TextDisabled("In comparison basket");
-				else if (ImGui::Button("Add to comparison"))
+				if (inBasket) ImGui::TextDisabled(T("In comparison basket"));
+				else if (ImGui::Button(T("Add to comparison")))
 					m_Basket.push_back({ BasketKind::Civ, civ.Name });
 
 				bool fav = false;
@@ -1084,13 +1360,13 @@ namespace HistoricalMap {
 				ImGui::SameLine();
 				if (fav)
 				{
-					if (ImGui::SmallButton("Unfavorite"))
+					if (ImGui::SmallButton(T("Unfavorite")))
 					{
 						auto it = std::find(m_Favorites.begin(), m_Favorites.end(), civ.Name);
 						if (it != m_Favorites.end()) m_Favorites.erase(it);
 					}
 				}
-				else if (ImGui::SmallButton("Favorite"))
+				else if (ImGui::SmallButton(T("Favorite")))
 				{
 					m_Favorites.push_back(civ.Name);
 				}
@@ -1101,24 +1377,24 @@ namespace HistoricalMap {
 			// Hazel checkouts ship an older ImGui, so just hide the button
 			// while a request is in flight.)
 			const bool busy = (m_FetchState == FetchState::Loading);
-			if (!busy && ImGui::Button("Fetch from Wikipedia"))
+			if (!busy && ImGui::Button(T("Fetch from Wikipedia")))
 				StartFetch(civ);
 
 			switch (m_FetchState)
 			{
 				case FetchState::Loading:
-					ImGui::TextDisabled("Loading...");
+					ImGui::TextDisabled(T("Loading..."));
 					break;
 				case FetchState::Loaded:
 					ImGui::Separator();
-					ImGui::TextWrapped("Wikipedia summary:");
+					ImGui::TextWrapped(T("Wikipedia summary:"));
 					DrawLinkedText(m_FetchResult.Extract, "wikiext");
 					if (!m_FetchResult.PageUrl.empty())
 						ImGui::TextWrapped("URL: %s", m_FetchResult.PageUrl.c_str());
 					break;
 				case FetchState::Failed:
 					ImGui::Separator();
-					ImGui::TextWrapped("Fetch failed: %s", m_FetchResult.Error.c_str());
+					ImGui::TextWrapped(T("Fetch failed: %s"), m_FetchResult.Error.c_str());
 					break;
 				case FetchState::Idle:
 				default:
@@ -1127,12 +1403,12 @@ namespace HistoricalMap {
 		}
 		else if (m_HasLastClick)
 		{
-			ImGui::TextWrapped("No civilization in the database matches this point at year %d.", m_Year);
+			ImGui::TextWrapped(T("No civilization in the database matches this point at year %d."), m_Year);
 		}
 		else
 		{
-			ImGui::TextDisabled("Click a civilization on the map (or in the Active list)");
-			ImGui::TextDisabled("to see its details.");
+			ImGui::TextDisabled(T("Click a civilization on the map (or in the Active list)"));
+			ImGui::TextDisabled(T("to see its details."));
 		}
 
 		ImGui::End();   // end Information
@@ -1143,17 +1419,17 @@ namespace HistoricalMap {
 		// ============================================================
 		if (m_ShowComparison)
 		{
-			ImGui::Begin("Comparison", &m_ShowComparison);
+			ImGui::Begin(T("Comparison"), &m_ShowComparison);
 			if (m_Basket.empty())
 			{
-				ImGui::TextDisabled("Basket empty. Click 'Add to comparison' on a");
-				ImGui::TextDisabled("civilization / event / city to add it here.");
+				ImGui::TextDisabled(T("Basket empty. Click 'Add to comparison' on a"));
+				ImGui::TextDisabled(T("civilization / event / city to add it here."));
 			}
 			else
 			{
 				// Header row.
 				ImGui::Columns(1 + (int)m_Basket.size(), "cmp", true);
-				ImGui::Text("Attribute"); ImGui::NextColumn();
+				ImGui::Text(T("Attribute")); ImGui::NextColumn();
 				for (size_t i = 0; i < m_Basket.size(); ++i)
 				{
 					const auto& b = m_Basket[i];
@@ -1164,7 +1440,7 @@ namespace HistoricalMap {
 						ImVec2(8, 8));
 					ImGui::SameLine();
 					ImGui::TextWrapped("%s", b.Name.c_str());
-					if (ImGui::SmallButton(("Remove##r" + std::to_string(i)).c_str()))
+					if (ImGui::SmallButton((T("Remove##r") + std::to_string(i)).c_str()))
 					{
 						m_Basket.erase(m_Basket.begin() + (long)i);
 						ImGui::NextColumn(); continue;
@@ -1174,22 +1450,22 @@ namespace HistoricalMap {
 				ImGui::Separator();
 
 				// Row: Kind
-				ImGui::Text("Type"); ImGui::NextColumn();
+				ImGui::Text(T("Type")); ImGui::NextColumn();
 				for (const auto& b : m_Basket)
 				{
 					const char* k = "?";
 					switch (b.Kind)
 					{
-						case BasketKind::Civ: k = "civilization"; break;
-						case BasketKind::Evt:        k = "event";        break;
-						case BasketKind::Cty:         k = "city";         break;
+						case BasketKind::Civ: k = T("civilization"); break;
+						case BasketKind::Evt:        k = T("event");        break;
+						case BasketKind::Cty:         k = T("city");         break;
 					}
 					ImGui::Text("%s", k); ImGui::NextColumn();
 				}
 				ImGui::Separator();
 
 				// Row: Time range
-				ImGui::Text("Time"); ImGui::NextColumn();
+				ImGui::Text(T("Time")); ImGui::NextColumn();
 				for (const auto& b : m_Basket)
 				{
 					if (b.Kind == BasketKind::Civ)
@@ -1217,9 +1493,9 @@ namespace HistoricalMap {
 							if (c.Name == b.Name)
 							{
 								if (c.FoundedYear != 0)
-									ImGui::TextWrapped("founded %s", FormatYear(c.FoundedYear).c_str());
+									ImGui::TextWrapped(T("founded %s"), FormatYear(c.FoundedYear).c_str());
 								else
-									ImGui::TextWrapped("ancient / unknown");
+									ImGui::TextWrapped(T("ancient / unknown"));
 								break;
 							}
 					}
@@ -1228,7 +1504,7 @@ namespace HistoricalMap {
 				ImGui::Separator();
 
 				// Row: Description
-				ImGui::Text("Description"); ImGui::NextColumn();
+				ImGui::Text(T("Description")); ImGui::NextColumn();
 				for (const auto& b : m_Basket)
 				{
 					std::string desc;
@@ -1253,7 +1529,7 @@ namespace HistoricalMap {
 				ImGui::Separator();
 
 				// Row: Keywords / related
-				ImGui::Text("Keywords / mentions"); ImGui::NextColumn();
+				ImGui::Text(T("Keywords / mentions")); ImGui::NextColumn();
 				for (const auto& b : m_Basket)
 				{
 					std::vector<std::string> kws;
@@ -1281,14 +1557,14 @@ namespace HistoricalMap {
 
 				// === AI comparison (M37) — similarities & differences report.
 				ImGui::Separator();
-				if (ImGui::Button("Analyze similarities & differences"))
+				if (ImGui::Button(T("Analyze similarities & differences")))
 					m_ComparisonAnalysis = ComposeComparisonAnalysis();
 				if (!m_ComparisonAnalysis.empty())
 				{
 					ImGui::Spacing();
 					DrawLinkedText(m_ComparisonAnalysis, "cmpai");
 					ImGui::Spacing();
-					if (ImGui::SmallButton("Clear analysis##cmpai"))
+					if (ImGui::SmallButton(T("Clear analysis##cmpai")))
 						m_ComparisonAnalysis.clear();
 				}
 			}
@@ -1305,14 +1581,14 @@ namespace HistoricalMap {
 				if (c.Name == m_SelectedCityName) { city = &c; break; }
 			if (city)
 			{
-				ImGui::Begin("City");
+				ImGui::Begin(T("City"));
 				ImGui::TextWrapped("%s", city->Name.c_str());
 				if (city->FoundedYear != 0)
-					ImGui::TextDisabled("Founded %s", FormatYear(city->FoundedYear).c_str());
+					ImGui::TextDisabled(T("Founded %s"), FormatYear(city->FoundedYear).c_str());
 				DrawLinkedText(city->Description, "ctydesc");
 				if (!city->Keywords.empty())
 				{
-					ImGui::TextDisabled("Related:");
+					ImGui::TextDisabled(T("Related:"));
 					for (size_t i = 0; i < city->Keywords.size(); ++i)
 					{
 						const std::string& k = city->Keywords[i];
@@ -1336,22 +1612,22 @@ namespace HistoricalMap {
 				for (const auto& b : m_Basket)
 					if (b.Kind == BasketKind::Cty && b.Name == city->Name) { inBasket = true; break; }
 				ImGui::Separator();
-				if (ImGui::Button("Street View"))
+				if (ImGui::Button(T("Street View")))
 					OpenUrl(StreetViewUrl(city->Location.Latitude, city->Location.Longitude));
 				ImGui::SameLine();
-				if (ImGui::Button("Open in Google Maps##city"))
+				if (ImGui::Button(T("Open in Google Maps##city")))
 					OpenUrl(GoogleMapsUrl(city->Location.Latitude, city->Location.Longitude));
-				if (ImGui::Button("Read here##city"))
+				if (ImGui::Button(T("Read here##city")))
 					OpenReader(city->Name);
 				ImGui::SameLine();
-				if (ImGui::Button("Open Wikipedia##city"))
+				if (ImGui::Button(T("Open Wikipedia##city")))
 					OpenUrl(WikipediaSearchUrl(city->Name));
 				ImGui::Separator();
-				if (inBasket) ImGui::TextDisabled("In comparison basket");
-				else if (ImGui::Button("Add to comparison"))
+				if (inBasket) ImGui::TextDisabled(T("In comparison basket"));
+				else if (ImGui::Button(T("Add to comparison")))
 					m_Basket.push_back({ BasketKind::Cty, city->Name });
 				ImGui::SameLine();
-				if (ImGui::Button("Close")) m_SelectedCityName.clear();
+				if (ImGui::Button(T("Close"))) m_SelectedCityName.clear();
 				ImGui::End();
 			}
 		}
@@ -1364,11 +1640,11 @@ namespace HistoricalMap {
 		if (m_SelectedEventIndex >= 0 && m_SelectedEventIndex < (int)m_Events.All().size())
 		{
 			const HistoricalEvent& ev = m_Events.All()[m_SelectedEventIndex];
-			ImGui::Begin("Event");
+			ImGui::Begin(T("Event"));
 			ImGui::TextWrapped("%s", ev.Name.c_str());
 			ImGui::TextDisabled("%s", FormatYear(ev.Year).c_str());
 			if (!ev.CivName.empty())
-				ImGui::TextDisabled("Civilization: %s", ev.CivName.c_str());
+				ImGui::TextDisabled(T("Civilization: %s"), ev.CivName.c_str());
 			ImGui::Separator();
 			DrawLinkedText(ev.Description, "evdesc");   // every word links to the Reader
 
@@ -1379,7 +1655,7 @@ namespace HistoricalMap {
 				if (!mentioned.empty())
 				{
 					ImGui::Spacing();
-					ImGui::TextDisabled("People:");
+					ImGui::TextDisabled(T("People:"));
 					for (size_t i = 0; i < mentioned.size(); ++i)
 					{
 						const HistoricalPerson* pr = mentioned[i];
@@ -1401,16 +1677,16 @@ namespace HistoricalMap {
 
 			// External links + in-app Reader.
 			ImGui::Separator();
-			if (ImGui::SmallButton("Read here##ev"))
+			if (ImGui::SmallButton(T("Read here##ev")))
 				OpenReader(ev.Name);
 			ImGui::SameLine();
-			if (ImGui::SmallButton("Open Wikipedia##ev"))
+			if (ImGui::SmallButton(T("Open Wikipedia##ev")))
 				OpenUrl(WikipediaSearchUrl(ev.Name));
 			ImGui::SameLine();
-			if (ImGui::SmallButton("Open in Google Maps##ev"))
+			if (ImGui::SmallButton(T("Open in Google Maps##ev")))
 				OpenUrl(GoogleMapsUrl(ev.Location.Latitude, ev.Location.Longitude));
 			ImGui::SameLine();
-			if (ImGui::SmallButton("Street View##ev"))
+			if (ImGui::SmallButton(T("Street View##ev")))
 				OpenUrl(StreetViewUrl(ev.Location.Latitude, ev.Location.Longitude));
 
 			// Basket.
@@ -1419,17 +1695,17 @@ namespace HistoricalMap {
 				for (const auto& b : m_Basket)
 					if (b.Kind == BasketKind::Evt && b.Name == ev.Name) { inBasket = true; break; }
 				ImGui::Separator();
-				if (inBasket) ImGui::TextDisabled("In comparison basket");
-				else if (ImGui::Button("Add to comparison##ev"))
+				if (inBasket) ImGui::TextDisabled(T("In comparison basket"));
+				else if (ImGui::Button(T("Add to comparison##ev")))
 					m_Basket.push_back({ BasketKind::Evt, ev.Name });
 			}
 
 			// Most similar events across the whole globe + timeline.
 			ImGui::Separator();
-			ImGui::Text("Most similar events:");
+			ImGui::Text(T("Most similar events:"));
 			const auto similar = m_Similarity.TopSimilar(m_SelectedEventIndex, 5);
 			if (similar.empty())
-				ImGui::TextDisabled("(no strong matches in the database)");
+				ImGui::TextDisabled(T("(no strong matches in the database)"));
 			for (size_t i = 0; i < similar.size(); ++i)
 			{
 				const auto& m = similar[i];
@@ -1445,10 +1721,10 @@ namespace HistoricalMap {
 				if (ImGui::IsItemHovered() && !se.Description.empty())
 					ImGui::SetTooltip("%s", se.Description.c_str());
 			}
-			ImGui::TextDisabled("Click a match to fly there and compare.");
+			ImGui::TextDisabled(T("Click a match to fly there and compare."));
 
 			ImGui::Separator();
-			if (ImGui::Button("Close##ev")) m_SelectedEventIndex = -1;
+			if (ImGui::Button(T("Close##ev"))) m_SelectedEventIndex = -1;
 			ImGui::End();
 		}
 
@@ -1459,18 +1735,18 @@ namespace HistoricalMap {
 		if (m_ShowReader)
 		{
 			ImGui::SetNextWindowSize(ImVec2(540.0f, 520.0f), ImGuiCond_FirstUseEver);
-			ImGui::Begin("Reader", &m_ShowReader);
+			ImGui::Begin(T("Reader"), &m_ShowReader);
 
-			ImGui::TextDisabled("Search: %s", m_ReaderQuery.c_str());
+			ImGui::TextDisabled(T("Search: %s"), m_ReaderQuery.c_str());
 			ImGui::SameLine();
-			if (ImGui::SmallButton("Open in browser##rd"))
+			if (ImGui::SmallButton(T("Open in browser##rd")))
 				OpenUrl(WikipediaSearchUrl(m_ReaderQuery));
 			ImGui::Separator();
 
 			switch (m_ReaderState)
 			{
 				case FetchState::Loading:
-					ImGui::TextDisabled("Fetching article...");
+					ImGui::TextDisabled(T("Fetching article..."));
 					break;
 				case FetchState::Failed:
 					ImGui::TextWrapped("%s", m_ReaderResult.Error.c_str());
@@ -1480,7 +1756,7 @@ namespace HistoricalMap {
 					ImGui::SetWindowFontScale(1.15f);
 					ImGui::TextWrapped("%s", m_ReaderResult.Title.c_str());
 					ImGui::SetWindowFontScale(1.0f);
-					ImGui::TextDisabled("Source: Wikipedia (CC BY-SA)");
+					ImGui::TextDisabled(T("Source: Wikipedia (CC BY-SA)"));
 					ImGui::Separator();
 					if (ImGui::BeginChild("##rdbody", ImVec2(0.0f, 0.0f), false))
 					{
@@ -1493,8 +1769,8 @@ namespace HistoricalMap {
 				}
 				case FetchState::Idle:
 				default:
-					ImGui::TextDisabled("Click 'Read here' on any civilization, event,");
-					ImGui::TextDisabled("city, or person to load its article.");
+					ImGui::TextDisabled(T("Click 'Read here' on any civilization, event,"));
+					ImGui::TextDisabled(T("city, or person to load its article."));
 					break;
 			}
 			ImGui::End();
@@ -1510,7 +1786,7 @@ namespace HistoricalMap {
 				if (pr.Name == m_SelectedPersonName) { p = &pr; break; }
 			if (p)
 			{
-				ImGui::Begin("Biography");
+				ImGui::Begin(T("Biography"));
 				ImGui::TextWrapped("%s", p->Name.c_str());
 				if (!p->AlternateName.empty())
 					ImGui::TextDisabled("%s", p->AlternateName.c_str());
@@ -1518,27 +1794,27 @@ namespace HistoricalMap {
 					FormatYear(p->BirthYear).c_str(),
 					FormatYear(p->DeathYear).c_str());
 				if (!p->CivName.empty())
-					ImGui::TextDisabled("Affiliated: %s", p->CivName.c_str());
+					ImGui::TextDisabled(T("Affiliated: %s"), p->CivName.c_str());
 				ImGui::Separator();
 				DrawLinkedText(p->Description, "biodesc");
 
 				// External links + in-app Reader.
 				ImGui::Separator();
-				if (ImGui::SmallButton("Read here##bio"))
+				if (ImGui::SmallButton(T("Read here##bio")))
 					OpenReader(p->Name);
 				ImGui::SameLine();
-				if (ImGui::SmallButton("Open Wikipedia##bio"))
+				if (ImGui::SmallButton(T("Open Wikipedia##bio")))
 					OpenUrl(p->WikipediaUrl.empty() ? WikipediaSearchUrl(p->Name) : p->WikipediaUrl);
 				ImGui::SameLine();
-				if (ImGui::SmallButton("Birthplace on Maps"))
+				if (ImGui::SmallButton(T("Birthplace on Maps")))
 					OpenUrl(GoogleMapsUrl(p->BirthPlace.Latitude, p->BirthPlace.Longitude));
 				ImGui::SameLine();
-				if (ImGui::SmallButton("Street View birthplace"))
+				if (ImGui::SmallButton(T("Street View birthplace")))
 					OpenUrl(StreetViewUrl(p->BirthPlace.Latitude, p->BirthPlace.Longitude));
 
 				// Full timeline — each row is clickable and jumps the year slider.
 				ImGui::Separator();
-				ImGui::Text("Timeline:");
+				ImGui::Text(T("Timeline:"));
 				if (ImGui::BeginChild("##biotl", ImVec2(0.0f, 220.0f), true))
 				{
 					for (size_t i = 0; i < p->Timeline.size(); ++i)
@@ -1557,7 +1833,7 @@ namespace HistoricalMap {
 						}
 					}
 					if (p->Timeline.empty())
-						ImGui::TextDisabled("(no timeline entries)");
+						ImGui::TextDisabled(T("(no timeline entries)"));
 				}
 				ImGui::EndChild();
 
@@ -1565,7 +1841,7 @@ namespace HistoricalMap {
 				if (!p->Keywords.empty())
 				{
 					ImGui::Separator();
-					ImGui::TextDisabled("Related:");
+					ImGui::TextDisabled(T("Related:"));
 					for (size_t i = 0; i < p->Keywords.size(); ++i)
 					{
 						const std::string& k = p->Keywords[i];
@@ -1592,9 +1868,98 @@ namespace HistoricalMap {
 				}
 
 				ImGui::Separator();
-				if (ImGui::Button("Close##bio")) m_SelectedPersonName.clear();
+				if (ImGui::Button(T("Close##bio"))) m_SelectedPersonName.clear();
 				ImGui::End();
 			}
+		}
+
+		// ============================================================
+		//  Notes window (M44) — study notes with year/selection context.
+		// ============================================================
+		if (m_ShowNotes)
+		{
+			ImGui::SetNextWindowSize(ImVec2(480.0f, 380.0f), ImGuiCond_FirstUseEver);
+			ImGui::Begin(T("Notes"), &m_ShowNotes);
+
+			// New note captures the current year + whatever is selected.
+			if (ImGui::Button(T("New note")))
+			{
+				std::string ctx;
+				if (m_SelectedEventIndex >= 0 &&
+				    m_SelectedEventIndex < (int)m_Events.All().size())
+					ctx = m_Events.All()[m_SelectedEventIndex].Name;
+				else if (!m_SelectedPersonName.empty()) ctx = m_SelectedPersonName;
+				else if (!m_SelectedCityName.empty())   ctx = m_SelectedCityName;
+				else if (m_Selected.has_value())        ctx = m_Selected->Civ.Name;
+
+				const std::string title = ctx.empty()
+					? FormatYear(m_Year)
+					: ctx + "  (" + FormatYear(m_Year) + ")";
+				m_NoteSel       = m_NotesStore.Add(title, m_Year, ctx);
+				m_NoteLoadedSel = -1;   // force buffer reload below
+				m_NotesStore.Save(kNotesPath);
+			}
+
+			// Left: note list.
+			if (ImGui::BeginChild("##notelist", ImVec2(170.0f, 0.0f), true))
+			{
+				auto& notes = m_NotesStore.All();
+				for (int i = 0; i < (int)notes.size(); ++i)
+				{
+					char lbl[160];
+					std::snprintf(lbl, sizeof(lbl), "%s##note%d", notes[i].Title.c_str(), i);
+					if (ImGui::Selectable(lbl, i == m_NoteSel))
+						m_NoteSel = i;
+				}
+				if (notes.empty())
+					ImGui::TextDisabled("%s", T("(no notes yet)"));
+			}
+			ImGui::EndChild();
+			ImGui::SameLine();
+
+			// Right: editor for the selected note.
+			if (ImGui::BeginChild("##noteedit", ImVec2(0.0f, 0.0f), true))
+			{
+				auto& notes = m_NotesStore.All();
+				if (m_NoteSel >= 0 && m_NoteSel < (int)notes.size())
+				{
+					Note& note = notes[m_NoteSel];
+					if (m_NoteLoadedSel != m_NoteSel)
+					{
+						std::snprintf(m_NoteTitleBuf, sizeof(m_NoteTitleBuf), "%s", note.Title.c_str());
+						std::snprintf(m_NoteTextBuf,  sizeof(m_NoteTextBuf),  "%s", note.Text.c_str());
+						m_NoteLoadedSel = m_NoteSel;
+					}
+
+					ImGui::PushItemWidth(-1.0f);
+					if (ImGui::InputText("##ntitle", m_NoteTitleBuf, sizeof(m_NoteTitleBuf)))
+						note.Title = m_NoteTitleBuf;
+					ImGui::PopItemWidth();
+
+					if (!note.Context.empty())
+						ImGui::TextDisabled("%s - %s", note.Context.c_str(), FormatYear(note.Year).c_str());
+					else
+						ImGui::TextDisabled("%s", FormatYear(note.Year).c_str());
+					ImGui::SameLine();
+					if (ImGui::SmallButton(T("Jump to year")))
+						m_Year = glm::clamp(note.Year, m_YearMin, m_YearMax);
+
+					if (ImGui::InputTextMultiline("##ntext", m_NoteTextBuf, sizeof(m_NoteTextBuf),
+							ImVec2(-1.0f, -30.0f)))
+						note.Text = m_NoteTextBuf;
+
+					if (ImGui::SmallButton(T("Delete")))
+					{
+						m_NotesStore.Remove(m_NoteSel);
+						m_NoteSel = m_NoteLoadedSel = -1;
+						m_NotesStore.Save(kNotesPath);
+					}
+				}
+				else
+					ImGui::TextDisabled("%s", T("Select or create a note."));
+			}
+			ImGui::EndChild();
+			ImGui::End();
 		}
 	}
 
@@ -1615,7 +1980,16 @@ namespace HistoricalMap {
 
 	bool HistoricalMapLayer::OnKeyPressed(Hazel::KeyPressedEvent& e)
 	{
-		// Don't steal keys while an ImGui text input has focus.
+		// ESC toggles the game menu (WoW-style). Handled BEFORE the ImGui
+		// keyboard-capture guard: when the menu itself has focus, ImGui
+		// captures the keyboard, and ESC still has to close the menu.
+		if (e.GetKeyCode() == Hazel::Key::Escape)
+		{
+			m_ShowGameMenu = !m_ShowGameMenu;
+			return false;
+		}
+
+		// Don't steal other keys while an ImGui text input has focus.
 		if (ImGui::GetIO().WantCaptureKeyboard)
 			return false;
 
@@ -2378,7 +2752,7 @@ namespace HistoricalMap {
 			it.Name = b.Name;
 			if (b.Kind == BasketKind::Civ)
 			{
-				it.Kind = "civilization";
+				it.Kind = T("civilization");
 				for (const auto& c : m_Regions.All())
 					if (c.Name == b.Name)
 					{
@@ -2397,7 +2771,7 @@ namespace HistoricalMap {
 			}
 			else if (b.Kind == BasketKind::Evt)
 			{
-				it.Kind = "event";
+				it.Kind = T("event");
 				const auto& all = m_Events.All();
 				for (int i = 0; i < (int)all.size(); ++i)
 					if (all[i].Name == b.Name)
@@ -2411,7 +2785,7 @@ namespace HistoricalMap {
 			}
 			else
 			{
-				it.Kind = "city";
+				it.Kind = T("city");
 				for (const auto& c : m_Cities.All())
 					if (c.Name == b.Name)
 					{
@@ -2561,21 +2935,37 @@ namespace HistoricalMap {
 
 	void HistoricalMapLayer::DrawLinkedText(const std::string& text, const char* id)
 	{
-		// Lay the text out word by word so each word is its own ImGui item:
-		// hover = underline + hand cursor, click = open the Reader on that
-		// word. Newlines in `text` are preserved as line breaks.
+		// Lay the text out word by word so each word is its own ImGui item.
+		// Hover underlines; PRESS on a word and RELEASE on the same word to
+		// search it; press-DRAG across several words to select a phrase
+		// (highlighted live) and search the whole phrase on release.
 		ImGui::PushID(id);
 		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.0f, 3.0f));
+
+		const bool mine = m_LinkSelDragging && m_LinkSelId == id;
+
+		// Stale-drag guard: the owning widget may have been closed while the
+		// button was down; if the mouse is already up and no release event is
+		// pending this frame, drop the drag.
+		if (mine && !ImGui::IsMouseDown(0) && !ImGui::IsMouseReleased(0))
+		{
+			m_LinkSelDragging = false;
+			m_LinkSelId.clear();
+		}
+
+		const int selLo = mine ? std::min(m_LinkSelAnchor, m_LinkSelEnd) : -1;
+		const int selHi = mine ? std::max(m_LinkSelAnchor, m_LinkSelEnd) : -1;
 
 		const float rightEdge = ImGui::GetWindowContentRegionMax().x;
 		const size_t n = text.size();
 		size_t i = 0;
+		int wordIdx = 0;
 		bool lineStart = true;
 
-		// IMPORTANT: `text` may alias state that OpenReader replaces (e.g. the
-		// Reader's own article body). Never call OpenReader mid-iteration —
-		// collect the clicked word and dispatch after the loop.
-		std::string clickedWord;
+		// Words collected this frame while a drag is active, so the phrase
+		// can be joined on release. NOTE: never call OpenReader mid-loop —
+		// `text` may alias state OpenReader replaces (the Reader's own body).
+		std::vector<std::string> dragWords;
 
 		while (i < n)
 		{
@@ -2599,6 +2989,19 @@ namespace HistoricalMap {
 				ImGui::NewLine();
 
 			ImGui::TextUnformatted(word.c_str());
+
+			// Selection highlight (uses last frame's range for words already
+			// drawn — one frame of lag, visually fine).
+			if (mine && wordIdx >= selLo && wordIdx <= selHi)
+			{
+				const ImVec2 mn = ImGui::GetItemRectMin();
+				const ImVec2 mx = ImGui::GetItemRectMax();
+				ImGui::GetWindowDrawList()->AddRectFilled(
+					mn, mx, IM_COL32(50, 170, 255, 70), 2.0f);
+			}
+			if (m_LinkSelDragging && m_LinkSelId == id)
+				dragWords.push_back(word);
+
 			if (ImGui::IsItemHovered())
 			{
 				ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
@@ -2607,28 +3010,55 @@ namespace HistoricalMap {
 				ImGui::GetWindowDrawList()->AddLine(
 					ImVec2(mn.x, mx.y), ImVec2(mx.x, mx.y),
 					IM_COL32(120, 180, 255, 220), 1.0f);
+
 				if (ImGui::IsMouseClicked(0))
 				{
-					// Strip surrounding punctuation so "(秦始皇)," queries cleanly.
-					std::string q = word;
-					while (!q.empty() && std::ispunct((unsigned char)q.front()))
-						q.erase(q.begin());
-					while (!q.empty() && std::ispunct((unsigned char)q.back()))
-						q.pop_back();
-					if (!q.empty()) clickedWord = std::move(q);   // dispatched below
+					// Begin a (potential) selection at this word.
+					m_LinkSelDragging = true;
+					m_LinkSelId     = id;
+					m_LinkSelAnchor = wordIdx;
+					m_LinkSelEnd    = wordIdx;
+				}
+				else if (m_LinkSelDragging && m_LinkSelId == id && ImGui::IsMouseDown(0))
+				{
+					// Extend the selection while dragging.
+					m_LinkSelEnd = wordIdx;
 				}
 			}
+
 			ImGui::SameLine();
 			lineStart = false;
+			++wordIdx;
 		}
 		if (!lineStart) ImGui::NewLine();
 
 		ImGui::PopStyleVar();
 		ImGui::PopID();
 
-		// Safe now — the loop no longer reads `text`.
-		if (!clickedWord.empty())
-			OpenReader(clickedWord);
+		// Release: search the selected phrase (single word if no drag).
+		if (m_LinkSelDragging && m_LinkSelId == id && ImGui::IsMouseReleased(0))
+		{
+			const int lo = std::min(m_LinkSelAnchor, m_LinkSelEnd);
+			const int hi = std::max(m_LinkSelAnchor, m_LinkSelEnd);
+			std::string phrase;
+			for (int k = lo; k <= hi && k < (int)dragWords.size(); ++k)
+			{
+				if (!phrase.empty()) phrase += ' ';
+				phrase += dragWords[k];
+			}
+			// Strip punctuation from the phrase ends so "(秦始皇)," queries cleanly.
+			while (!phrase.empty() && std::ispunct((unsigned char)phrase.front()))
+				phrase.erase(phrase.begin());
+			while (!phrase.empty() && std::ispunct((unsigned char)phrase.back()))
+				phrase.pop_back();
+
+			m_LinkSelDragging = false;
+			m_LinkSelId.clear();
+			m_LinkSelAnchor = m_LinkSelEnd = -1;
+
+			if (!phrase.empty())
+				OpenReader(phrase);   // safe: the loop no longer reads `text`
+		}
 	}
 
 	void HistoricalMapLayer::OpenReader(const std::string& query)

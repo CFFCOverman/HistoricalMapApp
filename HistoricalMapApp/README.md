@@ -407,6 +407,63 @@ git commit -m "HistoricalMapApp: 3D history globe on Hazel"
 git push -u origin master
 ```
 
+### Phrase selection (M40)
+- In any linked text (descriptions, Reader articles, analyses): press on a
+  word and release to search it; press and **drag across several words**
+  to select a phrase — highlighted live in cyan — and the whole phrase is
+  searched in the Reader on release.
+
+### Soundtrack (M43)
+- A **Soundtrack** section in Controls plays comforting study music:
+  prev / play-pause / next / stop, volume, auto-next, and a track list.
+  Drop any `.mp3` / `.wav` / `.wma` into `assets/music/` and hit Rescan.
+  Ships with a generated 72-second ambient pad (`Ambient_Study.wav`).
+- **Designed for later development**: the UI talks only to the abstract
+  `MusicPlayer` interface (`MusicPlayer.h`). Today's backend is Windows
+  MCI (no vendored audio library); a Spotify/Apple Music controller, an
+  HTTP streaming backend, or extra local folders can be added by
+  implementing the same interface and changing one line in
+  `MusicPlayer::Create()`.
+
+### Notes (M44)
+- A **Notes** window (button next to Show comparison): every note
+  captures the year and current selection as context, so notes double
+  as bookmarks — **Jump to year** rewinds the timeline to where the
+  thought happened. Create / edit / delete; persisted to
+  `assets/data/notes.yaml` (user data, gitignored).
+
+### Game Menu (M42/M46)
+- Press **ESC** (or click the **Menu** button pinned to the bottom-right
+  corner) to open a WoW-style centered game menu: Return to Game,
+  Settings (language), the **Soundtrack player** (controls, volume,
+  auto-next, track list), a **Credits** button, Sign out, and Exit Game.
+  ESC closes it again.
+- **Music bar**: a "Show music bar" toggle puts a compact translucent
+  player (prev / play-pause / next, track name, volume) at the
+  bottom-center of the screen, so the music is one click away while the
+  menu is closed.
+- **Credits** opens a WoW-style auto-scrolling credits roll (created by
+  Xuhao Chao, engine, libraries, thanks) — looping until closed.
+
+### Language: English / 中文 (M41)
+- **Settings** (collapsing section in Controls) has a Language combo:
+  English or 中文, persisted in `session.yaml`.
+- In Chinese, the entire UI chrome — window titles, buttons, labels,
+  hints — renders in Chinese via `Localization.h/.cpp` (`T()` lookup;
+  window identity preserved with `###` IDs, `##` suffixes handled).
+- CJK glyphs are merged into the font atlas at startup from Microsoft
+  YaHei (fallback SimHei/SimSun), so 秦始皇 / 武則天 / 中文 UI all render
+  in every language. MSVC compiles with `/utf-8` (set in premake).
+- **The Reader follows the language (M45)**: `WikiLang()` maps the UI
+  language to a Wikipedia subdomain — 中文 fetches articles from
+  zh.wikipedia.org, English from en.wikipedia.org. The full-article
+  Reader, the summary fetch, and every "Open Wikipedia" browser link all
+  route through it, so switching language switches the article source
+  instantly (in-flight fetches keep the language they started with).
+- Data content (event/person descriptions in the geojson files) stays in
+  its source language — translate the data files, not the code, to
+  localize content.
+
 ## Workspace layout
 
 The Premake workspace is now named **HistoricalMapApp** — your product is

@@ -35,7 +35,8 @@ project "HistoricalMapApp"
 	filter "system:windows"
 		systemversion "latest"
 		defines { "HZ_PLATFORM_WINDOWS" }
-		links { "winhttp.lib" }   -- live Wikipedia client (HttpsWikipediaClient)
+		links { "winhttp.lib", "winmm.lib" }   -- Wikipedia client + MCI soundtrack
+		buildoptions { "/utf-8" }      -- Chinese string literals must stay UTF-8
 
 	filter "configurations:Debug"
 		defines "HZ_DEBUG"

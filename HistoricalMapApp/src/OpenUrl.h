@@ -11,6 +11,8 @@
 #include <cstdlib>
 #include <cstdio>
 
+#include "Localization.h"   // WikiLang() — links follow the UI language
+
 namespace HistoricalMap {
 
 	inline void OpenUrl(const std::string& url)
@@ -48,15 +50,15 @@ namespace HistoricalMap {
 		return buf;
 	}
 
-	// Wikipedia article by slug (with underscores). If input is a full URL,
-	// return it unchanged.
+	// Wikipedia article by slug (with underscores), on the wiki matching the
+	// current UI language. If input is a full URL, return it unchanged.
 	inline std::string WikipediaSearchUrl(const std::string& term)
 	{
 		if (term.rfind("http", 0) == 0) return term;
 		std::string t;
 		t.reserve(term.size());
 		for (char c : term) t.push_back(c == ' ' ? '_' : c);
-		return "https://en.wikipedia.org/wiki/" + t;
+		return "https://" + std::string(WikiLang()) + ".wikipedia.org/wiki/" + t;
 	}
 
 } // namespace HistoricalMap

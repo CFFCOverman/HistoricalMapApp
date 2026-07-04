@@ -1,4 +1,5 @@
 #include "HttpsWikipediaClient.h"
+#include "Localization.h"   // WikiLang(): fetches follow the UI language
 
 #include <Hazel/Core/Application.h>
 
@@ -126,9 +127,10 @@ namespace HistoricalMap {
 
 #ifdef HZ_PLATFORM_WINDOWS
 
-	// Blocking GET https://en.wikipedia.org<path>. Returns false + error on
-	// any failure. Runs on the worker thread only.
-	static bool HttpsGet(const std::wstring& path, std::string& body, std::string& error)
+	// Blocking GET https://<host><path>. Returns false + error on any
+	// failure. Runs on the worker thread only.
+	static bool HttpsGet(const std::wstring& host, const std::wstring& path,
+	                     std::string& body, std::string& error)
 	{
 		body.clear();
 
@@ -139,7 +141,7 @@ namespace HistoricalMap {
 		if (!session) { error = "WinHttpOpen failed"; return false; }
 
 		bool ok = false;
-		HINTERNET connect = WinHttpConnect(session, L"en.wikipedia.org",
+		HINTERNET connect = WinHttpConnect(session, host.c_str(),
 			INTERNET_DEFAULT_HTTPS_PORT, 0);
 		HINTERNET request = nullptr;
 		if (!connect) error = "WinHttpConnect failed";
@@ -201,15 +203,19 @@ namespace HistoricalMap {
 
 	void HttpsWikipediaClient::FetchSummaryAsync(const std::string& title, Callback callback)
 	{
-		std::thread([title, cb = std::move(callback)]() mutable {
+		// Snapshot the UI language on the main thread; the worker uses it.
+		const std::string lang = WikiLang();
+		std::thread([title, lang, cb = std::move(callback)]() mutable {
 			WikipediaSummary r;
 
+			const std::string hostUtf8 = lang + ".wikipedia.org";
+			std::wstring host(hostUtf8.begin(), hostUtf8.end());
 			const std::string pathUtf8 =
 				"/api/rest_v1/page/summary/" + UrlEncodeSegment(title);
 			std::wstring path(pathUtf8.begin(), pathUtf8.end());  // ASCII after encoding
 
 			std::string body, error;
-			if (!HttpsGet(path, body, error))
+			if (!HttpsGet(host, path, body, error))
 			{
 				r.Ok    = false;
 				r.Error = "Wikipedia fetch failed: " + error;
@@ -222,7 +228,7 @@ namespace HistoricalMap {
 					r.Ok      = true;
 					r.Extract = extract;
 					r.Title   = ExtractJsonString(body, "title", niceTitle) ? niceTitle : title;
-					r.PageUrl = "https://en.wikipedia.org/wiki/" + title;
+					r.PageUrl = "https://" + lang + ".wikipedia.org/wiki/" + title;
 				}
 				else
 				{
@@ -240,8 +246,14 @@ namespace HistoricalMap {
 
 	void HttpsWikipediaClient::FetchArticleAsync(const std::string& query, ArticleCallback callback)
 	{
-		std::thread([query, cb = std::move(callback)]() mutable {
+		// Snapshot the UI language on the main thread; the worker uses it.
+		// 中文 UI → zh.wikipedia.org, so articles arrive in Chinese.
+		const std::string lang = WikiLang();
+		std::thread([query, lang, cb = std::move(callback)]() mutable {
 			WikipediaArticle r;
+
+			const std::string hostUtf8 = lang + ".wikipedia.org";
+			std::wstring host(hostUtf8.begin(), hostUtf8.end());
 
 			// One round-trip: resolve the query via search AND pull the full
 			// plaintext extract of the best match. formatversion=2 keeps the
@@ -254,7 +266,7 @@ namespace HistoricalMap {
 			std::wstring path(pathUtf8.begin(), pathUtf8.end());  // ASCII after encoding
 
 			std::string body, error;
-			if (!HttpsGet(path, body, error))
+			if (!HttpsGet(host, path, body, error))
 			{
 				r.Ok    = false;
 				r.Error = "Article fetch failed: " + error;
