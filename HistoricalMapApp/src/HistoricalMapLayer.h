@@ -3,6 +3,7 @@
 #include <Hazel.h>
 #include <atomic>
 #include <cstdint>
+#include <utility>
 
 #include "RegionDatabase.h"
 #include "EventDatabase.h"
@@ -19,6 +20,7 @@
 #include "PlateDatabase.h"
 #include "MusicPlayer.h"
 #include "NotesStore.h"
+#include "AIService.h"
 
 namespace HistoricalMap {
 
@@ -77,9 +79,31 @@ namespace HistoricalMap {
 		// Draggable timeline ribbon with per-event ticks (Controls window).
 		void DrawTimelineRibbon();
 
+		// Mini timeline for one entity (civ / person): lifespan bar with a
+		// progress fill up to the current year, tick marks with tooltips,
+		// click/drag to scrub within the entity's range (M53).
+		void DrawEntityTimeline(const char* id, int y0, int y1,
+			const std::vector<std::pair<int, std::string>>& ticks);
+
+		// Relationship network for the current timeline scope (M56): empires,
+		// people, and events as nodes on concentric rings; edges show
+		// mentions, affiliation, ownership, and similarity. Scope follows
+		// m_RelFocus; hover highlights, click navigates.
+		void DrawRelationNetwork();
+
 		// In-app Reader: fetch the full Wikipedia article for `query` and show
-		// it in the Reader window (no external browser).
-		void OpenReader(const std::string& query);
+		// it in the Reader window (no external browser). Navigating to a new
+		// article pushes the current one onto the back stack (M58).
+		void OpenReader(const std::string& query, bool pushHistory = true);
+
+		// Step back to the previously read article (Reader back stack).
+		void ReaderBack();
+
+		// Ask AI window: run `query` through the AIService and show it.
+		void OpenAskAI(const std::string& query);
+
+		// Create a note from a selected phrase and open the Notes window.
+		void AddNoteFromSelection(const std::string& phrase);
 
 		// Persons whose name (or native-script alt name) appears in `text`,
 		// used to render clickable People chips under events.
@@ -166,16 +190,44 @@ namespace HistoricalMap {
 		// AI comparison analysis text (M37); regenerated on demand.
 		std::string m_ComparisonAnalysis;
 
-		// Phrase-selection state for DrawLinkedText (M40): press on a word,
-		// drag across neighbours, release to search the whole phrase.
-		std::string m_LinkSelId;             // widget that owns the drag
+		// Phrase-selection state for DrawLinkedText (M40/M49): drag selects
+		// (persistent highlight); left-click on the selection confirms the
+		// search; right-click opens Search / Add to notes / Ask AI.
+		std::string m_LinkSelId;             // widget that owns the selection
 		int         m_LinkSelAnchor = -1;    // word index where press started
 		int         m_LinkSelEnd    = -1;    // word index currently hovered
-		bool        m_LinkSelDragging = false;
+		bool        m_LinkSelDragging     = false;
+		bool        m_LinkSelHasSelection = false;  // persists after release
+		std::string m_LinkSelPhrase;                // the selected phrase
+
+		// Ask AI (M50) — app-wide offline AI facade.
+		AIService m_AIService;
+		bool      m_ShowAskAI = false;
+		char      m_AskAIBuf[256] = {};
+		AIAnswer  m_AskAIAnswer;
+
+		// Spatial popup (M51): windows opened by a globe click cascade from
+		// the clicked screen point.
+		bool  m_PlaceAtClick = false;
+		float m_ClickScreenX = 0.0f, m_ClickScreenY = 0.0f;
+
+		// Anchored windows (M54): info windows dock to fixed on-screen slots
+		// so they can never be dragged out of the app. Persisted.
+		bool m_AnchorWindows = true;
+
+		// Event tree / relation network (M55/M56): what is happening at the
+		// current year and how it all connects.
+		bool m_ShowChronicle  = false;
+		int  m_ChronicleTol   = 100;   // ± years around the current year
+		int  m_ChronicleView  = 1;     // 0 = drill-down tree, 1 = network
+		int  m_RelFocus       = 3;     // 0 empires, 1 people, 2 events, 3 everything
 
 		// Game menu (M42) — ESC-toggled, WoW-style. Also opened by the
-		// bottom-right launcher button.
-		bool m_ShowGameMenu = false;
+		// bottom-right launcher button. Root page is buttons-only; Settings
+		// and Soundtrack are detail pages you click into (M47).
+		enum class MenuPage { Root, Settings, Soundtrack };
+		bool     m_ShowGameMenu = false;
+		MenuPage m_MenuPage     = MenuPage::Root;
 
 		// Soundtrack (M43) — backend-agnostic player (see MusicPlayer.h).
 		// Lives in the Game Menu; optional on-screen mini bar (M46).
@@ -197,6 +249,7 @@ namespace HistoricalMap {
 		// In-app Reader state (M32) — full article shown inside the app.
 		bool              m_ShowReader = false;
 		std::string       m_ReaderQuery;
+		std::vector<std::string> m_ReaderHistory;   // back stack (M58)
 		FetchState        m_ReaderState = FetchState::Idle;
 		WikipediaArticle  m_ReaderResult;
 		std::atomic<uint64_t> m_ReaderToken{ 0 };

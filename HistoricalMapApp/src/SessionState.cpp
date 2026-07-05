@@ -52,6 +52,7 @@ namespace HistoricalMap {
 		out.SelectedCivName = asStr(root["selectedCiv"]);
 		out.ProfileName     = asStr(root["profileName"]);
 		out.LanguageIdx     = asInt(root["language"], out.LanguageIdx);
+		out.AnchorWindows   = asBool(root["anchorWindows"], out.AnchorWindows);
 		if (root["favorites"] && root["favorites"].IsSequence())
 		{
 			out.Favorites.clear();
@@ -76,6 +77,7 @@ namespace HistoricalMap {
 		e << YAML::Key << "selectedCiv"  << YAML::Value << in.SelectedCivName;
 		e << YAML::Key << "profileName"  << YAML::Value << in.ProfileName;
 		e << YAML::Key << "language"     << YAML::Value << in.LanguageIdx;
+		e << YAML::Key << "anchorWindows" << YAML::Value << in.AnchorWindows;
 		e << YAML::Key << "favorites"    << YAML::Value << YAML::BeginSeq;
 		for (const auto& f : in.Favorites) e << f;
 		e << YAML::EndSeq;

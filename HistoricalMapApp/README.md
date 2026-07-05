@@ -1,6 +1,6 @@
 # HistoricalMapApp
 
-**Created by Xuhao Chao.**
+**Created by Xuhao Chao & JiaKang Zhang.**
 
 An interactive 3D history globe on the **Hazel** engine (TheCherno). Log in,
 spin the planet like Google Earth, click any civilization / event / city
@@ -407,6 +407,100 @@ git commit -m "HistoricalMapApp: 3D history globe on Hazel"
 git push -u origin master
 ```
 
+### Reader back stack (M58)
+- Reading trails are remembered: clicking a word inside an article pushes
+  the current article onto a back stack (up to 32 deep). **ESC steps back
+  through the trail first** — article by article — and only closes the
+  Reader once the trail is exhausted. A "<- Back (history: n)" control in
+  the Reader header does the same by mouse.
+
+### ESC everywhere (M57)
+- Fixed: ESC went dead whenever an ImGui window had focus (the engine's
+  ImGuiLayer was swallowing keyboard events before they reached the app).
+  Event blocking is now off; our handlers guard themselves.
+- ESC now walks back one layer at a time, game-style: menu sub-page →
+  menu root → close menu; otherwise it closes the topmost open thing —
+  credits, text selection, Reader, Ask AI, Event, Biography, City,
+  Notes, Event tree, Comparison — and only opens the Game Menu when
+  nothing is left to close.
+
+### Relationship network (M56)
+- The Event tree window now defaults to a **Network** view: everything in
+  the current timeline scope drawn as a living relationship graph.
+  Active empires sit on the inner ring (map-colored, white-ringed),
+  living people on the middle ring (purple), current events on the outer
+  ring (gold). Edges show the connections: cyan = empire mentions empire,
+  purple = person belongs to empire, gold = event belongs to empire,
+  green = events are similar, pink = person appears in event.
+- A **Focus** selector sets the goal: Empires (geopolitics only), People
+  (who serves whom), Events (what belongs where + similarity web), or
+  Everything. Hover a node to light up only its connections and see its
+  dates; click to fly there / open the biography / open the event.
+  Scrub the year and the whole network reshapes.
+- The drill-down **Tree** view remains one radio-click away.
+
+### Event tree (M55)
+- The **Event tree** window (button in Controls) shows the current
+  timeline slice as a tree: each active civilization → its events within
+  a ±range slider → and inside each event, its relationships: the top-3
+  most similar events anywhere in history (with % scores) and the people
+  involved. Civ headers are tinted with the civ's map color and count
+  what's inside; "People alive" lists living figures per civ; a final
+  node collects unaffiliated events. Every row is clickable — events fly
+  the globe, people open their Biography.
+
+### Entity timeline bars (M53)
+- When focused on one empire, person, or event, a mini timeline bar shows
+  that entity's own life: the Information window draws the civilization's
+  full era with every event and birth as gold ticks and a progress fill
+  up to "now"; the Biography window draws birth → death with life events
+  as ticks; the Event window shows where the event sits inside its
+  civilization's era. Drag any bar to scrub the year within that
+  entity's range; hover ticks for names.
+
+### Anchored windows (M54)
+- **Anchor windows** (Settings, on by default, persisted): Information,
+  Event, City, and Biography dock to fixed slots along the right side of
+  the screen — always inside the app, never lost off-screen, never
+  overlapping. Turn it off to return to the click-point cascade.
+
+### CJK-aware linked text (M52)
+- Linked text now tokenizes Chinese character-by-character: 中文 wraps at
+  any character (no more overflowing rows), and drag-select works
+  per-character — sweep 秦→始→皇 and the phrase joins as "秦始皇"
+  (no spaces), exactly right for the zh Wikipedia search. Spacing follows
+  the source text: real spaces render as word gaps, adjacent CJK
+  characters sit flush. Full-width punctuation (，。！) is stripped from
+  selection ends. Note: very long Chinese Reader articles draw one item
+  per character, which costs more per frame than English.
+
+### Selection with confirm + context menu (M49)
+- Drag across words → the phrase stays highlighted (no auto-jump).
+  **Left-click the highlight to confirm** the Reader search, or
+  **right-click** for a menu: Search / Add to notes / Ask AI.
+  Right-clicking any single word selects it and opens the same menu.
+  A plain single-word click still searches immediately.
+
+### App-wide AI (M50)
+- `AIService` is one AI facade for the whole app: the **Ask AI** window
+  (button in Controls, item in the right-click menu) answers free-form
+  questions by scoring every event, person, civilization, and city
+  against the query (CJK-aware), composing an answer with clickable
+  event jumps, and suggesting similar events via the TF-IDF index.
+- How the AI works today: deterministic offline retrieval + templates —
+  SimilarityIndex (TF-IDF cosine), LocalAIEventClient (civ briefings),
+  AIService (free queries). No network, no LLM. `AIService.h` documents
+  the exact upgrade path: keep this class as the retrieval half of a RAG
+  pipeline and POST query+context to an LLM endpoint in a RemoteAIService.
+
+### Spatial popups (M51)
+- Clicking a spot on the globe pops the Information / City / Biography
+  windows in a cascade **from the clicked screen point** (clamped to the
+  screen), matching the mental model "I clicked here, tell me about here."
+- Keyword chips that don't match a civilization now open the in-app
+  Reader (Wikipedia-style, close to return to the globe) instead of
+  silently filling the search box.
+
 ### Phrase selection (M40)
 - In any linked text (descriptions, Reader articles, analyses): press on a
   word and release to search it; press and **drag across several words**
@@ -454,6 +548,19 @@ git push -u origin master
 - CJK glyphs are merged into the font atlas at startup from Microsoft
   YaHei (fallback SimHei/SimSun), so 秦始皇 / 武則天 / 中文 UI all render
   in every language. MSVC compiles with `/utf-8` (set in premake).
+- **Data content is translated too (M48)**: `assets/data/lang_zh.json`
+  holds 270 translations — every event name and description, every
+  civilization name and summary, every city name and description — keyed
+  on the exact English strings in the geojson files. `DataLocalization`
+  loads it at startup; the `LD()` helper localizes at display time, so
+  the language switch is instant and untranslated strings fall back to
+  English gracefully. Extend the JSON as you extend the data.
+- **Menu is fully click-through (M47)**: the ESC menu root shows only
+  buttons — Settings and Soundtrack are sub-pages with a Back button
+  (ESC from a sub-page steps back first, then closes).
+- **Drag-select fixed (M47)**: windows now move only from their title
+  bar, so press-dragging across words in any linked text selects the
+  phrase (live cyan highlight) and searches it on release.
 - **The Reader follows the language (M45)**: `WikiLang()` maps the UI
   language to a Wikipedia subdomain — 中文 fetches articles from
   zh.wikipedia.org, English from en.wikipedia.org. The full-article
@@ -489,7 +596,7 @@ both picked up from the premake files. The engine itself gained
 
 ## Credits
 
-Created by **Xuhao Chao**. Built on the Hazel engine by TheCherno
+Created by **Xuhao Chao** and **JiaKang Zhang**. Built on the Hazel engine by TheCherno
 (Apache-2.0). Article text fetched from Wikipedia (CC BY-SA 4.0,
 attributed in-app). Open Sans font (SIL OFL 1.1). Historical data is
 hand-curated seed content — swap for Natural Earth (borders), Running

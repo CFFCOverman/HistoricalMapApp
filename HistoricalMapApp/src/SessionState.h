@@ -34,6 +34,9 @@ namespace HistoricalMap {
 
 		// M41: UI language (0 = English, 1 = Chinese).
 		int LanguageIdx = 0;
+
+		// M54: dock info windows to fixed on-screen slots.
+		bool AnchorWindows = true;
 	};
 
 	// Returns true on success. Missing file is treated as "no saved session"

@@ -33,6 +33,7 @@ namespace HistoricalMap {
 			// --- Login modal ---
 			{ "An interactive 3D history globe.", "一个可交互的3D历史地球仪。" },
 			{ "Created by Xuhao Chao",            "作者：Xuhao Chao" },
+			{ "Created by Xuhao Chao & JiaKang Zhang", "作者：Xuhao Chao 与 JiaKang Zhang" },
 			{ "Pick a name to begin — it's used only to save your", "请输入名字开始——它仅用于在本地" },
 			{ "favourites and comparisons locally.",                "保存你的收藏与对比内容。" },
 			{ "Enter",  "进入" },
@@ -172,6 +173,32 @@ namespace HistoricalMap {
 			{ "The Hazel community",     "Hazel 社区" },
 			{ "Wikipedia contributors",  "维基百科贡献者" },
 			{ "and you - the explorer of history", "以及你——历史的探索者" },
+
+			// --- Relation network ---
+			{ "Network",    "网络" },
+			{ "Tree",       "树状" },
+			{ "Empires",    "帝国" },
+			{ "People",     "人物" },
+			{ "Events",     "事件" },
+			{ "Everything", "全部" },
+			{ "Lines: mentions / person / event / similar", "连线：提及 / 人物 / 事件 / 相似" },
+
+			// --- Event tree / anchoring ---
+			{ "Event tree",          "事件树###EventTree" },
+			{ "Range (years)",       "范围（年）" },
+			{ "Go to event",         "前往该事件" },
+			{ "People alive:",       "在世人物：" },
+			{ "Unaffiliated events", "其他事件" },
+			{ "Anchor windows",      "固定窗口" },
+			{ "Windows dock to fixed positions on screen.", "窗口停靠在屏幕上的固定位置。" },
+
+			// --- Ask AI / selection context menu ---
+			{ "Ask AI",          "询问AI###AskAI" },
+			{ "Ask",             "提问" },
+			{ "Search",          "搜索" },
+			{ "Add to notes",    "添加到笔记" },
+			{ "Related events:", "相关事件：" },
+			{ "Ask anything about the historical database.", "针对历史数据库提出任何问题。" },
 
 			// --- Soundtrack ---
 			{ "Soundtrack",        "背景音乐" },
