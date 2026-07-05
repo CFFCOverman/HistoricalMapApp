@@ -85,6 +85,8 @@ namespace HistoricalMap {
 			{ "Last click: lat %.2f, lon %.2f",  "上次点击：纬度 %.2f，经度 %.2f" },
 
 			// --- Game menu / Settings / About ---
+			{ "Preparing world data...", "正在准备世界数据..." },
+			{ "Community borders (historical-basemaps)", "社区边界数据（historical-basemaps），正在自动获取维基百科摘要" },
 			{ "Game Menu",      "游戏菜单###GameMenu" },
 			{ "Menu",           "菜单" },
 			{ "Return to Game", "返回游戏" },

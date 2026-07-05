@@ -23,7 +23,8 @@ namespace HistoricalMap {
 		catch (...) { return fallback; }
 	}
 
-	bool RegionLoader::LoadGeoJsonFile(const std::string& path, RegionDatabase& outDb)
+	bool RegionLoader::LoadGeoJsonFile(const std::string& path, RegionDatabase& outDb,
+	                                   bool merge)
 	{
 		// 1. Slurp the file.
 		std::ifstream in(path);
@@ -164,7 +165,8 @@ namespace HistoricalMap {
 		HZ_INFO("RegionLoader: loaded {} civilization(s) ({} snapshot(s)) from '{}'",
 			civs.size(), totalSnaps, path);
 
-		outDb.Set(std::move(civs));
+		if (merge) outDb.Merge(std::move(civs));
+		else       outDb.Set(std::move(civs));
 		return true;
 	}
 

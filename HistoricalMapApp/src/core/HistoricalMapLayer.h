@@ -21,6 +21,7 @@
 #include "MusicPlayer.h"
 #include "NotesStore.h"
 #include "AIService.h"
+#include "WorldDataBootstrap.h"
 
 namespace HistoricalMap {
 
@@ -129,6 +130,10 @@ namespace HistoricalMap {
 		// globe as textured sphere patches. Overlays draw on top unchanged.
 		Hazel::Ref<Hazel::Texture2D> m_EarthTexture;
 		bool m_ShowTerrain = true;
+
+		// Self-provisioning world data (M65): downloads terrain + country
+		// borders in the background on first launch, hot-loads when ready.
+		WorldDataBootstrap m_Bootstrap;
 
 		// Data.
 		RegionDatabase m_Regions;

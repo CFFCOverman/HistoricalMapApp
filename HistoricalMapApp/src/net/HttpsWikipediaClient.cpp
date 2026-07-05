@@ -7,16 +7,7 @@
 #include <cstdint>
 #include <cstdlib>
 
-#ifdef HZ_PLATFORM_WINDOWS
-	#ifndef WIN32_LEAN_AND_MEAN
-		#define WIN32_LEAN_AND_MEAN
-	#endif
-	#ifndef NOMINMAX
-		#define NOMINMAX
-	#endif
-	#include <windows.h>
-	#include <winhttp.h>
-#endif
+#include "Http.h"   // shared HTTPS GET (M65)
 
 namespace HistoricalMap {
 
@@ -127,80 +118,6 @@ namespace HistoricalMap {
 
 #ifdef HZ_PLATFORM_WINDOWS
 
-	// Blocking GET https://<host><path>. Returns false + error on any
-	// failure. Runs on the worker thread only.
-	static bool HttpsGet(const std::wstring& host, const std::wstring& path,
-	                     std::string& body, std::string& error)
-	{
-		body.clear();
-
-		HINTERNET session = WinHttpOpen(
-			L"HistoricalMapApp/1.0 (Hazel; educational)",
-			WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-			WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-		if (!session) { error = "WinHttpOpen failed"; return false; }
-
-		bool ok = false;
-		HINTERNET connect = WinHttpConnect(session, host.c_str(),
-			INTERNET_DEFAULT_HTTPS_PORT, 0);
-		HINTERNET request = nullptr;
-		if (!connect) error = "WinHttpConnect failed";
-		else
-		{
-			request = WinHttpOpenRequest(connect, L"GET", path.c_str(),
-				nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
-				WINHTTP_FLAG_SECURE);
-			if (!request) error = "WinHttpOpenRequest failed";
-		}
-
-		if (request)
-		{
-			// Reasonable timeouts so a dead network fails the fetch, not the app.
-			WinHttpSetTimeouts(request, 5000, 5000, 8000, 8000);
-
-			if (!WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
-					WINHTTP_NO_REQUEST_DATA, 0, 0, 0))
-				error = "WinHttpSendRequest failed (offline?)";
-			else if (!WinHttpReceiveResponse(request, nullptr))
-				error = "WinHttpReceiveResponse failed";
-			else
-			{
-				DWORD status = 0, statusSize = sizeof(status);
-				WinHttpQueryHeaders(request,
-					WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-					WINHTTP_HEADER_NAME_BY_INDEX, &status, &statusSize,
-					WINHTTP_NO_HEADER_INDEX);
-				if (status != 200)
-				{
-					error = "HTTP " + std::to_string(status) +
-					        (status == 404 ? " — no such article" : "");
-				}
-				else
-				{
-					DWORD avail = 0;
-					do
-					{
-						avail = 0;
-						if (!WinHttpQueryDataAvailable(request, &avail)) break;
-						if (avail == 0) break;
-						std::string chunk(avail, '\0');
-						DWORD read = 0;
-						if (!WinHttpReadData(request, chunk.data(), avail, &read)) break;
-						chunk.resize(read);
-						body += chunk;
-					} while (avail > 0);
-					ok = !body.empty();
-					if (!ok && error.empty()) error = "empty response body";
-				}
-			}
-		}
-
-		if (request) WinHttpCloseHandle(request);
-		if (connect) WinHttpCloseHandle(connect);
-		WinHttpCloseHandle(session);
-		return ok;
-	}
-
 	void HttpsWikipediaClient::FetchSummaryAsync(const std::string& title, Callback callback)
 	{
 		// Snapshot the UI language on the main thread; the worker uses it.
@@ -215,7 +132,7 @@ namespace HistoricalMap {
 			std::wstring path(pathUtf8.begin(), pathUtf8.end());  // ASCII after encoding
 
 			std::string body, error;
-			if (!HttpsGet(host, path, body, error))
+			if (!HttpsGetToString(host, path, body, error))
 			{
 				r.Ok    = false;
 				r.Error = "Wikipedia fetch failed: " + error;
@@ -266,7 +183,7 @@ namespace HistoricalMap {
 			std::wstring path(pathUtf8.begin(), pathUtf8.end());  // ASCII after encoding
 
 			std::string body, error;
-			if (!HttpsGet(host, path, body, error))
+			if (!HttpsGetToString(host, path, body, error))
 			{
 				r.Ok    = false;
 				r.Error = "Article fetch failed: " + error;

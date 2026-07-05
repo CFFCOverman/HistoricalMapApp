@@ -134,6 +134,21 @@ namespace HistoricalMap {
 		const std::vector<Civilization>& All() const { return m_Civs; }
 		bool Empty() const { return m_Civs.empty(); }
 
+		// Merge (M63): append civilizations from a second source (e.g. the
+		// generated country-level world file). Names already present keep
+		// their curated entry; the incoming duplicate is dropped.
+		void Merge(std::vector<Civilization> civs)
+		{
+			for (auto& c : civs)
+			{
+				bool exists = false;
+				for (const auto& have : m_Civs)
+					if (have.Name == c.Name) { exists = true; break; }
+				if (!exists)
+					m_Civs.push_back(std::move(c));
+			}
+		}
+
 		// Click hit-test: first civ whose active snapshot contains `point`.
 		std::optional<LookupResult> Lookup(const LatLon& point, int year) const
 		{

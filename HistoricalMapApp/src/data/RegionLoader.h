@@ -34,7 +34,10 @@ namespace HistoricalMap {
 		// Parse the file at `path`. Returns true on success, false on any
 		// failure (file missing, malformed JSON, no Polygon features).
 		// Errors are logged via HZ_WARN; the database is left untouched on failure.
-		static bool LoadGeoJsonFile(const std::string& path, RegionDatabase& outDb);
+		// merge = true appends to the database instead of replacing it,
+		// skipping names that already exist (M63: world country layer).
+		static bool LoadGeoJsonFile(const std::string& path, RegionDatabase& outDb,
+		                            bool merge = false);
 	};
 
 } // namespace HistoricalMap

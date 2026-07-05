@@ -407,6 +407,53 @@ git commit -m "HistoricalMapApp: 3D history globe on Hazel"
 git push -u origin master
 ```
 
+### Self-provisioning world data (M65)
+- **No manual steps.** On first launch the app detects missing world
+  data and downloads it itself on a background thread, with a top-left
+  progress overlay: first NASA's Blue Marble terrain
+  (`earth_terrain.jpg`), then every historical-basemaps time slice —
+  discovered live from the GitHub listing, simplified and converted
+  in-engine (`net/WorldDataBootstrap`) — into `regions_world.geojson`.
+  Both hot-load into the running app the moment they're ready: the globe
+  gains its skin, then the countries pour in, no restart.
+- Offline first launch? The app runs normally with curated data and
+  retries next launch. Files download once and persist.
+- The Python scripts below remain as a manual alternative (e.g. for the
+  8K terrain: `python tools\fetch_earth.py --size 8192`).
+
+### Country-level world layer (M63)
+- **Every polity in every time slice**, not just curated empires. Run
+  once, with internet:
+
+  ```bat
+  python tools\fetch_basemaps.py
+  ```
+
+  It downloads time-sliced world political boundaries from the open
+  **historical-basemaps** dataset (github.com/aourednik/historical-basemaps
+  — community-maintained, borders approximate), simplifies the geometry,
+  and writes `assets/data/regions_world.geojson`. **By default it takes
+  EVERY slice the repository has** (discovered live from the GitHub
+  listing, ~120 files; slices wholly before the app's -3000 start are
+  skipped automatically — `--min-year` changes that, `--subset` is the
+  quick 24-slice mode). The app merges it automatically at startup —
+  curated civilizations keep their rich summaries and translations;
+  every other country of the era appears with borders, clickable like
+  any civ. Expect a noticeable one-time parse at launch with the full
+  set (tens of seconds); a binary cache is the planned upgrade if that
+  grates. Delete the file to go back to curated-only.
+- **Accurate terrain (M64)**: city pins were exact (verified against
+  real coordinates, worst error 0.03°) — the bundled base map's
+  projection was not. Run `python tools\fetch_earth.py` (`--size 8192`
+  for crisp zoom) to install NASA's Blue Marble land_shallow_topo —
+  a true equirectangular, public domain — as `earth_terrain.jpg`;
+  the app prefers it automatically and everything registers precisely.
+- Density guard: with 200+ polities active, the globe draws slim
+  outlines and fills only the selected one, keeping the frame rate.
+- Licensing note for Steam: verify the dataset's license and credit the
+  source before commercial shipping. World country names are English
+  (extend `lang_zh.json` to translate any you care about).
+
 ### Database completeness pass (M62)
 - Coverage audit found real holes (the reported bug: at 1465, Beijing's
   Ming Dynasty didn't exist in the data — only the Ottomans were active).
