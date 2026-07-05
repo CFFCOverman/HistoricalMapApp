@@ -23,7 +23,14 @@ project "HistoricalMapApp"
 		"%{IncludeDir.ImGui}",
 		"%{IncludeDir.yaml_cpp}",
 		"%{IncludeDir.GLFW}",
+		-- Module folders (M62): quoted includes resolve across modules.
 		"src",
+		"src/core",       -- app layer, session, localization, helpers
+		"src/world",      -- globe math, cameras, plates, coastlines
+		"src/data",       -- databases + geojson loaders + notes
+		"src/knowledge",  -- similarity, AI service, briefing clients
+		"src/net",        -- Wikipedia clients (WinHTTP + stubs)
+		"src/media",      -- music player backends
 	}
 
 	links

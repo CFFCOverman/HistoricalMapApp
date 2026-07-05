@@ -407,6 +407,26 @@ git commit -m "HistoricalMapApp: 3D history globe on Hazel"
 git push -u origin master
 ```
 
+### Database completeness pass (M62)
+- Coverage audit found real holes (the reported bug: at 1465, Beijing's
+  Ming Dynasty didn't exist in the data — only the Ottomans were active).
+  **13 civilizations added** with borders, summaries, mentions, and
+  Chinese translations: Ancient Egypt, Babylonia (the timeline's first
+  3,000 years were empty), Song and Ming (the China gaps), Sasanian and
+  Gupta (the 300-600 CE gap), Abbasid Caliphate, Frankish Empire, Delhi
+  Sultanate, Mughal Empire, Aztec, Inca, and Spanish Empire (the Americas
+  were empty). 25 civilizations total; every century from -3000 to 1947
+  now has at least two active. Verified: Beijing falls inside the Ming
+  polygon at 1465.
+
+### Module layout (M62)
+- `src/` reorganized by module: `core/` (app layer, session,
+  localization), `world/` (globe math, cameras, plates), `data/`
+  (databases + loaders + notes), `knowledge/` (similarity, AI),
+  `net/` (Wikipedia clients), `media/` (music). Premake adds each module
+  to the include path, so includes stay short. Re-run
+  `scripts\Win-GenProjects.bat` after pulling.
+
 ### Terrain base layer (M61)
 - The globe is no longer a wireframe: a 2048x1024 equirectangular earth
   texture (`assets/textures/earth_terrain.png`, generated from the
