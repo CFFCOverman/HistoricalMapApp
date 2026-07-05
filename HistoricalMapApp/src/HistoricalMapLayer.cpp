@@ -236,6 +236,27 @@ namespace HistoricalMap {
 		        "Using flat-colour fallback so the app can boot.");
 #endif
 
+		// Terrain base layer (M61) — a pre-verified RGB equirectangular earth
+		// texture (assets/textures/earth_terrain.png), wrapped onto the globe
+		// and used as the flat-map base too.
+		{
+			std::error_code ec;
+			if (std::filesystem::exists("assets/textures/earth_terrain.png", ec))
+			{
+				auto tex = Hazel::Texture2D::Create("assets/textures/earth_terrain.png");
+				if (tex && tex->GetWidth() > 1)
+				{
+					m_EarthTexture = tex;
+					if (!m_WorldMapTexture)
+						m_WorldMapTexture = m_EarthTexture;
+					HZ_INFO("Terrain base layer loaded ({}x{}).",
+						tex->GetWidth(), tex->GetHeight());
+				}
+			}
+			else
+				HZ_WARN("No earth_terrain.png — globe stays wireframe.");
+		}
+
 		// Load polygon regions from GeoJSON.
 		if (!RegionLoader::LoadGeoJsonFile("assets/data/regions.geojson", m_Regions))
 			HZ_WARN("HistoricalMapLayer: region database is empty — clicks will find nothing.");
@@ -873,14 +894,49 @@ namespace HistoricalMap {
 		}
 
 		// ============================================================
-		//  Music bar (M46) — compact on-screen player, bottom-center.
+		//  Study toolbar (M60) — bottom-center quick access to the tools.
 		// ============================================================
-		if (m_ShowMusicBar && m_Music && !m_Music->Tracks().empty())
 		{
 			const ImGuiViewport* vp = ImGui::GetMainViewport();
 			ImGui::SetNextWindowPos(
 				ImVec2(vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y - 12.0f),
 				ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+			ImGui::SetNextWindowBgAlpha(0.50f);
+			const ImGuiWindowFlags tbFlags =
+				ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+				ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
+				ImGuiWindowFlags_NoNav | ImGuiWindowFlags_AlwaysAutoResize;
+			if (ImGui::Begin("##studybar", nullptr, tbFlags))
+			{
+				if (ImGui::Button(T("Simiducer")))
+					m_ShowComparison = !m_ShowComparison;
+				if (!m_Basket.empty())
+				{
+					ImGui::SameLine();
+					ImGui::TextDisabled("%d", (int)m_Basket.size());
+				}
+				ImGui::SameLine();
+				if (ImGui::Button(T("Notes")))
+					m_ShowNotes = !m_ShowNotes;
+				ImGui::SameLine();
+				if (ImGui::Button(T("Ask AI")))
+					OpenAskAI(m_SearchBuffer);
+				ImGui::SameLine();
+				if (ImGui::Button(T("Event tree")))
+					m_ShowChronicle = !m_ShowChronicle;
+			}
+			ImGui::End();
+		}
+
+		// ============================================================
+		//  Music bar (M46/M60) — compact player, bottom-left corner.
+		// ============================================================
+		if (m_ShowMusicBar && m_Music && !m_Music->Tracks().empty())
+		{
+			const ImGuiViewport* vp = ImGui::GetMainViewport();
+			ImGui::SetNextWindowPos(
+				ImVec2(vp->Pos.x + 12.0f, vp->Pos.y + vp->Size.y - 12.0f),
+				ImGuiCond_Always, ImVec2(0.0f, 1.0f));
 			ImGui::SetNextWindowBgAlpha(0.55f);
 			const ImGuiWindowFlags flags =
 				ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
@@ -1100,25 +1156,6 @@ namespace HistoricalMap {
 			ImGui::EndChild();
 		}
 
-		if (ImGui::Button(m_ShowComparison ? T("Hide comparison") : T("Show comparison")))
-			m_ShowComparison = !m_ShowComparison;
-		ImGui::SameLine();
-		if (ImGui::Button(T("Notes")))
-			m_ShowNotes = !m_ShowNotes;
-		ImGui::SameLine();
-		if (ImGui::Button(T("Ask AI")))
-			OpenAskAI(m_SearchBuffer);
-		ImGui::SameLine();
-		if (ImGui::Button(T("Event tree")))
-			m_ShowChronicle = !m_ShowChronicle;
-		ImGui::SameLine();
-		ImGui::TextDisabled(T("basket: %zu"), m_Basket.size());
-		if (!m_Basket.empty())
-		{
-			ImGui::SameLine();
-			if (ImGui::SmallButton(T("Empty##bk"))) m_Basket.clear();
-		}
-
 		ImGui::Separator();
 
 		ImGui::Text(T("Year"));
@@ -1163,6 +1200,11 @@ namespace HistoricalMap {
 				m_IdleSeconds = 0.0f;
 			}
 			ImGui::Checkbox(T("Auto-rotate when idle"), &m_AutoRotate);
+			if (m_EarthTexture)
+			{
+				ImGui::SameLine();
+				ImGui::Checkbox(T("Terrain"), &m_ShowTerrain);
+			}
 			ImGui::TextDisabled(T("Right-drag to rotate the globe."));
 		}
 
@@ -1292,6 +1334,9 @@ namespace HistoricalMap {
 			if (ImGui::SmallButton(T("Read here##civ")))
 				OpenReader(civ.Name);
 			ImGui::SameLine();
+			if (ImGui::SmallButton(T("Ask AI##civ")))
+				OpenAskAI(civ.Name);
+			ImGui::SameLine();
 			if (ImGui::SmallButton(T("Open Wikipedia##civ")))
 				OpenUrl(civ.WikipediaUrl.empty() ? WikipediaSearchUrl(civ.Name) : civ.WikipediaUrl);
 			ImGui::SameLine();
@@ -1417,9 +1462,36 @@ namespace HistoricalMap {
 							std::snprintf(rowLabel, sizeof(rowLabel),
 								"%s  %s##ai%zu",
 								FormatYear(b.Year).c_str(), b.Text.c_str(), i);
-							// Clickable AI bullet — jump to that year (same civ).
+							// Resolve the AI bullet to a real entity (M59):
+							// event bullets open the Event window, birth/death
+							// bullets open the Biography; otherwise jump years.
 							if (ImGui::Selectable(rowLabel))
-								NavigateTo(civ, b.Year);
+							{
+								int evIdx = -1;
+								const auto& allEv = m_Events.All();
+								for (int k = 0; k < (int)allEv.size(); ++k)
+									if (allEv[k].Year == b.Year &&
+									    b.Text.rfind(allEv[k].Name, 0) == 0)
+									{ evIdx = k; break; }
+
+								if (evIdx >= 0)
+									SelectEvent(evIdx);   // full Event window + fly-to
+								else
+								{
+									bool person = false;
+									for (const auto& pr : m_People.All())
+										if ((b.Year == pr.BirthYear || b.Year == pr.DeathYear) &&
+										    b.Text.find(pr.Name) != std::string::npos)
+										{
+											m_SelectedPersonName = pr.Name;
+											m_Year = glm::clamp(b.Year, m_YearMin, m_YearMax);
+											person = true;
+											break;
+										}
+									if (!person)
+										NavigateTo(civ, b.Year);
+								}
+							}
 						}
 						break;
 					case FetchState::Failed:
@@ -1507,7 +1579,14 @@ namespace HistoricalMap {
 		// ============================================================
 		if (m_ShowComparison)
 		{
-			ImGui::Begin(T("Comparison"), &m_ShowComparison);
+			ImGui::Begin(T("Simiducer"), &m_ShowComparison);
+			ImGui::TextDisabled(T("basket: %zu"), m_Basket.size());
+			if (!m_Basket.empty())
+			{
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("Empty##bk"))) m_Basket.clear();
+			}
+			ImGui::Separator();
 			if (m_Basket.empty())
 			{
 				ImGui::TextDisabled(T("Basket empty. Click 'Add to comparison' on a"));
@@ -1655,6 +1734,40 @@ namespace HistoricalMap {
 					if (ImGui::SmallButton(T("Clear analysis##cmpai")))
 						m_ComparisonAnalysis.clear();
 				}
+
+				// === Simiducer → Notes (M60): saves the basket + analysis
+				// automatically, with the user's own thoughts attached.
+				ImGui::Separator();
+				ImGui::PushItemWidth(-1.0f);
+				ImGui::InputTextWithHint("##cmpnote", T("Your thoughts..."),
+					m_CmpNoteBuf, sizeof(m_CmpNoteBuf));
+				ImGui::PopItemWidth();
+				if (ImGui::Button(T("Add to notes##cmp")))
+				{
+					if (m_ComparisonAnalysis.empty())
+						m_ComparisonAnalysis = ComposeComparisonAnalysis();
+
+					std::string title = "Simiducer";
+					for (size_t i = 0; i < m_Basket.size() && i < 2; ++i)
+						title += (i ? " vs " : ": ") + m_Basket[i].Name;
+					if (title.size() > 80) { title.resize(80); title += "..."; }
+
+					std::string body = m_ComparisonAnalysis;
+					if (m_CmpNoteBuf[0] != '\0')
+					{
+						body += "\n\n";
+						body += T("My thoughts:");
+						body += "\n";
+						body += m_CmpNoteBuf;
+					}
+
+					m_NoteSel = m_NotesStore.Add(title, m_Year, "Simiducer");
+					m_NotesStore.All()[m_NoteSel].Text = body;
+					m_NoteLoadedSel = -1;
+					m_ShowNotes = true;
+					m_NotesStore.Save(kNotesPath);
+					m_CmpNoteBuf[0] = '\0';
+				}
 			}
 			ImGui::End();
 		}
@@ -1708,6 +1821,9 @@ namespace HistoricalMap {
 					OpenUrl(GoogleMapsUrl(city->Location.Latitude, city->Location.Longitude));
 				if (ImGui::Button(T("Read here##city")))
 					OpenReader(city->Name);
+				ImGui::SameLine();
+				if (ImGui::Button(T("Ask AI##city")))
+					OpenAskAI(city->Name);
 				ImGui::SameLine();
 				if (ImGui::Button(T("Open Wikipedia##city")))
 					OpenUrl(WikipediaSearchUrl(city->Name));
@@ -1779,10 +1895,13 @@ namespace HistoricalMap {
 				}
 			}
 
-			// External links + in-app Reader.
+			// External links + in-app Reader + AI.
 			ImGui::Separator();
 			if (ImGui::SmallButton(T("Read here##ev")))
 				OpenReader(ev.Name);
+			ImGui::SameLine();
+			if (ImGui::SmallButton(T("Ask AI##ev")))
+				OpenAskAI(ev.Name);
 			ImGui::SameLine();
 			if (ImGui::SmallButton(T("Open Wikipedia##ev")))
 				OpenUrl(WikipediaSearchUrl(ev.Name));
@@ -1852,6 +1971,9 @@ namespace HistoricalMap {
 				ImGui::SameLine();
 			}
 			ImGui::TextDisabled(T("Search: %s"), m_ReaderQuery.c_str());
+			ImGui::SameLine();
+			if (ImGui::SmallButton(T("Ask AI##rd")))
+				OpenAskAI(m_ReaderQuery);
 			ImGui::SameLine();
 			if (ImGui::SmallButton(T("Open in browser##rd")))
 				OpenUrl(WikipediaSearchUrl(m_ReaderQuery));
@@ -2132,10 +2254,13 @@ namespace HistoricalMap {
 				ImGui::Separator();
 				DrawLinkedText(p->Description, "biodesc");
 
-				// External links + in-app Reader.
+				// External links + in-app Reader + AI.
 				ImGui::Separator();
 				if (ImGui::SmallButton(T("Read here##bio")))
 					OpenReader(p->Name);
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("Ask AI##bio")))
+					OpenAskAI(p->Name);
 				ImGui::SameLine();
 				if (ImGui::SmallButton(T("Open Wikipedia##bio")))
 					OpenUrl(p->WikipediaUrl.empty() ? WikipediaSearchUrl(p->Name) : p->WikipediaUrl);
@@ -2669,6 +2794,41 @@ namespace HistoricalMap {
 				m[3] = glm::vec4(st.Pos, 1.0f);
 				Hazel::Renderer2D::DrawQuad(m,
 					glm::vec4{ 0.80f, 0.87f, 1.0f, 0.30f + 0.45f * twinkle });
+			}
+		}
+
+		// 0b. Terrain sphere (M61): the equirectangular earth texture wrapped
+		//     onto lat/lon patches, slightly inset (0.995R) so coastlines,
+		//     graticule, and the time-varying boundaries float above without
+		//     z-fighting. Depth testing hides the far hemisphere.
+		if (m_ShowTerrain && m_EarthTexture)
+		{
+			constexpr int kLonSteps = 48, kLatSteps = 24;
+			const glm::vec3 camDir = glm::normalize(camPos);
+			auto uv = [](float lat, float lon)
+			{
+				return glm::vec2((lon + 180.0f) / 360.0f, (lat + 90.0f) / 180.0f);
+			};
+			for (int la = 0; la < kLatSteps; ++la)
+			{
+				const float lat0 = -90.0f + 180.0f * (float)la / (float)kLatSteps;
+				const float lat1 = -90.0f + 180.0f * (float)(la + 1) / (float)kLatSteps;
+				for (int lo = 0; lo < kLonSteps; ++lo)
+				{
+					const float lon0 = -180.0f + 360.0f * (float)lo / (float)kLonSteps;
+					const float lon1 = -180.0f + 360.0f * (float)(lo + 1) / (float)kLonSteps;
+					const glm::vec3 a = GlobeView::ToSphere({ lat0, lon0 }) * 0.995f;
+					const glm::vec3 b = GlobeView::ToSphere({ lat0, lon1 }) * 0.995f;
+					const glm::vec3 cc = GlobeView::ToSphere({ lat1, lon1 }) * 0.995f;
+					const glm::vec3 d = GlobeView::ToSphere({ lat1, lon0 }) * 0.995f;
+					// Cheap cull: skip patches clearly on the far side.
+					if (glm::dot(glm::normalize(a + b + cc + d), camDir) < -0.25f)
+						continue;
+					Hazel::Renderer2D::DrawTexturedTriangle(a, b, cc,
+						uv(lat0, lon0), uv(lat0, lon1), uv(lat1, lon1), m_EarthTexture);
+					Hazel::Renderer2D::DrawTexturedTriangle(a, cc, d,
+						uv(lat0, lon0), uv(lat1, lon1), uv(lat1, lon0), m_EarthTexture);
+				}
 			}
 		}
 

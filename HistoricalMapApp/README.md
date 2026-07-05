@@ -407,6 +407,41 @@ git commit -m "HistoricalMapApp: 3D history globe on Hazel"
 git push -u origin master
 ```
 
+### Terrain base layer (M61)
+- The globe is no longer a wireframe: a 2048x1024 equirectangular earth
+  texture (`assets/textures/earth_terrain.png`, generated from the
+  bundled world map — Google's own tiles cannot legally be shipped) is
+  wrapped onto the sphere as 48x24 textured patches via a new engine
+  primitive, `Renderer2D::DrawTexturedTriangle` (per-vertex UVs).
+- The terrain sits slightly inset (0.995R) so everything historical
+  floats above it unchanged: time-varying empire fills and borders,
+  coastlines, graticule, plates, pins, pulses. The flat map uses the
+  same texture as its base. A **Terrain** checkbox toggles it.
+- Upgrade path: swap `earth_terrain.png` for any better equirectangular
+  earth (e.g. NASA Blue Marble, public domain) — no code changes.
+
+### Study toolbar + Simiducer (M60)
+- The four study tools moved out of Controls onto a translucent
+  **bottom-center toolbar**: Simiducer (with basket count), Notes,
+  Ask AI, Event tree. The music bar moved to the bottom-left corner;
+  the Menu launcher stays bottom-right.
+- The Comparison window is now the **Simiducer** (异同分析器): it carries
+  the basket count + Empty control, and a new **Add to notes** flow —
+  one click saves the basket line-up and the AI similarities/differences
+  analysis (generated automatically if you hadn't run it) into a note,
+  with a "Your thoughts..." field so your own take is appended under
+  "My thoughts:". The note opens immediately for further editing.
+
+### AI everywhere + smart AI bullets (M59)
+- **Ask AI** buttons now sit in every context window — Information (civ),
+  Event, Biography, City, and the Reader header — each pre-querying its
+  subject. Together with the Controls button and the right-click menu,
+  the AI is one click away from anywhere in the app.
+- AI-briefing bullets in the Information window now resolve to real
+  entities on click: an event bullet opens the full Event window
+  (fly-to included), a birth/death bullet opens that person's Biography,
+  and only unresolvable bullets fall back to the old year-jump.
+
 ### Reader back stack (M58)
 - Reading trails are remembered: clicking a word inside an article pushes
   the current article onto a back stack (up to 32 deep). **ESC steps back

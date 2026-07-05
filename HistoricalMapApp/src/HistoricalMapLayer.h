@@ -125,6 +125,11 @@ namespace HistoricalMap {
 		// Map quad texture.
 		Hazel::Ref<Hazel::Texture2D> m_WorldMapTexture;
 
+		// Terrain base layer (M61): equirectangular earth wrapped onto the
+		// globe as textured sphere patches. Overlays draw on top unchanged.
+		Hazel::Ref<Hazel::Texture2D> m_EarthTexture;
+		bool m_ShowTerrain = true;
+
 		// Data.
 		RegionDatabase m_Regions;
 		EventDatabase  m_Events;
@@ -189,6 +194,9 @@ namespace HistoricalMap {
 
 		// AI comparison analysis text (M37); regenerated on demand.
 		std::string m_ComparisonAnalysis;
+		// Simiducer → Notes: the user's own thoughts appended to the saved
+		// analysis (M60).
+		char m_CmpNoteBuf[512] = {};
 
 		// Phrase-selection state for DrawLinkedText (M40/M49): drag selects
 		// (persistent highlight); left-click on the selection confirms the

@@ -47,6 +47,12 @@ namespace Hazel {
 		// degenerates the quad's second triangle to zero area.
 		static void DrawTriangle(const glm::vec3& p0, const glm::vec3& p1, const glm::vec3& p2, const glm::vec4& color, int entityID = -1);
 
+		// Textured triangle with per-vertex UVs — enough to wrap textures onto
+		// arbitrary meshes (e.g. an equirectangular earth onto a sphere).
+		static void DrawTexturedTriangle(const glm::vec3& p0, const glm::vec3& p1, const glm::vec3& p2,
+			const glm::vec2& uv0, const glm::vec2& uv1, const glm::vec2& uv2,
+			const Ref<Texture2D>& texture, const glm::vec4& tintColor = glm::vec4(1.0f), int entityID = -1);
+
 		static void DrawRect(const glm::vec3& position, const glm::vec2& size, const glm::vec4& color, int entityID = -1);
 		static void DrawRect(const glm::mat4& transform, const glm::vec4& color, int entityID = -1);
 

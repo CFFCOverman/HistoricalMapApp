@@ -68,6 +68,7 @@ namespace HistoricalMap {
 			{ "Right-drag to rotate the globe.", "按住右键拖拽旋转地球。" },
 
 			// --- Tectonic plates ---
+			{ "Terrain",               "地形" },
 			{ "Tectonic plates",       "构造板块" },
 			{ "Show plate boundaries", "显示板块边界" },
 			{ "Now",                   "现在" },
@@ -144,6 +145,9 @@ namespace HistoricalMap {
 			{ "ancient / unknown",   "古代 / 未知" },
 			{ "Analyze similarities & differences", "分析异同（AI）" },
 			{ "Clear analysis",      "清除分析" },
+			{ "Simiducer",           "异同分析器###Simiducer" },
+			{ "Your thoughts...",    "写下你的想法..." },
+			{ "My thoughts:",        "我的想法：" },
 
 			// --- City window ---
 			{ "Founded %s", "建于 %s" },
