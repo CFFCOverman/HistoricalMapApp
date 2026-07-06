@@ -37,6 +37,15 @@ namespace HistoricalMap {
 
 		// M54: dock info windows to fixed on-screen slots.
 		bool AnchorWindows = true;
+
+		// M67: auto-fetch world-polity descriptions from Wikipedia in the
+		// background. Off = use only what's already cached on disk (no network,
+		// no HTTP 429). Persisted so the user's choice sticks.
+		bool AutoEnrich = true;
+
+		// M70: window display mode. 0 = borderless fullscreen, 1 = maximized
+		// (with title bar), 2 = small window.
+		int DisplayMode = 0;
 	};
 
 	// Returns true on success. Missing file is treated as "no saved session"

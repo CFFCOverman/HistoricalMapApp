@@ -21,6 +21,15 @@ namespace HistoricalMap {
 	{
 		// Load (or reload) the translation table. Call once at startup.
 		bool Load(const std::string& path);
+
+		// Merge a single translation at runtime (M67): used by the world
+		// enrichment job to register the Chinese name/summary it fetches for a
+		// polity, so the existing LD() lookups serve them with no display
+		// changes. An empty `zh` (or one equal to `en`) is ignored. Existing
+		// entries from lang_zh.json are never overwritten. Call from the MAIN
+		// thread only (same as Load), which the enrichment apply-callback
+		// guarantees.
+		void AddRuntime(const std::string& en, const std::string& zh);
 	}
 
 	// Localize a data string for the current UI language. Returns the input

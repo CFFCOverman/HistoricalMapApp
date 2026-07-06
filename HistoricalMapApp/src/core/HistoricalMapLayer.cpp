@@ -30,6 +30,10 @@
 #include "SessionState.h"
 #include "Localization.h"
 #include "DataLocalization.h"
+#include "LoadingScreen.h"
+
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
 
 namespace {
 	constexpr const char* kSessionPath = "assets/data/session.yaml";
@@ -160,6 +164,11 @@ namespace HistoricalMap {
 	{
 		HZ_PROFILE_FUNCTION();
 
+		// ImGui setup that MUST run before the first frame builds the font atlas
+		// — especially merging CJK glyphs (adding a font mid-run invalidates the
+		// atlas and asserts). The heavy asset/data loading is deferred to
+		// LazyInit() (run on ~frame 3) so the loading screen paints first; see
+		// OnUpdate()/OnImGuiRender()/OnEvent() which gate on m_Initialized.
 		ApplyFancyTheme();
 
 		// Windows move only from their title bar. Without this, press-dragging
@@ -200,6 +209,11 @@ namespace HistoricalMap {
 			}
 		}
 #endif
+	}
+
+	void HistoricalMapLayer::LazyInit()
+	{
+		HZ_PROFILE_FUNCTION();
 
 		// World map texture disabled by default to avoid Hazel's loader
 		// crashing on non-RGB images (grayscale PNG/JPG, palette PNG, etc.).
@@ -338,8 +352,16 @@ namespace HistoricalMap {
 						m_Regions, /*merge=*/true);
 					HZ_INFO("Bootstrap: world layer hot-merged, {} polities total.",
 						m_Regions.All().size());
+					// Now that the polities exist, fill their descriptions.
+					StartEnrichment();
 				});
 		}
+
+		// Enrichment (M67): apply any cached descriptions and, if the world
+		// layer is already present, start filling whatever's still missing.
+		// (On first launch the world file doesn't exist yet; the bootstrap's
+		// onWorldReady callback above kicks this off once borders land.)
+		StartEnrichment();
 
 		// Load historical persons + biographies.
 		if (!PersonLoader::LoadGeoJsonFile("assets/data/persons.geojson", m_People))
@@ -402,6 +424,8 @@ namespace HistoricalMap {
 			m_ShowLoginModal = m_ProfileName.empty();
 			SetLanguage(saved.LanguageIdx == 1 ? Language::Chinese : Language::English);
 			m_AnchorWindows = saved.AnchorWindows;
+			m_AutoEnrich    = saved.AutoEnrich;
+			ApplyDisplayMode(saved.DisplayMode);
 			HZ_INFO("Session restored from {}", kSessionPath);
 		}
 	}
@@ -409,6 +433,13 @@ namespace HistoricalMap {
 	void HistoricalMapLayer::OnDetach()
 	{
 		HZ_PROFILE_FUNCTION();
+
+		// If the app is closed during the loading frame (before LazyInit ran),
+		// nothing was loaded and no threads were started — skip teardown so we
+		// don't overwrite the saved session with default values.
+		if (!m_Initialized)
+			return;
+
 		// Persist session so the next run lands where we left off.
 		SessionState s;
 		s.Year         = m_Year;
@@ -422,6 +453,8 @@ namespace HistoricalMap {
 		s.Favorites       = m_Favorites;
 		s.LanguageIdx     = (GetLanguage() == Language::Chinese) ? 1 : 0;
 		s.AnchorWindows   = m_AnchorWindows;
+		s.AutoEnrich      = m_AutoEnrich;
+		s.DisplayMode     = m_DisplayMode;
 		SaveSession(kSessionPath, s);
 
 		// Bump the token so any worker that hasn't dispatched its main-thread
@@ -435,12 +468,33 @@ namespace HistoricalMap {
 
 		m_NotesStore.Save(kNotesPath);
 		if (m_Music) m_Music->Stop();
-		m_Bootstrap.Stop();   // join the download thread cleanly
+		// Abort any in-flight HTTP and join the download threads cleanly. The
+		// abort makes join near-instant even mid-request, so Exit doesn't freeze.
+		m_Enrichment.Stop();
+		m_Bootstrap.Stop();
 	}
 
 	void HistoricalMapLayer::OnUpdate(Hazel::Timestep ts)
 	{
 		HZ_PROFILE_FUNCTION();
+
+		// Deferred init (M69): paint a loading frame first, then load on the next
+		// frame. Until then, just clear to a parchment tone (never white) and let
+		// OnImGuiRender draw the loading splash on top.
+		if (!m_Initialized)
+		{
+			Hazel::Renderer2D::ResetStats();
+			Hazel::RenderCommand::SetClearColor(glm::vec4{ 0.803f, 0.721f, 0.521f, 1.0f });
+			Hazel::RenderCommand::Clear();
+			// Let a couple of clean frames present first (the very first ImGui
+			// frame can have incomplete layout), then do the heavy load.
+			if (++m_PrimeFrames >= 3)
+			{
+				LazyInit();            // heavy asset/data load (blocks this frame)
+				m_Initialized = true;
+			}
+			return;
+		}
 
 		m_CameraController.OnUpdate(ts);
 		m_Time += (float)ts;
@@ -704,6 +758,14 @@ namespace HistoricalMap {
 
 	void HistoricalMapLayer::OnImGuiRender()
 	{
+		// Deferred init (M69): before the databases are loaded, draw ONLY the
+		// loading splash — none of the panels below touch valid data yet.
+		if (!m_Initialized)
+		{
+			DrawLoadingOverlay();
+			return;
+		}
+
 		// HUD overlay: borderless window pinned to top-center showing the
 		// current year in big text plus the count of active civs. Drawn
 		// before the main panel so it sits underneath if they overlap.
@@ -805,7 +867,7 @@ namespace HistoricalMap {
 		//  Bootstrap progress (M65) — top-left overlay while world data
 		//  downloads itself on first launch.
 		// ============================================================
-		if (m_Bootstrap.IsRunning())
+		if (m_Bootstrap.IsRunning() || m_Enrichment.IsRunning())
 		{
 			const ImGuiViewport* vp = ImGui::GetMainViewport();
 			ImGui::SetNextWindowPos(ImVec2(vp->Pos.x + 12.0f, vp->Pos.y + 12.0f),
@@ -817,18 +879,40 @@ namespace HistoricalMap {
 				ImGuiWindowFlags_NoNav | ImGuiWindowFlags_AlwaysAutoResize;
 			if (ImGui::Begin("##bootstrap", nullptr, bsFlags))
 			{
-				ImGui::TextUnformatted(T("Preparing world data..."));
-				const int total = m_Bootstrap.Total();
-				if (total > 0)
+				if (m_Bootstrap.IsRunning())
 				{
-					char lbl[48];
-					std::snprintf(lbl, sizeof(lbl), "%d / %d", m_Bootstrap.Done(), total);
-					ImGui::ProgressBar((float)m_Bootstrap.Done() / (float)total,
-						ImVec2(230.0f, 0.0f), lbl);
+					ImGui::TextUnformatted(T("Preparing world data..."));
+					const int total = m_Bootstrap.Total();
+					if (total > 0)
+					{
+						char lbl[48];
+						std::snprintf(lbl, sizeof(lbl), "%d / %d", m_Bootstrap.Done(), total);
+						ImGui::ProgressBar((float)m_Bootstrap.Done() / (float)total,
+							ImVec2(230.0f, 0.0f), lbl);
+					}
+					const std::string msg = m_Bootstrap.Message();
+					if (!msg.empty())
+						ImGui::TextDisabled("%s", msg.c_str());
 				}
-				const std::string msg = m_Bootstrap.Message();
-				if (!msg.empty())
-					ImGui::TextDisabled("%s", msg.c_str());
+				if (m_Enrichment.IsRunning())
+				{
+					if (m_Bootstrap.IsRunning()) ImGui::Separator();
+					ImGui::TextUnformatted(T("Enriching civilizations..."));
+					// Cumulative completeness (persists across restarts) — not a
+					// per-session counter, so it visibly keeps climbing.
+					const RegionDatabase::Stats es = m_Regions.ComputeStats();
+					const int processed = es.WithSummary + es.AttemptedEmpty;
+					if (es.Total > 0)
+					{
+						char lbl[48];
+						std::snprintf(lbl, sizeof(lbl), "%d / %d", processed, es.Total);
+						ImGui::ProgressBar((float)processed / (float)es.Total,
+							ImVec2(230.0f, 0.0f), lbl);
+					}
+					const std::string msg = m_Enrichment.Message();
+					if (!msg.empty())
+						ImGui::TextDisabled("%s", msg.c_str());
+				}
 			}
 			ImGui::End();
 		}
@@ -899,21 +983,92 @@ namespace HistoricalMap {
 			}
 			else if (m_MenuPage == MenuPage::Settings)
 			{
+				// Category list — each opens its own sub-page.
 				if (ImGui::Button(T("<- Back"), ImVec2(-1.0f, 0.0f)))
 					m_MenuPage = MenuPage::Root;
 				ImGui::Separator();
 				ImGui::TextDisabled("%s", T("Settings"));
-				ImGui::TextUnformatted(T("Language"));
-				ImGui::SameLine();
+				if (ImGui::Button(T("Language"), ImVec2(-1.0f, 0.0f)))
+					m_MenuPage = MenuPage::SettingsLanguage;
+				if (ImGui::Button(T("Display"), ImVec2(-1.0f, 0.0f)))
+					m_MenuPage = MenuPage::SettingsDisplay;
+				if (ImGui::Button(T("Civilization data"), ImVec2(-1.0f, 0.0f)))
+					m_MenuPage = MenuPage::SettingsData;
+			}
+			else if (m_MenuPage == MenuPage::SettingsLanguage)
+			{
+				if (ImGui::Button(T("<- Back"), ImVec2(-1.0f, 0.0f)))
+					m_MenuPage = MenuPage::Settings;
+				ImGui::Separator();
+				ImGui::TextDisabled("%s", T("Language"));
 				int lang = (GetLanguage() == Language::Chinese) ? 1 : 0;
 				const char* kLangs[] = { "English", "\xE4\xB8\xAD\xE6\x96\x87" };   // "中文"
 				ImGui::PushItemWidth(-1.0f);
 				if (ImGui::Combo("##uilang", &lang, kLangs, 2))
 					SetLanguage(lang == 1 ? Language::Chinese : Language::English);
 				ImGui::PopItemWidth();
+			}
+			else if (m_MenuPage == MenuPage::SettingsDisplay)
+			{
+				if (ImGui::Button(T("<- Back"), ImVec2(-1.0f, 0.0f)))
+					m_MenuPage = MenuPage::Settings;
+				ImGui::Separator();
+				ImGui::TextDisabled("%s", T("Display"));
+
+				ImGui::TextUnformatted(T("Window mode"));
+				const char* kModes[] = {
+					T("Borderless fullscreen"), T("Maximized (with title bar)"), T("Windowed")
+				};
+				int mode = m_DisplayMode;
+				ImGui::PushItemWidth(-1.0f);
+				if (ImGui::Combo("##dispmode", &mode, kModes, 3))
+					ApplyDisplayMode(mode);
+				ImGui::PopItemWidth();
+
 				ImGui::Separator();
 				ImGui::Checkbox(T("Anchor windows"), &m_AnchorWindows);
 				ImGui::TextDisabled("%s", T("Windows dock to fixed positions on screen."));
+			}
+			else if (m_MenuPage == MenuPage::SettingsData)
+			{
+				if (ImGui::Button(T("<- Back"), ImVec2(-1.0f, 0.0f)))
+					m_MenuPage = MenuPage::Settings;
+				ImGui::Separator();
+				ImGui::TextDisabled("%s", T("Civilization data"));
+
+				const RegionDatabase::Stats dst = m_Regions.ComputeStats();
+				{
+					const int processed = dst.WithSummary + dst.AttemptedEmpty;
+					const float frac = dst.Total > 0
+						? (float)processed / (float)dst.Total : 0.0f;
+					char lbl[64];
+					std::snprintf(lbl, sizeof(lbl), "%d / %d (%.0f%%)",
+						processed, dst.Total, frac * 100.0f);
+					ImGui::ProgressBar(frac, ImVec2(-1.0f, 0.0f), lbl);
+					ImGui::TextDisabled(T("With summary: %d   No article: %d   Pending: %d"),
+						dst.WithSummary, dst.AttemptedEmpty, dst.Remaining);
+				}
+
+				if (ImGui::Checkbox(T("Auto-update from Wikipedia"), &m_AutoEnrich))
+				{
+					if (m_AutoEnrich)      StartEnrichment();      // just enabled → begin
+					else                   m_Enrichment.RequestStop();
+				}
+				ImGui::TextDisabled("%s",
+					T("Off = cached data only (no network, avoids rate limits)."));
+
+				if (m_Enrichment.IsRunning())
+				{
+					if (ImGui::Button(T("Stop update"), ImVec2(-1.0f, 0.0f)))
+						m_Enrichment.RequestStop();
+				}
+				else if (dst.Remaining > 0)
+				{
+					if (ImGui::Button(T("Update now"), ImVec2(-1.0f, 0.0f)))
+						StartEnrichment(/*force=*/true);
+				}
+				else
+					ImGui::TextDisabled("%s", T("All available data fetched."));
 			}
 			else if (m_MenuPage == MenuPage::Soundtrack)
 			{
@@ -1418,11 +1573,18 @@ namespace HistoricalMap {
 
 			if (!civ.Summary.empty())
 				DrawLinkedText(LD(civ.Summary), "civsum");   // every word links to the Reader
+			else if (civ.EnrichmentAttempted)
+			{
+				// Already tried and Wikipedia had no matching article — don't
+				// keep re-fetching (that only burns requests / hits HTTP 429).
+				ImGui::TextDisabled("%s", T("Community borders (historical-basemaps)"));
+				ImGui::TextDisabled("%s", T("No encyclopedia summary available."));
+			}
 			else
 			{
-				// Community world-layer polity (M66): no curated summary, so
-				// the Wikipedia summary is fetched automatically and appears
-				// in the "Wikipedia summary" section below.
+				// Community world-layer polity (M66): no curated summary yet, so
+				// fetch the Wikipedia summary once on selection. The result is
+				// shown in the "Wikipedia summary" section below.
 				ImGui::TextDisabled("%s", T("Community borders (historical-basemaps)"));
 				if (m_FetchState == FetchState::Idle)
 					StartFetch(civ);
@@ -2520,10 +2682,19 @@ namespace HistoricalMap {
 
 		// Click-point placement is a one-frame directive (M51).
 		m_PlaceAtClick = false;
+
+		// Loading splash (M69) — drawn last so it sits above everything and
+		// blocks input until the world data is ready, then fades out.
+		DrawLoadingOverlay();
 	}
 
 	void HistoricalMapLayer::OnEvent(Hazel::Event& e)
 	{
+		// Ignore input while the loading splash is up and data isn't loaded yet
+		// (M69) — the handlers below assume the databases exist.
+		if (!m_Initialized)
+			return;
+
 		// With ImGuiLayer blocking disabled (M57), guard the flat-map camera
 		// ourselves: don't zoom it while the mouse is over UI (resize events
 		// always pass through).
@@ -2553,8 +2724,23 @@ namespace HistoricalMap {
 		{
 			if (m_ShowGameMenu)
 			{
-				if (m_MenuPage != MenuPage::Root) m_MenuPage = MenuPage::Root;
-				else                              m_ShowGameMenu = false;
+				// Walk back exactly one level in the menu hierarchy.
+				switch (m_MenuPage)
+				{
+					case MenuPage::SettingsLanguage:
+					case MenuPage::SettingsDisplay:
+					case MenuPage::SettingsData:
+						m_MenuPage = MenuPage::Settings;   // sub-page → Settings
+						break;
+					case MenuPage::Settings:
+					case MenuPage::Soundtrack:
+						m_MenuPage = MenuPage::Root;        // category → root
+						break;
+					case MenuPage::Root:
+					default:
+						m_ShowGameMenu = false;             // root → close
+						break;
+				}
 			}
 			else if (m_ShowCredits)                  m_ShowCredits = false;
 			else if (m_LinkSelHasSelection)
@@ -2736,13 +2922,33 @@ namespace HistoricalMap {
 		}
 
 		// Callback runs on the main thread (the client guarantees it).
+		const std::string civName = civ.Name;
 		m_Wiki->FetchSummaryAsync(title,
-			[this, myToken](WikipediaSummary summary)
+			[this, myToken, civName](WikipediaSummary summary)
 			{
 				// Stale-result discard: user may have clicked elsewhere or
 				// pressed Fetch again with a newer civ before we got here.
 				if (myToken != m_FetchToken.load(std::memory_order_relaxed))
 					return;
+
+				// If the article genuinely doesn't exist (404 / no extract) —
+				// as opposed to a transient rate-limit (429) — mark the polity
+				// "attempted" so we stop re-fetching it on every reselection.
+				if (!summary.Ok)
+				{
+					const std::string& e = summary.Error;
+					const bool rateLimited = e.find("429") != std::string::npos;
+					const bool noArticle =
+						e.find("404") != std::string::npos ||
+						e.find("no 'extract'") != std::string::npos ||
+						e.find("No article") != std::string::npos;
+					if (!rateLimited && noArticle)
+					{
+						m_Regions.ApplyEnrichment(civName, "", "", {});   // marks attempted
+						if (m_Selected && m_Selected->Civ.Name == civName)
+							m_Selected->Civ.EnrichmentAttempted = true;
+					}
+				}
 
 				m_FetchResult = std::move(summary);
 				m_FetchState  = m_FetchResult.Ok ? FetchState::Loaded : FetchState::Failed;
@@ -2785,6 +2991,105 @@ namespace HistoricalMap {
 		m_AIToken.fetch_add(1, std::memory_order_relaxed);
 		m_AIState  = FetchState::Idle;
 		m_AIResult = {};
+	}
+
+	void HistoricalMapLayer::ApplyDisplayMode(int mode)
+	{
+		m_DisplayMode = mode;
+		auto* native = (GLFWwindow*)Hazel::Application::Get().GetWindow().GetNativeWindow();
+		if (!native) return;
+		GLFWmonitor* mon = glfwGetPrimaryMonitor();
+		const GLFWvidmode* vm = mon ? glfwGetVideoMode(mon) : nullptr;
+		if (!vm) return;
+
+		if (mode == 1)   // maximized, with title bar
+		{
+			glfwSetWindowMonitor(native, nullptr, 100, 100, 1280, 720, 0);
+			glfwSetWindowAttrib(native, GLFW_DECORATED, GLFW_TRUE);
+			glfwRestoreWindow(native);
+			glfwMaximizeWindow(native);
+		}
+		else if (mode == 2)   // small window, with title bar
+		{
+			glfwSetWindowAttrib(native, GLFW_DECORATED, GLFW_TRUE);
+			glfwRestoreWindow(native);
+			const int w = 1280, h = 720;
+			glfwSetWindowMonitor(native, nullptr, (vm->width - w) / 2, (vm->height - h) / 2, w, h, 0);
+		}
+		else   // 0: borderless fullscreen
+		{
+			glfwSetWindowAttrib(native, GLFW_DECORATED, GLFW_FALSE);
+			glfwSetWindowMonitor(native, nullptr, 0, 0, vm->width, vm->height, 0);
+			glfwSetWindowPos(native, 0, 0);
+		}
+	}
+
+	void HistoricalMapLayer::DrawLoadingOverlay()
+	{
+		if (!m_ShowLoading) return;
+
+		ImGuiIO& io = ImGui::GetIO();
+		m_LoadingTime += io.DeltaTime;
+
+		// The splash covers the synchronous asset/data load (LazyInit). Hold just
+		// under full until that finishes, then complete and fade. The background
+		// world-data bootstrap keeps its own top-left progress overlay after the
+		// splash is gone, so we don't block the app for the whole download.
+		const float target = m_Initialized ? 1.0f : 0.85f;
+		const float paced  = std::min(target, m_LoadingTime / 1.6f);
+		m_LoadingProgress  = std::min(1.0f, std::max(m_LoadingProgress, paced));
+
+		if (m_Initialized && m_LoadingProgress >= 0.999f && m_LoadingTime > 1.2f)
+		{
+			m_LoadingFade -= io.DeltaTime / 0.6f;
+			if (m_LoadingFade <= 0.0f) { m_ShowLoading = false; return; }
+		}
+
+		DrawLoadingScreen(m_LoadingTime, m_LoadingProgress, m_LoadingFade,
+			"CHRONICLE", "Charting the world as it was");
+	}
+
+	void HistoricalMapLayer::StartEnrichment(bool force)
+	{
+		// Apply anything already on disk first (idempotent: only fills empty
+		// fields, never overwrites a curated entry or a duplicate translation).
+		WorldEnrichment::ApplyCacheFile(m_Regions);
+
+		// Respect the user's auto-update choice: when off, we still show cached
+		// data but don't touch the network (avoids HTTP 429). The "Update now"
+		// button passes force=true to override.
+		if (!force && !m_AutoEnrich) return;
+
+		if (m_Enrichment.IsRunning()) return;
+
+		std::vector<std::string> needing = m_Regions.NamesNeedingEnrichment();
+		if (needing.empty()) return;                 // nothing to do (offline/curated-only)
+		std::vector<std::string> known = m_Regions.AllNames();
+
+		HZ_INFO("Enrichment: {} polity/ies need descriptions - starting worker.",
+			needing.size());
+
+		m_Enrichment.Start(std::move(needing), std::move(known),
+			[this](const EnrichmentEntry& e)
+			{
+				// Main thread: populate the database + register 中文 strings so
+				// the existing LD() lookups serve them with no display changes.
+				m_Regions.ApplyEnrichment(e.Name, e.Summary, e.Wikipedia, e.Mentions);
+				DataLocalization::AddRuntime(e.Name, e.NameZh);
+				DataLocalization::AddRuntime(e.Summary, e.SummaryZh);
+
+				// m_Selected holds a COPY of the civ; if it's the one on screen
+				// and still blank, refresh it so the Information window fills in
+				// live (and cancel any redundant on-click fetch in flight).
+				if (m_Selected.has_value() && m_Selected->Civ.Name == e.Name &&
+				    m_Selected->Civ.Summary.empty())
+				{
+					m_Selected->Civ.Summary      = e.Summary;
+					m_Selected->Civ.WikipediaUrl = e.Wikipedia;
+					m_Selected->Civ.Mentions     = e.Mentions;
+					CancelFetch();
+				}
+			});
 	}
 
 	void HistoricalMapLayer::NavigateTo(const Civilization& civ, int year, bool pushHistory)

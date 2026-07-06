@@ -46,6 +46,13 @@ namespace HistoricalMap {
 			HZ_INFO("DataLocalization: {} translation(s) from '{}'", s_Table.size(), path);
 			return !s_Table.empty();
 		}
+
+		void AddRuntime(const std::string& en, const std::string& zh)
+		{
+			if (en.empty() || zh.empty() || en == zh) return;
+			// Never clobber a curated translation from lang_zh.json.
+			s_Table.emplace(en, zh);
+		}
 	}
 
 	const std::string& LD(const std::string& english)

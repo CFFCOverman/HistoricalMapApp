@@ -22,6 +22,7 @@
 #include "NotesStore.h"
 #include "AIService.h"
 #include "WorldDataBootstrap.h"
+#include "WorldEnrichment.h"
 
 namespace HistoricalMap {
 
@@ -135,6 +136,36 @@ namespace HistoricalMap {
 		// borders in the background on first launch, hot-loads when ready.
 		WorldDataBootstrap m_Bootstrap;
 
+		// World enrichment (M67): once borders exist, fetches Wikipedia
+		// summaries (EN + 中文) + related-polity mentions for every
+		// uncurated polity, caches them to disk, and hot-applies to the DB.
+		WorldEnrichment m_Enrichment;
+		// M67: auto-fetch descriptions in the background (user setting).
+		bool m_AutoEnrich = true;
+
+		// M69: antique-cartography loading splash shown while world data
+		// provisions on launch, then fades out. See LoadingScreen.h.
+		bool  m_ShowLoading     = true;
+		float m_LoadingTime     = 0.0f;   // seconds since it appeared
+		float m_LoadingProgress = 0.0f;   // eased 0..1
+		float m_LoadingFade     = 1.0f;   // 1 → 0 during dismissal
+		void  DrawLoadingOverlay();       // updates timing + draws; clears m_ShowLoading when done
+
+		// Deferred init (M69): OnAttach is now empty; all heavy asset/data
+		// loading happens in LazyInit(), run on the 2nd frame so the loading
+		// screen paints first. Rendering/UI are gated on m_Initialized.
+		bool m_Initialized  = false;
+		int  m_PrimeFrames  = 0;
+		void LazyInit();
+
+		// M70: window display mode (0 borderless FS / 1 maximized / 2 small).
+		int  m_DisplayMode = 0;
+		void ApplyDisplayMode(int mode);
+		// Apply the on-disk cache, then (if auto-enrich is on, or force=true)
+		// kick off the background worker. Idempotent: no-ops if already running
+		// or nothing needs enriching.
+		void StartEnrichment(bool force = false);
+
 		// Data.
 		RegionDatabase m_Regions;
 		EventDatabase  m_Events;
@@ -238,7 +269,11 @@ namespace HistoricalMap {
 		// Game menu (M42) — ESC-toggled, WoW-style. Also opened by the
 		// bottom-right launcher button. Root page is buttons-only; Settings
 		// and Soundtrack are detail pages you click into (M47).
-		enum class MenuPage { Root, Settings, Soundtrack };
+		enum class MenuPage {
+			Root, Settings, Soundtrack,
+			// Settings sub-pages (M68): each category gets its own screen.
+			SettingsLanguage, SettingsDisplay, SettingsData
+		};
 		bool     m_ShowGameMenu = false;
 		MenuPage m_MenuPage     = MenuPage::Root;
 

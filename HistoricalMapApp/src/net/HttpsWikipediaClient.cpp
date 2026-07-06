@@ -126,38 +126,81 @@ namespace HistoricalMap {
 			WikipediaSummary r;
 
 			const std::string hostUtf8 = lang + ".wikipedia.org";
-			std::wstring host(hostUtf8.begin(), hostUtf8.end());
-			const std::string pathUtf8 =
-				"/api/rest_v1/page/summary/" + UrlEncodeSegment(title);
-			std::wstring path(pathUtf8.begin(), pathUtf8.end());  // ASCII after encoding
+			const std::wstring host(hostUtf8.begin(), hostUtf8.end());
 
-			std::string body, error;
-			if (!HttpsGetToString(host, path, body, error))
+			auto submit = [&cb](WikipediaSummary res) {
+				Hazel::Application::Get().SubmitToMainThread(
+					[cb = std::move(cb), res = std::move(res)]() mutable { cb(std::move(res)); });
+			};
+
+			// 1) Fast path: REST summary by exact title.
 			{
-				r.Ok    = false;
-				r.Error = "Wikipedia fetch failed: " + error;
+				const std::string p = "/api/rest_v1/page/summary/" + UrlEncodeSegment(title);
+				HttpResponse resp;
+				HttpsGet(host, std::wstring(p.begin(), p.end()), resp);
+
+				if (resp.Status == 429)
+				{
+					r.Ok    = false;
+					r.Error = "Wikipedia fetch failed: HTTP 429 (rate limited — try again shortly)";
+					submit(std::move(r));
+					return;
+				}
+				if (resp.Status == 200)
+				{
+					std::string extract, niceTitle;
+					if (ExtractJsonString(resp.Body, "extract", extract) && !extract.empty())
+					{
+						r.Ok      = true;
+						r.Extract = extract;
+						r.Title   = ExtractJsonString(resp.Body, "title", niceTitle) ? niceTitle : title;
+						r.PageUrl = "https://" + lang + ".wikipedia.org/wiki/" + title;
+						submit(std::move(r));
+						return;
+					}
+				}
+				// 404 / no extract → fall through to search.
 			}
-			else
+
+			// 2) Search fallback: resolve the best-matching article and pull its
+			//    intro. Recovers polities whose name isn't the exact page title.
 			{
+				const std::string p =
+					"/w/api.php?action=query&generator=search&gsrsearch=" + UrlEncodeSegment(title) +
+					"&gsrlimit=1&prop=extracts&exintro=1&explaintext=1&redirects=1"
+					"&format=json&formatversion=2";
+				HttpResponse resp;
+				HttpsGet(host, std::wstring(p.begin(), p.end()), resp);
+
 				std::string extract, niceTitle;
-				if (ExtractJsonString(body, "extract", extract) && !extract.empty())
+				if (resp.Status == 200 &&
+				    ExtractJsonString(resp.Body, "extract", extract) && !extract.empty())
 				{
 					r.Ok      = true;
 					r.Extract = extract;
-					r.Title   = ExtractJsonString(body, "title", niceTitle) ? niceTitle : title;
-					r.PageUrl = "https://" + lang + ".wikipedia.org/wiki/" + title;
+					r.Title   = ExtractJsonString(resp.Body, "title", niceTitle) ? niceTitle : title;
+					std::string urlTitle = r.Title;
+					for (auto& c : urlTitle) if (c == ' ') c = '_';
+					r.PageUrl = "https://" + lang + ".wikipedia.org/wiki/" + UrlEncodeSegment(urlTitle);
+				}
+				else if (resp.Status == 429)
+				{
+					r.Ok    = false;
+					r.Error = "Wikipedia fetch failed: HTTP 429 (rate limited — try again shortly)";
+				}
+				else if (resp.Status == 0)
+				{
+					r.Ok    = false;
+					r.Error = "Wikipedia fetch failed: " + resp.Error;
 				}
 				else
 				{
 					r.Ok    = false;
-					r.Error = "Response had no 'extract' field (disambiguation page?)";
+					r.Error = "No article found (HTTP 404).";
 				}
 			}
 
-			Hazel::Application::Get().SubmitToMainThread(
-				[cb = std::move(cb), r = std::move(r)]() mutable {
-					cb(std::move(r));
-				});
+			submit(std::move(r));
 		}).detach();
 	}
 

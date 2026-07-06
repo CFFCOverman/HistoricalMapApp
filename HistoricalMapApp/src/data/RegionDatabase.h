@@ -91,6 +91,11 @@ namespace HistoricalMap {
 		// Other civilizations that come up in this one's history. Rendered as
 		// clickable navigation chips in the info window.
 		std::vector<std::string> Mentions;
+		// Enrichment (M67): true once the world-enrichment job has tried this
+		// polity — even if Wikipedia had no article (so Summary stays empty).
+		// Prevents the Information window from re-fetching a known-empty polity
+		// on every click, and keeps completeness stats honest.
+		bool EnrichmentAttempted = false;
 
 		// Find the snapshot whose window covers `year`. Returns nullptr if
 		// the civ has no presence at that year (e.g. between dynasties).
@@ -147,6 +152,70 @@ namespace HistoricalMap {
 				if (!exists)
 					m_Civs.push_back(std::move(c));
 			}
+		}
+
+		// Enrichment (M67): fill a civ's empty metadata from the world-
+		// enrichment cache / live Wikipedia fetch. Curated fields always win —
+		// only empty Summary / WikipediaUrl / Mentions are populated, so the
+		// 25 hand-authored civilizations are never overwritten. Returns true
+		// if a matching civ was found (whether or not anything changed).
+		bool ApplyEnrichment(const std::string& name,
+		                     const std::string& summary,
+		                     const std::string& wikipedia,
+		                     const std::vector<std::string>& mentions)
+		{
+			for (auto& c : m_Civs)
+			{
+				if (c.Name != name) continue;
+				if (c.Summary.empty()      && !summary.empty())   c.Summary      = summary;
+				if (c.WikipediaUrl.empty() && !wikipedia.empty()) c.WikipediaUrl = wikipedia;
+				if (c.Mentions.empty()     && !mentions.empty())  c.Mentions     = mentions;
+				c.EnrichmentAttempted = true;   // recorded even if no article was found
+				return true;
+			}
+			return false;
+		}
+
+		// Names of civilizations still worth fetching — no summary yet AND not
+		// already attempted (so known-empty polities aren't retried forever).
+		std::vector<std::string> NamesNeedingEnrichment() const
+		{
+			std::vector<std::string> out;
+			for (const auto& c : m_Civs)
+				if (c.Summary.empty() && !c.EnrichmentAttempted)
+					out.push_back(c.Name);
+			return out;
+		}
+
+		// Completeness snapshot for the Settings panel.
+		struct Stats
+		{
+			int Total          = 0;   // all civilizations (curated + world)
+			int WithSummary    = 0;   // have a non-empty description
+			int AttemptedEmpty = 0;   // tried, but Wikipedia had no article
+			int Remaining      = 0;   // not yet attempted
+		};
+		Stats ComputeStats() const
+		{
+			Stats s;
+			s.Total = (int)m_Civs.size();
+			for (const auto& c : m_Civs)
+			{
+				if (!c.Summary.empty())         ++s.WithSummary;
+				else if (c.EnrichmentAttempted) ++s.AttemptedEmpty;
+				else                            ++s.Remaining;
+			}
+			return s;
+		}
+
+		// Every civilization name — the vocabulary the enrichment job scans
+		// summaries against to discover "Related" mentions.
+		std::vector<std::string> AllNames() const
+		{
+			std::vector<std::string> out;
+			out.reserve(m_Civs.size());
+			for (const auto& c : m_Civs) out.push_back(c.Name);
+			return out;
 		}
 
 		// Click hit-test: first civ whose active snapshot contains `point`.

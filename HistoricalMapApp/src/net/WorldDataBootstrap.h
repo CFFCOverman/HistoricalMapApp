@@ -19,6 +19,8 @@
 //
 // The Python scripts in tools/ remain as a manual alternative.
 
+#include "Http.h"   // HttpAbortSlot
+
 #include <atomic>
 #include <functional>
 #include <mutex>
@@ -40,7 +42,8 @@ namespace HistoricalMap {
 		void Start(std::function<void()> onEarthReady,
 		           std::function<void()> onWorldReady);
 
-		// Signals the worker to stop between downloads and joins it.
+		// Signals the worker to stop between downloads, aborts any in-flight
+		// download so join() is fast, and joins it.
 		void Stop();
 
 		bool IsRunning() const { return m_Running.load(); }
@@ -70,6 +73,7 @@ namespace HistoricalMap {
 		std::atomic<int>   m_Done{ 0 }, m_Total{ 0 };
 		mutable std::mutex m_MessageMutex;
 		std::string        m_Message;
+		HttpAbortSlot      m_Http{ nullptr };   // in-flight download, for abort-on-stop
 	};
 
 } // namespace HistoricalMap

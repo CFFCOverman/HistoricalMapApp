@@ -9,34 +9,50 @@
 	#endif
 	#include <windows.h>
 	#include <winhttp.h>
+	#include <cstdlib>
 #endif
 
 namespace HistoricalMap {
 
 #ifdef HZ_PLATFORM_WINDOWS
 
-	bool HttpsGetToString(const std::wstring& host, const std::wstring& path,
-	                      std::string& body, std::string& error)
+	// Wikipedia's API etiquette asks for a descriptive User-Agent that
+	// identifies the app and a contact. A good UA measurably reduces the
+	// chance of being throttled (HTTP 429).
+	static const wchar_t* kUserAgent =
+		L"HistoricalMapApp/1.0 (https://github.com/; educational; contact: app@example.com)";
+
+	void HttpAbort(HttpAbortSlot* slot)
 	{
-		body.clear();
+		if (!slot) return;
+		// Take ownership of the in-flight request handle (if any) and close it;
+		// that cancels the blocking WinHTTP call on the worker thread.
+		HINTERNET h = (HINTERNET)slot->exchange(nullptr);
+		if (h) WinHttpCloseHandle(h);
+	}
+
+	bool HttpsGet(const std::wstring& host, const std::wstring& path, HttpResponse& out,
+	              HttpAbortSlot* abort)
+	{
+		out = HttpResponse{};
 
 		HINTERNET session = WinHttpOpen(
-			L"HistoricalMapApp/1.0 (Hazel; educational)",
+			kUserAgent,
 			WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
 			WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-		if (!session) { error = "WinHttpOpen failed"; return false; }
+		if (!session) { out.Error = "WinHttpOpen failed"; return false; }
 
 		bool ok = false;
 		HINTERNET connect = WinHttpConnect(session, host.c_str(),
 			INTERNET_DEFAULT_HTTPS_PORT, 0);
 		HINTERNET request = nullptr;
-		if (!connect) error = "WinHttpConnect failed";
+		if (!connect) out.Error = "WinHttpConnect failed";
 		else
 		{
 			request = WinHttpOpenRequest(connect, L"GET", path.c_str(),
 				nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
 				WINHTTP_FLAG_SECURE);
-			if (!request) error = "WinHttpOpenRequest failed";
+			if (!request) out.Error = "WinHttpOpenRequest failed";
 		}
 
 		if (request)
@@ -44,11 +60,14 @@ namespace HistoricalMap {
 			// Generous read timeout: basemap slices are megabytes.
 			WinHttpSetTimeouts(request, 8000, 8000, 30000, 60000);
 
+			// Publish the handle so another thread can abort this request.
+			if (abort) abort->store(request);
+
 			if (!WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
 					WINHTTP_NO_REQUEST_DATA, 0, 0, 0))
-				error = "WinHttpSendRequest failed (offline?)";
+				out.Error = "WinHttpSendRequest failed (offline?)";
 			else if (!WinHttpReceiveResponse(request, nullptr))
-				error = "WinHttpReceiveResponse failed";
+				out.Error = "WinHttpReceiveResponse failed";
 			else
 			{
 				DWORD status = 0, statusSize = sizeof(status);
@@ -56,9 +75,21 @@ namespace HistoricalMap {
 					WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
 					WINHTTP_HEADER_NAME_BY_INDEX, &status, &statusSize,
 					WINHTTP_NO_HEADER_INDEX);
+				out.Status = (long)status;
+
+				// Retry-After (seconds) — present on many 429/503 responses.
+				{
+					DWORD retry = 0, retrySize = sizeof(retry);
+					if (WinHttpQueryHeaders(request,
+							WINHTTP_QUERY_RETRY_AFTER | WINHTTP_QUERY_FLAG_NUMBER,
+							WINHTTP_HEADER_NAME_BY_INDEX, &retry, &retrySize,
+							WINHTTP_NO_HEADER_INDEX))
+						out.RetryAfterSeconds = (int)retry;
+				}
+
 				if (status != 200)
 				{
-					error = "HTTP " + std::to_string(status);
+					out.Error = "HTTP " + std::to_string(status);
 				}
 				else
 				{
@@ -72,15 +103,21 @@ namespace HistoricalMap {
 						DWORD read = 0;
 						if (!WinHttpReadData(request, chunk.data(), avail, &read)) break;
 						chunk.resize(read);
-						body += chunk;
+						out.Body += chunk;
 					} while (avail > 0);
-					ok = !body.empty();
-					if (!ok && error.empty()) error = "empty response body";
+					ok = !out.Body.empty();
+					if (!ok && out.Error.empty()) out.Error = "empty response body";
 				}
 			}
 		}
 
-		if (request) WinHttpCloseHandle(request);
+		// Close the request handle exactly once: whoever wins the exchange
+		// (this thread, or HttpAbort on another thread) owns the close.
+		if (request)
+		{
+			HINTERNET r = abort ? (HINTERNET)abort->exchange(nullptr) : request;
+			if (r) WinHttpCloseHandle(r);
+		}
 		if (connect) WinHttpCloseHandle(connect);
 		WinHttpCloseHandle(session);
 		return ok;
@@ -88,14 +125,26 @@ namespace HistoricalMap {
 
 #else // !HZ_PLATFORM_WINDOWS
 
-	bool HttpsGetToString(const std::wstring&, const std::wstring&,
-	                      std::string& body, std::string& error)
+	void HttpAbort(HttpAbortSlot*) {}
+
+	bool HttpsGet(const std::wstring&, const std::wstring&, HttpResponse& out, HttpAbortSlot*)
 	{
-		body.clear();
-		error = "HTTPS is only implemented on Windows (WinHTTP).";
+		out = HttpResponse{};
+		out.Error = "HTTPS is only implemented on Windows (WinHTTP).";
 		return false;
 	}
 
 #endif
+
+	bool HttpsGetToString(const std::wstring& host, const std::wstring& path,
+	                      std::string& body, std::string& error,
+	                      HttpAbortSlot* abort)
+	{
+		HttpResponse r;
+		const bool ok = HttpsGet(host, path, r, abort);
+		body  = std::move(r.Body);
+		error = std::move(r.Error);
+		return ok;
+	}
 
 } // namespace HistoricalMap

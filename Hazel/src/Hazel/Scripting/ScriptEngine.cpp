@@ -193,8 +193,16 @@ namespace Hazel {
 
 	void ScriptEngine::Shutdown()
 	{
+		// Guard: apps that never call ScriptEngine::Init() (e.g. HistoricalMapApp)
+		// leave s_Data null and Mono uninitialized. Running ShutdownMono() then
+		// calls mono_domain_set(mono_get_root_domain(), ...) on a null runtime,
+		// which crashes/hangs on exit. No-op when scripting was never started.
+		if (!s_Data)
+			return;
+
 		ShutdownMono();
 		delete s_Data;
+		s_Data = nullptr;
 	}
 
 	void ScriptEngine::InitMono()

@@ -1,17 +1,46 @@
 #pragma once
 
 // Http — one shared HTTPS GET for the whole app (WinHTTP on Windows).
-// Used by the Wikipedia clients and the world-data bootstrap. Binary-safe:
-// `body` may receive image bytes as well as text. On non-Windows platforms
-// the call fails gracefully with an explanatory error.
+// Used by the Wikipedia clients and the world-data bootstrap/enrichment.
+// Binary-safe: `body` may receive image bytes as well as text. On non-Windows
+// platforms the call fails gracefully with an explanatory error.
 
+#include <atomic>
 #include <string>
 
 namespace HistoricalMap {
 
-	// Blocking GET https://<host><path> → body. Returns false + error on any
-	// failure. Call from a worker thread; it can take seconds.
+	// Cooperative abort handle. Pass a pointer to one of these to HttpsGet /
+	// HttpsGetToString; while a request is in flight the slot holds an opaque
+	// WinHTTP handle. Calling HttpAbort(slot) from ANOTHER thread cancels that
+	// in-flight request so the blocking call returns immediately — lets shutdown
+	// join a worker without waiting out the full network timeout.
+	using HttpAbortSlot = std::atomic<void*>;
+	void HttpAbort(HttpAbortSlot* slot);
+
+	// Rich result of a GET: HTTP status, body, and a parsed Retry-After (for
+	// HTTP 429 rate-limiting). Status == 0 means the transport itself failed
+	// (offline, DNS, TLS) — see Error. RetryAfterSeconds is 0 when the server
+	// sent no Retry-After header.
+	struct HttpResponse
+	{
+		long        Status            = 0;   // HTTP status code (200, 404, 429, ...)
+		std::string Body;
+		int         RetryAfterSeconds = 0;   // from the Retry-After header, if any
+		std::string Error;                   // populated on transport failure
+
+		bool Ok() const { return Status == 200 && !Body.empty(); }
+	};
+
+	// Blocking GET https://<host><path>. Fills `out`. Returns true only on a
+	// 200 with a non-empty body; false otherwise (out.Status / out.Error tell
+	// you which). Call from a worker thread; it can take seconds.
+	bool HttpsGet(const std::wstring& host, const std::wstring& path, HttpResponse& out,
+	              HttpAbortSlot* abort = nullptr);
+
+	// Back-compat convenience wrapper (used by the bootstrap): body-or-error.
 	bool HttpsGetToString(const std::wstring& host, const std::wstring& path,
-	                      std::string& body, std::string& error);
+	                      std::string& body, std::string& error,
+	                      HttpAbortSlot* abort = nullptr);
 
 } // namespace HistoricalMap

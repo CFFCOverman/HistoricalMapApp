@@ -47,6 +47,7 @@ namespace HistoricalMap {
 	void WorldDataBootstrap::Stop()
 	{
 		m_Cancel.store(true);
+		HttpAbort(&m_Http);   // cancel any in-flight download so join() is fast
 		if (m_Thread.joinable())
 			m_Thread.join();
 		m_Running.store(false);
@@ -72,7 +73,7 @@ namespace HistoricalMap {
 		std::string body, error;
 		if (!HttpsGetToString(L"eoimages.gsfc.nasa.gov",
 				L"/images/imagerecords/57000/57752/land_shallow_topo_2048.jpg",
-				body, error))
+				body, error, &m_Http))
 		{
 			HZ_WARN("Bootstrap: terrain download failed: {}", error);
 			return;
@@ -100,14 +101,14 @@ namespace HistoricalMap {
 		return year < 0 ? ("bc" + std::to_string(-year)) : std::to_string(year);
 	}
 
-	static std::vector<int> DiscoverSlices()
+	static std::vector<int> DiscoverSlices(HttpAbortSlot* http)
 	{
 		// Ask GitHub for the folder listing; fall back to a known list.
 		std::string body, error;
 		std::vector<int> years;
 		if (HttpsGetToString(L"api.github.com",
 				L"/repos/aourednik/historical-basemaps/contents/geojson",
-				body, error))
+				body, error, http))
 		{
 			std::regex re("world_(bc)?([0-9]+)\\.geojson");
 			for (std::sregex_iterator it(body.begin(), body.end(), re), end;
@@ -209,7 +210,7 @@ namespace HistoricalMap {
 	void WorldDataBootstrap::DownloadWorld(std::function<void()>& onWorldReady)
 	{
 		SetMessage("Listing world time slices...");
-		std::vector<int> years = DiscoverSlices();
+		std::vector<int> years = DiscoverSlices(&m_Http);
 
 		// Keep only slices whose span reaches the app timeline.
 		std::vector<int> kept;
@@ -238,7 +239,7 @@ namespace HistoricalMap {
 				"/aourednik/historical-basemaps/master/geojson/world_" +
 				SliceLabel(year) + ".geojson";
 			std::wstring path(pathUtf8.begin(), pathUtf8.end());
-			if (!HttpsGetToString(L"raw.githubusercontent.com", path, body, error))
+			if (!HttpsGetToString(L"raw.githubusercontent.com", path, body, error, &m_Http))
 			{
 				HZ_WARN("Bootstrap: slice {} failed ({}) - skipped.",
 					SliceLabel(year), error);

@@ -407,6 +407,68 @@ git commit -m "HistoricalMapApp: 3D history globe on Hazel"
 git push -u origin master
 ```
 
+### Per-civilization data tiers (M66)
+- **Curated tier** (25 civilizations): hand-written summary, mentions
+  chips, Wikipedia URL, Chinese translation, tagged events and people —
+  the full experience.
+- **World tier** (every bootstrapped polity): name + era + borders from
+  the dataset, and everything *behavioral* still works — click/fly-to,
+  entity timeline bar, nearby events by geography, Ask AI, Read here.
+  When such a polity has no curated summary, the Information window now
+  **auto-fetches its Wikipedia summary** on selection (name → title,
+  redirects do the rest, follows the UI language) and shows a
+  "Community borders (historical-basemaps)" attribution line. So in
+  practice every civilization gets a description — curated ones
+  instantly, world ones one second after you click (cached per
+  selection, offline shows a fetch error instead).
+- Promote any world polity to curated by adding a feature with the same
+  name to `regions.geojson` (summary/mentions/wikipedia) and a line to
+  `lang_zh.json` — the curated entry wins automatically.
+
+### Bulk world enrichment (M67)
+- **Every polity, not just the 25.** Once the world borders exist, a
+  background job (`net/WorldEnrichment`) fills the description gap for all
+  ~2,400 uncurated polities — no clicking required. For each name it
+  fetches, in one pass:
+  - the **English** Wikipedia intro (summary),
+  - the **canonical Wikipedia URL**,
+  - the **Chinese** title and intro (via the article's `zh` langlink), so
+    the 中文 UI shows a real translation, and
+  - **"Related" mention chips**, auto-derived from the other polity names
+    that appear in the summary text.
+- **Cached once, offline forever.** Results are written incrementally to
+  `assets/data/regions_enrichment.json` and applied to the live globe as
+  they arrive (the top-left overlay shows "Enriching civilizations… N/M").
+  On every later launch the cache is applied instantly with no network,
+  and the worker fetches only what's still missing. Interrupting the app
+  mid-run just resumes next time; nothing is lost.
+- **Curated always wins.** Enrichment only fills *empty* fields, so the 25
+  hand-authored civilizations are never overwritten. The file ships with
+  ~20 major polities pre-seeded (Minoan, Carthage, Assyria, Maya, Parthia,
+  …) so there's rich data on day one even before any fetch. The per-click
+  auto-fetch (M66) remains as a fallback for anything not yet enriched.
+- Applying works through the existing `LD()` localization path: fetched
+  Chinese strings are registered at runtime via
+  `DataLocalization::AddRuntime`, so no display code changes.
+
+### Enrichment reliability + controls (M68)
+- **Atomic, salvage-safe cache**: `regions_enrichment.json` is written via a
+  temp-file rename (a crash can't corrupt it), and if it's ever malformed the
+  loader recovers every complete line instead of discarding the file.
+- **Rate-limit aware (HTTP 429)**: a compliant User-Agent, a gentler request
+  cadence, and per-name retry that honors the server's `Retry-After` — so a
+  429 no longer aborts the run or spams errors.
+- **404 search fallback**: when a polity's name isn't the exact article title
+  ("Mutapa" → "Kingdom of Mutapa"), both the batch worker and the on-click
+  fetch fall back to Wikipedia search to resolve the right article. Names with
+  genuinely no article are marked "attempted" and never re-fetched (no more
+  repeating 404s on every click).
+- **Settings → Civilization data**: a completeness bar (with-summary / no-
+  article / pending), an **Auto-update from Wikipedia** toggle (persisted; off
+  = cached-only, zero network), and **Update now / Stop** buttons with live
+  progress. Turning auto-update off is the clean way to avoid 429 entirely
+  once you've shipped a filled cache.
+
 ### Self-provisioning world data (M65)
 - **No manual steps.** On first launch the app detects missing world
   data and downloads it itself on a background thread, with a top-left
