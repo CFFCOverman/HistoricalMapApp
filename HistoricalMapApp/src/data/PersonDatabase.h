@@ -32,6 +32,7 @@ namespace HistoricalMap {
 		std::vector<LifeEvent>    Timeline;
 		std::vector<std::string>  Keywords;
 		std::string WikipediaUrl;
+		bool        FromAi = false;   // M73: LLM-generated, not curated
 
 		bool AliveAt(int year) const
 		{
@@ -45,6 +46,20 @@ namespace HistoricalMap {
 		void Set(std::vector<HistoricalPerson> people) { m_People = std::move(people); }
 		const std::vector<HistoricalPerson>& All() const { return m_People; }
 		bool Empty() const { return m_People.empty(); }
+
+		// M73: append people (AI batch or overlay file), de-duped by name.
+		int Append(const std::vector<HistoricalPerson>& more)
+		{
+			int added = 0;
+			for (const auto& p : more)
+			{
+				bool dup = false;
+				for (const auto& have : m_People)
+					if (have.Name == p.Name) { dup = true; break; }
+				if (!dup) { m_People.push_back(p); ++added; }
+			}
+			return added;
+		}
 
 		// Nearest person marker to a click. Uses birthplace as the pin.
 		const HistoricalPerson* Nearest(const LatLon& p, float maxRadiusDeg = 6.0f) const

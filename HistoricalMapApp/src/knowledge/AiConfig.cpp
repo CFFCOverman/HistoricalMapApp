@@ -1,0 +1,116 @@
+#include "AiConfig.h"
+
+#include <Hazel/Core/Log.h>
+#include <yaml-cpp/yaml.h>
+
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+
+namespace HistoricalMap {
+
+	static std::string EnvOr(const char* name)
+	{
+#ifdef HZ_PLATFORM_WINDOWS
+		// std::getenv is fine on Windows for our purposes; MSVC warns but it works.
+		char* v = nullptr;
+		size_t len = 0;
+		if (_dupenv_s(&v, &len, name) == 0 && v)
+		{
+			std::string out(v);
+			free(v);
+			return out;
+		}
+		return {};
+#else
+		const char* v = std::getenv(name);
+		return v ? std::string(v) : std::string{};
+#endif
+	}
+
+	AiConfig LoadAiConfig()
+	{
+		AiConfig cfg;
+
+		// 1. Environment variables win.
+		cfg.ApiKey = EnvOr("HM_AI_API_KEY");
+		const std::string envModel = EnvOr("HM_AI_MODEL");
+		if (!envModel.empty()) cfg.Model = envModel;
+		const std::string envProv = EnvOr("HM_AI_PROVIDER");
+		if (!envProv.empty()) cfg.Provider = envProv;
+		const std::string envBase = EnvOr("HM_AI_BASE_URL");
+		if (!envBase.empty()) cfg.BaseUrl = envBase;
+		if (cfg.Ok())
+		{
+			HZ_INFO("AiConfig: using API key from environment (provider {}).", cfg.Provider);
+			return cfg;
+		}
+
+		// 2. assets/ai_config.json (gitignored).
+		std::ifstream in("assets/ai_config.json");
+		if (!in)
+			return cfg;   // no config, no key → offline fallback
+
+		std::stringstream ss; ss << in.rdbuf();
+		try
+		{
+			YAML::Node root = YAML::Load(ss.str());   // JSON is a YAML subset
+			if (root && root.IsMap())
+			{
+				if (root["api_key"])  cfg.ApiKey   = root["api_key"].as<std::string>("");
+				if (root["model"])    cfg.Model    = root["model"].as<std::string>(cfg.Model);
+				if (root["provider"]) cfg.Provider = root["provider"].as<std::string>(cfg.Provider);
+				if (root["base_url"]) cfg.BaseUrl  = root["base_url"].as<std::string>("");
+			}
+		}
+		catch (const std::exception& e)
+		{
+			HZ_WARN("AiConfig: parse error in assets/ai_config.json: {}", e.what());
+		}
+
+		if (cfg.Ok())
+			HZ_INFO("AiConfig: using API key from assets/ai_config.json (model {}).", cfg.Model);
+		return cfg;
+	}
+
+	bool AiKeyFromEnv()
+	{
+		return !EnvOr("HM_AI_API_KEY").empty();
+	}
+
+	// Minimal JSON string escape (keys/models are ASCII, but be safe).
+	static std::string JsonEsc(const std::string& s)
+	{
+		std::string o;
+		for (unsigned char c : s)
+		{
+			if (c == '"' || c == '\\') { o += '\\'; o += (char)c; }
+			else if (c == '\n') o += "\\n";
+			else if (c == '\r') o += "\\r";
+			else if (c == '\t') o += "\\t";
+			else if (c >= 0x20) o += (char)c;
+		}
+		return o;
+	}
+
+	bool SaveAiConfig(const AiConfig& cfg)
+	{
+		std::error_code ec;
+		std::filesystem::create_directories("assets", ec);
+		std::ofstream out("assets/ai_config.json", std::ios::binary | std::ios::trunc);
+		if (!out)
+		{
+			HZ_WARN("AiConfig: could not write assets/ai_config.json.");
+			return false;
+		}
+		out << "{\n";
+		out << "  \"provider\": \"" << JsonEsc(cfg.Provider) << "\",\n";
+		out << "  \"api_key\": \""  << JsonEsc(cfg.ApiKey)   << "\",\n";
+		out << "  \"model\": \""    << JsonEsc(cfg.Model)    << "\",\n";
+		out << "  \"base_url\": \"" << JsonEsc(cfg.BaseUrl)  << "\"\n";
+		out << "}\n";
+		return true;
+	}
+
+} // namespace HistoricalMap

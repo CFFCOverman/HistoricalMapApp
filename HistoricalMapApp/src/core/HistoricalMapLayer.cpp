@@ -21,6 +21,7 @@
 #include "RegionLoader.h"
 #include "EventLoader.h"
 #include "CityLoader.h"
+#include "CountryLoader.h"
 #include "PersonLoader.h"
 #include "StubWikipediaClient.h"
 #include "HttpsWikipediaClient.h"
@@ -31,6 +32,12 @@
 #include "Localization.h"
 #include "DataLocalization.h"
 #include "LoadingScreen.h"
+#include "AiEventGen.h"
+#include "AiPersonGen.h"
+#include "AiCountryFacts.h"
+#include "CurrentEvents.h"
+#include "Http.h"
+#include "Triangulate.h"
 
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
@@ -276,7 +283,40 @@ namespace HistoricalMap {
 			}
 			if (!m_EarthTexture)
 				HZ_WARN("No earth_terrain.* — globe stays wireframe.");
+
+			// Optional night-lights + cloud maps (M83). Absent → the shader just
+			// skips them (dark night side, no clouds). Run tools/fetch_earth.py
+			// to install earth_night.jpg / earth_clouds.jpg.
+			auto tryLoad = [](const char* const* paths, int n) -> Hazel::Ref<Hazel::Texture2D>
+			{
+				for (int i = 0; i < n; ++i)
+				{
+					std::error_code ec;
+					if (!std::filesystem::exists(paths[i], ec)) continue;
+					auto t = Hazel::Texture2D::Create(paths[i]);
+					if (t && t->GetWidth() > 1) { HZ_INFO("Loaded {}.", paths[i]); return t; }
+				}
+				return nullptr;
+			};
+			const char* nightPaths[] = { "assets/textures/earth_night.jpg",
+			                             "assets/textures/earth_night.png" };
+			const char* cloudPaths[] = { "assets/textures/earth_clouds.jpg",
+			                             "assets/textures/earth_clouds.png" };
+			m_NightTexture = tryLoad(nightPaths, 2);
+			m_CloudTexture = tryLoad(cloudPaths, 2);
 		}
+
+		// Textured lit globe (M81). The earlier hang was NOT the GPU — it was the
+		// inline "#version 330" shader with default-block uniforms, which is
+		// illegal under Hazel's shaderc→Vulkan/SPIR-V pipeline (and even if it
+		// compiled, glGetUniformLocation returns -1 for SPIR-V, so SetMat4/Float3
+		// silently no-op). GlobeRenderer now loads a proper "#version 450" shader
+		// from a FILE (the cached path the engine's own shaders use) and feeds
+		// eye/sun data through a UBO. Init() is fully guarded: if the shader or
+		// texture is missing, Ready() stays false and we fall back to the
+		// procedural shaded-ocean globe below — the app never stalls or breaks.
+		if (m_UseGpuGlobe)
+			m_Globe.Init();
 
 		// Load polygon regions from GeoJSON.
 		if (!RegionLoader::LoadGeoJsonFile("assets/data/regions.geojson", m_Regions))
@@ -304,7 +344,41 @@ namespace HistoricalMap {
 		if (!EventLoader::LoadGeoJsonFile("assets/data/events.geojson", m_Events))
 			HZ_WARN("HistoricalMapLayer: event database is empty.");
 
-		// Build the similarity index once — the event set is static.
+		// AI-generated events overlay (M72): merge if present, tagged FromAi.
+		{
+			std::error_code ec;
+			if (std::filesystem::exists("assets/data/events_ai.geojson", ec))
+			{
+				EventDatabase tmp;
+				if (EventLoader::LoadGeoJsonFile("assets/data/events_ai.geojson", tmp))
+				{
+					std::vector<HistoricalEvent> aiev = tmp.All();
+					for (auto& e : aiev) e.FromAi = true;
+					const int n = m_Events.Append(aiev);
+					HZ_INFO("Loaded {} AI event(s) from events_ai.geojson.", n);
+				}
+			}
+		}
+
+		// Extend the timeline to the present so current events have somewhere to
+		// live (M74); load the last cached current-events batch if present.
+		m_YearMax = std::max(m_YearMax, CurrentUtcYear());
+		{
+			std::error_code ec;
+			if (std::filesystem::exists("assets/data/events_current.geojson", ec))
+			{
+				EventDatabase tmp;
+				if (EventLoader::LoadGeoJsonFile("assets/data/events_current.geojson", tmp))
+				{
+					std::vector<HistoricalEvent> cur = tmp.All();
+					for (auto& e : cur) { e.FromAi = true; e.Current = true; }
+					const int n = m_Events.Append(cur);
+					HZ_INFO("Loaded {} current event(s) from events_current.geojson.", n);
+				}
+			}
+		}
+
+		// Build the similarity index (covers curated + AI events).
 		m_Similarity.Build(m_Events.All());
 
 		// App-wide AI facade (M50): Ask AI from anywhere.
@@ -314,9 +388,36 @@ namespace HistoricalMap {
 		if (!CoastlineLoader::LoadGeoJsonFile("assets/data/coastlines.geojson", m_Coastlines))
 			HZ_WARN("HistoricalMapLayer: no coastlines loaded.");
 
-		// Load city hubs.
+		// M80: pre-triangulate each continent outline once so the globe can
+		// fill land as shaded triangles (ear-clip is O(n^2) but the rings are
+		// tiny — a few dozen points each).
+		m_LandTris.clear();
+		m_LandTris.reserve(m_Coastlines.size());
+		for (const auto& coast : m_Coastlines)
+		{
+			std::vector<LatLon> tris;
+			Triangulate::EarClip(coast.Points, tris);
+			m_LandTris.push_back(std::move(tris));
+		}
+
+		// Load city hubs (historical, keyword-linked to events/civs).
 		if (!CityLoader::LoadGeoJsonFile("assets/data/cities.geojson", m_Cities))
 			HZ_WARN("HistoricalMapLayer: no cities loaded.");
+
+		// M84: merge the present-day world-cities layer (capitals + metros).
+		// Enriches historical entries with population/capital and adds the rest.
+		{
+			CityDatabase modern;
+			if (CityLoader::LoadGeoJsonFile("assets/data/cities_modern.geojson", modern))
+			{
+				m_Cities.Add(modern.All());
+				HZ_INFO("Cities: {} total after merging modern layer.", m_Cities.All().size());
+			}
+		}
+
+		// M85: present-day country facts (geography / people / politics / economy).
+		if (!CountryLoader::LoadGeoJsonFile("assets/data/countries.geojson", m_Countries))
+			HZ_WARN("HistoricalMapLayer: no country facts loaded.");
 
 		// Load tectonic plates.
 		if (!PlateLoader::LoadGeoJsonFile("assets/data/plates.geojson", m_Plates))
@@ -367,6 +468,22 @@ namespace HistoricalMap {
 		if (!PersonLoader::LoadGeoJsonFile("assets/data/persons.geojson", m_People))
 			HZ_WARN("HistoricalMapLayer: no persons loaded.");
 
+		// AI-generated people overlay (M73): merge if present, tagged FromAi.
+		{
+			std::error_code ec;
+			if (std::filesystem::exists("assets/data/persons_ai.geojson", ec))
+			{
+				PersonDatabase tmp;
+				if (PersonLoader::LoadGeoJsonFile("assets/data/persons_ai.geojson", tmp))
+				{
+					std::vector<HistoricalPerson> aip = tmp.All();
+					for (auto& p : aip) p.FromAi = true;
+					const int n = m_People.Append(aip);
+					HZ_INFO("Loaded {} AI person(s) from persons_ai.geojson.", n);
+				}
+			}
+		}
+
 		// Info source: live Wikipedia REST API on Windows (WinHTTP, no
 		// vendored TLS needed); offline stub elsewhere. Failures surface in
 		// the UI as fetch errors, so no network = degraded, not broken.
@@ -379,6 +496,18 @@ namespace HistoricalMap {
 		// now cover every civ and improve automatically as data grows.
 		// (StubAIEventClient remains available for comparison/testing.)
 		m_AI   = Hazel::CreateScope<LocalAIEventClient>(&m_Regions, &m_Events, &m_People);
+
+		// Real-LLM Ask AI (M71): if a key is configured (env HM_AI_API_KEY or
+		// assets/ai_config.json), Ask AI grounds an Anthropic answer on the
+		// offline retrieval. No key → Ask AI stays fully offline.
+		{
+			AiConfig aicfg = LoadAiConfig();
+			m_LlmAsk = Hazel::CreateScope<LlmAskClient>(aicfg);
+			if (aicfg.Ok())
+				HZ_INFO("Ask AI: LLM enabled (model {}).", aicfg.Model);
+			else
+				HZ_INFO("Ask AI: no API key - using offline synthesis.");
+		}
 
 		// Frame the entire world. World quad spans 360x180; with a 2:1 aspect
 		// controller, a zoom of 90 (= half-height in world units) shows
@@ -472,6 +601,8 @@ namespace HistoricalMap {
 		// abort makes join near-instant even mid-request, so Exit doesn't freeze.
 		m_Enrichment.Stop();
 		m_Bootstrap.Stop();
+		StopCurrentEvents();
+		if (m_LlmAsk) m_LlmAsk->Stop();
 	}
 
 	void HistoricalMapLayer::OnUpdate(Hazel::Timestep ts)
@@ -766,6 +897,10 @@ namespace HistoricalMap {
 			return;
 		}
 
+		// City name labels floating on the globe (projected world→screen).
+		if (m_GlobeMode && m_ShowCityLabels)
+			DrawGlobeLabels();
+
 		// HUD overlay: borderless window pinned to top-center showing the
 		// current year in big text plus the count of active civs. Drawn
 		// before the main panel so it sits underneath if they overlap.
@@ -994,6 +1129,8 @@ namespace HistoricalMap {
 					m_MenuPage = MenuPage::SettingsDisplay;
 				if (ImGui::Button(T("Civilization data"), ImVec2(-1.0f, 0.0f)))
 					m_MenuPage = MenuPage::SettingsData;
+				if (ImGui::Button(T("AI (Ask AI)"), ImVec2(-1.0f, 0.0f)))
+					OpenAiSettings();
 			}
 			else if (m_MenuPage == MenuPage::SettingsLanguage)
 			{
@@ -1069,6 +1206,69 @@ namespace HistoricalMap {
 				}
 				else
 					ImGui::TextDisabled("%s", T("All available data fetched."));
+			}
+			else if (m_MenuPage == MenuPage::SettingsAI)
+			{
+				if (ImGui::Button(T("<- Back"), ImVec2(-1.0f, 0.0f)))
+					m_MenuPage = MenuPage::Settings;
+				ImGui::Separator();
+				ImGui::TextDisabled("%s", T("AI (Ask AI)"));
+
+				ImGui::TextUnformatted(T("Provider"));
+				const char* kProviders[] = { "Anthropic", "OpenAI", T("OpenAI-compatible") };
+				ImGui::PushItemWidth(-1.0f);
+				ImGui::Combo("##aiprovider", &m_AiProviderIdx, kProviders, 3);
+
+				ImGui::TextUnformatted(T("API key"));
+				ImGui::InputText("##aikey", m_AiKeyBuf, sizeof(m_AiKeyBuf),
+					ImGuiInputTextFlags_Password);
+				ImGui::TextUnformatted(T("Model"));
+				ImGui::InputText("##aimodel", m_AiModelBuf, sizeof(m_AiModelBuf));
+				if (m_AiProviderIdx == 2)
+				{
+					ImGui::TextUnformatted(T("Base URL (full chat/completions endpoint)"));
+					ImGui::InputText("##aibase", m_AiBaseUrlBuf, sizeof(m_AiBaseUrlBuf));
+				}
+				ImGui::PopItemWidth();
+
+				if (ImGui::Button(T("Save"), ImVec2(-1.0f, 0.0f)))
+					SaveAiSettings();
+				if (ImGui::Button(T("Test connection"), ImVec2(-1.0f, 0.0f)))
+					TestAiConnection();
+
+				switch (m_AiTestState)
+				{
+					case FetchState::Loading:
+						ImGui::TextDisabled("%s", T("Thinking...")); break;
+					case FetchState::Loaded:
+						ImGui::TextColored(ImVec4(0.40f, 0.78f, 0.42f, 1.0f), "%s", T("Connected.")); break;
+					case FetchState::Failed:
+						ImGui::TextColored(ImVec4(0.90f, 0.52f, 0.40f, 1.0f), "%s",
+							m_AiTestMsg.empty() ? T("Failed.") : m_AiTestMsg.c_str()); break;
+					default: break;
+				}
+
+				ImGui::Separator();
+				if (AiKeyFromEnv())
+					ImGui::TextDisabled("%s", T("HM_AI_API_KEY env var is set; it overrides this."));
+				ImGui::TextDisabled("%s", T("Saved to assets/ai_config.json (gitignored). No key = offline."));
+
+				// Current events (M74) — fetch today's world events onto the globe.
+				ImGui::Separator();
+				ImGui::TextDisabled("%s", T("Current events (from Wikipedia)"));
+				if (m_LlmAsk && m_LlmAsk->Configured())
+				{
+					if (ImGui::Button(T("Update current events"), ImVec2(-1.0f, 0.0f)))
+						FetchCurrentEvents();
+					if (m_CurEvState == FetchState::Loading)
+						ImGui::TextDisabled("%s", T("Fetching + organizing..."));
+					else if (m_CurEvState == FetchState::Loaded)
+						ImGui::TextDisabled("%s %s", T("Added events:"), m_CurEvMsg.c_str());
+					else if (m_CurEvState == FetchState::Failed)
+						ImGui::TextColored(ImVec4(0.90f, 0.52f, 0.40f, 1.0f), "%s", m_CurEvMsg.c_str());
+				}
+				else
+					ImGui::TextDisabled("%s", T("Set an API key first."));
 			}
 			else if (m_MenuPage == MenuPage::Soundtrack)
 			{
@@ -1253,6 +1453,12 @@ namespace HistoricalMap {
 				centered("Dear ImGui - Omar Cornut");
 				centered("Open Sans - Steve Matteson (SIL OFL 1.1)");
 				centered(T("Article text: Wikipedia (CC BY-SA 4.0)"));
+				ImGui::Dummy(ImVec2(0.0f, 30.0f));
+
+				centered(T("Earth imagery"));
+				centered("Earth day/night/cloud maps - Solar System Scope (CC BY 4.0)");
+				centered("https://www.solarsystemscope.com/textures");
+				centered("NASA Blue Marble / Earth Observatory (public domain)");
 				ImGui::Dummy(ImVec2(0.0f, 30.0f));
 
 				centered(T("Special thanks"));
@@ -1447,6 +1653,23 @@ namespace HistoricalMap {
 				ImGui::SameLine();
 				ImGui::Checkbox(T("Terrain"), &m_ShowTerrain);
 			}
+			// M81: real Earth photo on a GPU sphere. Off → procedural shaded
+			// globe (no texture). Only meaningful once the GPU globe is ready.
+			if (m_ShowTerrain)
+			{
+				ImGui::Checkbox(T("Photoreal globe (GPU)"), &m_UseGpuGlobe);
+				if (m_UseGpuGlobe && !m_Globe.Ready())
+				{
+					ImGui::SameLine();
+					ImGui::TextDisabled(T("(building/unavailable — showing procedural globe)"));
+				}
+			}
+			ImGui::Checkbox(T("City labels"), &m_ShowCityLabels);
+			if (m_CloudTexture)
+			{
+				ImGui::SameLine();
+				ImGui::Checkbox(T("Clouds"), &m_ShowClouds);
+			}
 			ImGui::TextDisabled(T("Right-drag to rotate the globe."));
 		}
 
@@ -1589,6 +1812,11 @@ namespace HistoricalMap {
 				if (m_FetchState == FetchState::Idle)
 					StartFetch(civ);
 			}
+			// M85: present-day country facts. If the selected polity's name
+			// matches a modern country, show its static baseline facts, grouped.
+			if (const Country* co = m_Countries.Find(civ.Name))
+				DrawCountryFacts(*co);
+
 			ImGui::TextWrapped(T("Source: %s"), civ.WikipediaUrl.c_str());
 			if (ImGui::SmallButton(T("Read here##civ")))
 				OpenReader(civ.Name);
@@ -1604,6 +1832,36 @@ namespace HistoricalMap {
 				const auto& bb = snap.BBox;
 				OpenUrl(GoogleMapsUrl((bb.MinLat + bb.MaxLat) * 0.5f,
 				                      (bb.MinLon + bb.MaxLon) * 0.5f));
+			}
+
+			// AI generation (M72/M73) — only when an LLM key is configured.
+			if (m_LlmAsk && m_LlmAsk->Configured())
+			{
+				if (ImGui::SmallButton(T("Generate events (AI)##civ")))
+					GenerateEventsFor(civ);
+				if (m_GenCiv == civ.Name)
+				{
+					ImGui::SameLine();
+					if (m_GenState == FetchState::Loading)
+						ImGui::TextDisabled("%s", T("Thinking..."));
+					else if (m_GenState == FetchState::Loaded)
+						ImGui::TextDisabled("%s %s", T("Added events:"), m_GenMsg.c_str());
+					else if (m_GenState == FetchState::Failed)
+						ImGui::TextColored(ImVec4(0.90f, 0.52f, 0.40f, 1.0f), "%s", m_GenMsg.c_str());
+				}
+
+				if (ImGui::SmallButton(T("Generate people (AI)##civ")))
+					GeneratePersonsFor(civ);
+				if (m_GenPCiv == civ.Name)
+				{
+					ImGui::SameLine();
+					if (m_GenPState == FetchState::Loading)
+						ImGui::TextDisabled("%s", T("Thinking..."));
+					else if (m_GenPState == FetchState::Loaded)
+						ImGui::TextDisabled("%s %s", T("Added people:"), m_GenPMsg.c_str());
+					else if (m_GenPState == FetchState::Failed)
+						ImGui::TextColored(ImVec4(0.90f, 0.52f, 0.40f, 1.0f), "%s", m_GenPMsg.c_str());
+				}
 			}
 
 			// === People of this civilization (M33) — click for the biography.
@@ -2108,8 +2366,16 @@ namespace HistoricalMap {
 			ImGui::Begin(T("Event"));
 			ImGui::TextWrapped("%s", LD(ev.Name).c_str());
 			ImGui::TextDisabled("%s", FormatYear(ev.Year).c_str());
+			if (!ev.Kind.empty() && ev.Kind != "event")
+			{
+				ImGui::SameLine();
+				ImGui::TextColored(ImVec4(0.55f, 0.62f, 0.42f, 1.0f), "[%s]", ev.Kind.c_str());
+			}
 			if (!ev.CivName.empty())
 				ImGui::TextDisabled(T("Civilization: %s"), LD(ev.CivName).c_str());
+			if (ev.FromAi)
+				ImGui::TextColored(ImVec4(0.72f, 0.55f, 0.30f, 1.0f), "%s",
+					T("AI-generated - verify before citing."));
 
 			// Context bar (M53): this event inside its civilization's era.
 			if (!ev.CivName.empty())
@@ -2286,8 +2552,13 @@ namespace HistoricalMap {
 			ImGui::PopItemWidth();
 			ImGui::SameLine();
 			if (ImGui::Button(T("Ask")) || go)
-				m_AskAIAnswer = m_AIService.Ask(m_AskAIBuf);
+				RunAsk(m_AskAIBuf);
 			ImGui::Separator();
+
+			if (m_AskState == FetchState::Loading)
+				ImGui::TextDisabled("%s", T("Thinking..."));
+			else if (m_AskState == FetchState::Loaded)
+				ImGui::TextDisabled("%s", m_AskFromCache ? T("AI answer (cached)") : T("AI answer"));
 
 			if (ImGui::BeginChild("##aians", ImVec2(0.0f, 0.0f), false))
 			{
@@ -2501,6 +2772,9 @@ namespace HistoricalMap {
 					FormatYear(p->DeathYear).c_str());
 				if (!p->CivName.empty())
 					ImGui::TextDisabled(T("Affiliated: %s"), LD(p->CivName).c_str());
+				if (p->FromAi)
+					ImGui::TextColored(ImVec4(0.72f, 0.55f, 0.30f, 1.0f), "%s",
+						T("AI-generated - verify before citing."));
 
 				// Life-progress bar (M53): birth → death, life events as ticks.
 				{
@@ -2730,6 +3004,7 @@ namespace HistoricalMap {
 					case MenuPage::SettingsLanguage:
 					case MenuPage::SettingsDisplay:
 					case MenuPage::SettingsData:
+					case MenuPage::SettingsAI:
 						m_MenuPage = MenuPage::Settings;   // sub-page → Settings
 						break;
 					case MenuPage::Settings:
@@ -2836,6 +3111,10 @@ namespace HistoricalMap {
 		}
 
 		m_HasLastClick = true;
+		// Clicking a place to inspect it should hold time still — otherwise
+		// auto-play keeps advancing the year under the user and it looks like
+		// the click "jumped" the timeline. Stop playback on any inspect-click.
+		m_Playing = false;
 		m_Selected     = m_Regions.Lookup(m_LastClickLatLon, m_Year);
 		// Spatial popup (M51): remember where on screen the user clicked so
 		// the info windows can cascade from that exact point.
@@ -3024,6 +3303,657 @@ namespace HistoricalMap {
 		}
 	}
 
+	void HistoricalMapLayer::OpenAiSettings()
+	{
+		m_MenuPage = MenuPage::SettingsAI;
+		AiConfig c = LoadAiConfig();
+		m_AiProviderIdx = (c.Provider == "openai") ? 1
+		                : (c.Provider == "openai-compat") ? 2 : 0;
+		std::snprintf(m_AiKeyBuf,     sizeof(m_AiKeyBuf),     "%s", c.ApiKey.c_str());
+		std::snprintf(m_AiModelBuf,   sizeof(m_AiModelBuf),   "%s", c.Model.c_str());
+		std::snprintf(m_AiBaseUrlBuf, sizeof(m_AiBaseUrlBuf), "%s", c.BaseUrl.c_str());
+		m_AiTestState = FetchState::Idle;
+		m_AiTestMsg.clear();
+	}
+
+	void HistoricalMapLayer::SaveAiSettings()
+	{
+		AiConfig c;
+		c.Provider = (m_AiProviderIdx == 1) ? "openai"
+		           : (m_AiProviderIdx == 2) ? "openai-compat" : "anthropic";
+		c.ApiKey  = m_AiKeyBuf;
+		c.Model   = m_AiModelBuf;     // empty is fine — EffectiveModel() picks a default
+		c.BaseUrl = m_AiBaseUrlBuf;
+		SaveAiConfig(c);
+		// Stop any in-flight work that references the current client, then
+		// recreate it so the new key takes effect immediately (env still wins at
+		// load time, which LoadAiConfig() reflects).
+		StopCurrentEvents();
+		m_LlmAsk = Hazel::CreateScope<LlmAskClient>(LoadAiConfig());
+		m_AiTestState = FetchState::Idle;
+		m_AiTestMsg.clear();
+	}
+
+	void HistoricalMapLayer::TestAiConnection()
+	{
+		if (!m_LlmAsk || !m_LlmAsk->Configured())
+		{
+			m_AiTestState = FetchState::Failed;
+			m_AiTestMsg   = "No API key.";
+			return;
+		}
+		m_AiTestState = FetchState::Loading;
+		m_AiTestMsg.clear();
+		const uint64_t tok = m_AiTestToken.fetch_add(1, std::memory_order_relaxed) + 1;
+		// Nonce in the message so the test always hits the network (not the cache).
+		const std::string user = "ping " + std::to_string(tok);
+		m_LlmAsk->AskAsync("Connection test. Reply with exactly: OK", user,
+			[this, tok](LlmResult r)
+			{
+				if (tok != m_AiTestToken.load(std::memory_order_relaxed)) return;
+				if (r.Ok) { m_AiTestState = FetchState::Loaded; m_AiTestMsg = "OK"; }
+				else      { m_AiTestState = FetchState::Failed; m_AiTestMsg = r.Error; }
+			});
+	}
+
+	void HistoricalMapLayer::GenerateEventsFor(const Civilization& civ)
+	{
+		if (!m_LlmAsk || !m_LlmAsk->Configured()) return;
+
+		m_GenState = FetchState::Loading;
+		m_GenMsg.clear();
+		m_GenCiv = civ.Name;
+		const uint64_t myToken = m_GenToken.fetch_add(1, std::memory_order_relaxed) + 1;
+
+		const int first = civ.FirstYear();
+		const int last  = civ.LastYear();
+		const int mid   = (first + last) / 2;
+
+		// Representative territory from the civ's region border data — used both
+		// to steer the model and to ground/validate returned coordinates.
+		const RegionSnapshot* snap = civ.SnapshotAt(mid);
+		if (!snap && !civ.Snapshots.empty()) snap = &civ.Snapshots.front();
+		const bool hasBBox = (snap != nullptr);
+		BoundingBox bbox = hasBBox ? snap->BBox : BoundingBox{};
+		const float clat = hasBBox ? (bbox.MinLat + bbox.MaxLat) * 0.5f : 0.0f;
+		const float clon = hasBBox ? (bbox.MinLon + bbox.MaxLon) * 0.5f : 0.0f;
+
+		std::vector<std::string> existing;
+		for (const auto& e : m_Events.All())
+			if (e.CivName == civ.Name) existing.push_back(e.Name);
+
+		const bool zh = (GetLanguage() == Language::Chinese);
+		const std::string sys  = EventGenSystemPrompt(zh);
+		const std::string user = EventGenUserPrompt(civ.Name, first, last, clat, clon, 10, existing);
+		const std::string civName = civ.Name;
+
+		m_LlmAsk->AskAsync(sys, user,
+			[this, myToken, civName, first, last, bbox, hasBBox, clat, clon](LlmResult r)
+			{
+				if (myToken != m_GenToken.load(std::memory_order_relaxed)) return;
+				if (!r.Ok) { m_GenState = FetchState::Failed; m_GenMsg = r.Error; return; }
+
+				std::vector<HistoricalEvent> valid;
+				const int margin = 60;
+				for (const GenEvent& g : ParseGenEvents(r.Text))
+				{
+					if (g.Name.empty()) continue;
+					if (g.Year < first - margin || g.Year > last + margin) continue;  // era check
+
+					float lat = g.Lat, lon = g.Lon;
+					const bool coordsOk = g.HasCoords &&
+						lat >= -90.0f && lat <= 90.0f && lon >= -180.0f && lon <= 180.0f;
+					// Ground to the civ's territory: snap far-off / missing coords
+					// to the region centre (from real border data).
+					if (hasBBox)
+					{
+						const float exp = 20.0f;
+						const bool inBox = lat >= bbox.MinLat - exp && lat <= bbox.MaxLat + exp &&
+						                   lon >= bbox.MinLon - exp && lon <= bbox.MaxLon + exp;
+						if (!coordsOk || !inBox) { lat = clat; lon = clon; }
+					}
+					else if (!coordsOk) { lat = clat; lon = clon; }
+
+					HistoricalEvent e;
+					e.Name = g.Name; e.Description = g.Summary; e.CivName = civName;
+					e.Year = g.Year;
+					e.Location.Latitude = lat; e.Location.Longitude = lon;
+					e.FromAi = true; e.Kind = g.Kind;
+					valid.push_back(std::move(e));
+				}
+
+				const int added = m_Events.Append(valid);
+				m_Similarity.Build(m_Events.All());   // keep search/similarity fresh
+				WriteAiEventsFile();
+				m_GenState = FetchState::Loaded;
+				char buf[48];
+				std::snprintf(buf, sizeof(buf), "+%d", added);
+				m_GenMsg = buf;
+			});
+	}
+
+	void HistoricalMapLayer::WriteAiEventsFile() const
+	{
+		auto esc = [](const std::string& s)
+		{
+			std::string o;
+			for (unsigned char c : s)
+			{
+				if (c == '"' || c == '\\') { o += '\\'; o += (char)c; }
+				else if (c == '\n') o += "\\n";
+				else if (c == '\r') o += "\\r";
+				else if (c == '\t') o += "\\t";
+				else if (c >= 0x20) o += (char)c;
+			}
+			return o;
+		};
+
+		std::string json = "{\"type\":\"FeatureCollection\",\"features\":[";
+		bool first = true;
+		for (const auto& e : m_Events.All())
+		{
+			if (!e.FromAi) continue;
+			if (!first) json += ",";
+			first = false;
+			char coords[64];
+			std::snprintf(coords, sizeof(coords), "%.4f,%.4f",
+				e.Location.Longitude, e.Location.Latitude);
+			char yr[24];
+			std::snprintf(yr, sizeof(yr), "%d", e.Year);
+			json += "{\"type\":\"Feature\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[";
+			json += coords;
+			json += "]},\"properties\":{\"name\":\"" + esc(e.Name) + "\",";
+			json += "\"description\":\"" + esc(e.Description) + "\",";
+			json += "\"civ\":\"" + esc(e.CivName) + "\",";
+			json += "\"kind\":\"" + esc(e.Kind) + "\",";
+			json += "\"year\":" + std::string(yr) + ",\"ai\":true}}";
+		}
+		json += "]}";
+
+		const char* path = "assets/data/events_ai.geojson";
+		const std::string tmp = std::string(path) + ".tmp";
+		{
+			std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+			if (!out) { HZ_WARN("Could not write {}", tmp); return; }
+			out << json;
+		}
+		std::error_code ec;
+		std::filesystem::rename(tmp, path, ec);
+		if (ec) { std::filesystem::remove(path, ec); std::filesystem::rename(tmp, path, ec); }
+	}
+
+	void HistoricalMapLayer::GeneratePersonsFor(const Civilization& civ)
+	{
+		if (!m_LlmAsk || !m_LlmAsk->Configured()) return;
+
+		m_GenPState = FetchState::Loading;
+		m_GenPMsg.clear();
+		m_GenPCiv = civ.Name;
+		const uint64_t myToken = m_GenPToken.fetch_add(1, std::memory_order_relaxed) + 1;
+
+		const int first = civ.FirstYear();
+		const int last  = civ.LastYear();
+		const int mid   = (first + last) / 2;
+		const RegionSnapshot* snap = civ.SnapshotAt(mid);
+		if (!snap && !civ.Snapshots.empty()) snap = &civ.Snapshots.front();
+		const bool hasBBox = (snap != nullptr);
+		BoundingBox bbox = hasBBox ? snap->BBox : BoundingBox{};
+		const float clat = hasBBox ? (bbox.MinLat + bbox.MaxLat) * 0.5f : 0.0f;
+		const float clon = hasBBox ? (bbox.MinLon + bbox.MaxLon) * 0.5f : 0.0f;
+
+		std::vector<std::string> existing;
+		for (const auto& p : m_People.All())
+			if (p.CivName == civ.Name) existing.push_back(p.Name);
+
+		const bool zh = (GetLanguage() == Language::Chinese);
+		const std::string sys  = PersonGenSystemPrompt(zh);
+		const std::string user = PersonGenUserPrompt(civ.Name, first, last, clat, clon, 8, existing);
+		const std::string civName = civ.Name;
+
+		m_LlmAsk->AskAsync(sys, user,
+			[this, myToken, civName, first, last, bbox, hasBBox, clat, clon](LlmResult r)
+			{
+				if (myToken != m_GenPToken.load(std::memory_order_relaxed)) return;
+				if (!r.Ok) { m_GenPState = FetchState::Failed; m_GenPMsg = r.Error; return; }
+
+				std::vector<HistoricalPerson> valid;
+				const int margin = 80;
+				for (const GenPerson& g : ParseGenPersons(r.Text))
+				{
+					if (g.Name.empty()) continue;
+					if (g.BirthYear < first - margin || g.BirthYear > last + margin) continue;
+
+					float lat = g.Lat, lon = g.Lon;
+					const bool coordsOk = g.HasCoords &&
+						lat >= -90.0f && lat <= 90.0f && lon >= -180.0f && lon <= 180.0f;
+					if (hasBBox)
+					{
+						const float exp = 20.0f;
+						const bool inBox = lat >= bbox.MinLat - exp && lat <= bbox.MaxLat + exp &&
+						                   lon >= bbox.MinLon - exp && lon <= bbox.MaxLon + exp;
+						if (!coordsOk || !inBox) { lat = clat; lon = clon; }
+					}
+					else if (!coordsOk) { lat = clat; lon = clon; }
+
+					HistoricalPerson p;
+					p.Name = g.Name; p.AlternateName = g.AltName; p.CivName = civName;
+					p.BirthYear = g.BirthYear; p.DeathYear = g.DeathYear;
+					p.BirthPlace.Latitude = lat; p.BirthPlace.Longitude = lon;
+					p.DeathPlace = p.BirthPlace;
+					p.Description = g.Role.empty() ? g.Summary : (g.Role + ". " + g.Summary);
+					p.FromAi = true;
+					valid.push_back(std::move(p));
+				}
+
+				const int added = m_People.Append(valid);
+				WriteAiPersonsFile();
+				m_GenPState = FetchState::Loaded;
+				char buf[48];
+				std::snprintf(buf, sizeof(buf), "+%d", added);
+				m_GenPMsg = buf;
+			});
+	}
+
+	void HistoricalMapLayer::WriteAiPersonsFile() const
+	{
+		auto esc = [](const std::string& s)
+		{
+			std::string o;
+			for (unsigned char c : s)
+			{
+				if (c == '"' || c == '\\') { o += '\\'; o += (char)c; }
+				else if (c == '\n') o += "\\n";
+				else if (c == '\r') o += "\\r";
+				else if (c == '\t') o += "\\t";
+				else if (c >= 0x20) o += (char)c;
+			}
+			return o;
+		};
+
+		std::string json = "{\"type\":\"FeatureCollection\",\"features\":[";
+		bool first = true;
+		for (const auto& p : m_People.All())
+		{
+			if (!p.FromAi) continue;
+			if (!first) json += ",";
+			first = false;
+			char bc[64], dc[64];
+			std::snprintf(bc, sizeof(bc), "%.4f,%.4f", p.BirthPlace.Longitude, p.BirthPlace.Latitude);
+			std::snprintf(dc, sizeof(dc), "%.4f,%.4f", p.DeathPlace.Longitude, p.DeathPlace.Latitude);
+			char by[24], dy[24];
+			std::snprintf(by, sizeof(by), "%d", p.BirthYear);
+			std::snprintf(dy, sizeof(dy), "%d", p.DeathYear);
+			json += "{\"type\":\"Feature\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[";
+			json += bc;
+			json += "]},\"properties\":{\"name\":\"" + esc(p.Name) + "\",";
+			json += "\"altName\":\"" + esc(p.AlternateName) + "\",";
+			json += "\"birthYear\":" + std::string(by) + ",";
+			json += "\"deathYear\":" + std::string(dy) + ",";
+			json += "\"civ\":\"" + esc(p.CivName) + "\",";
+			json += "\"description\":\"" + esc(p.Description) + "\",";
+			json += "\"deathPlace\":[" + std::string(dc) + "],\"ai\":true}}";
+		}
+		json += "]}";
+
+		const char* path = "assets/data/persons_ai.geojson";
+		const std::string tmp = std::string(path) + ".tmp";
+		{
+			std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+			if (!out) { HZ_WARN("Could not write {}", tmp); return; }
+			out << json;
+		}
+		std::error_code ec;
+		std::filesystem::rename(tmp, path, ec);
+		if (ec) { std::filesystem::remove(path, ec); std::filesystem::rename(tmp, path, ec); }
+	}
+
+	void HistoricalMapLayer::FetchCurrentEvents()
+	{
+		if (!m_LlmAsk || !m_LlmAsk->Configured()) return;
+		StopCurrentEvents();               // reap any previous run
+		m_CurEvCancel.store(false);
+		m_CurEvState = FetchState::Loading;
+		m_CurEvMsg.clear();
+		const uint64_t myToken = m_CurEvToken.fetch_add(1, std::memory_order_relaxed) + 1;
+		const bool zh = (GetLanguage() == Language::Chinese);
+		LlmAskClient* llm = m_LlmAsk.get();   // stable: StopCurrentEvents joins before recreate
+
+		m_CurEvThread = std::thread([this, myToken, zh, llm]()
+		{
+			// 1. Fetch the last few days of the Wikipedia Current Events portal.
+			const std::string path = BuildCurrentEventsPath(7);
+			HttpResponse resp;
+			HttpsGet(L"en.wikipedia.org",
+				std::wstring(path.begin(), path.end()), resp, &m_CurEvHttp);
+			if (m_CurEvCancel.load()) return;
+
+			std::string err;
+			std::vector<GenEvent> gens;
+			const int year = CurrentUtcYear();
+
+			if (resp.Status != 200 || resp.Body.empty())
+				err = "Could not reach Wikipedia.";
+			else
+			{
+				std::string text = ConcatExtracts(resp.Body);
+				if (text.size() > 12000) text.resize(12000);   // keep the prompt bounded
+				if (text.empty()) err = "No current-events text found.";
+				else
+				{
+					// 2. Structure via the LLM, grounded ONLY on the fetched text.
+					LlmResult r = llm->Complete(CurrentEventsSystemPrompt(zh),
+						CurrentEventsUserPrompt(text, year), &m_CurEvHttp);
+					if (m_CurEvCancel.load()) return;
+					if (r.Ok) gens = ParseGenEvents(r.Text);
+					else      err = r.Error;
+				}
+			}
+
+			// 3. Apply on the main thread.
+			Hazel::Application::Get().SubmitToMainThread(
+				[this, myToken, gens = std::move(gens), err, year]() mutable
+				{
+					if (myToken != m_CurEvToken.load(std::memory_order_relaxed)) return;
+					if (gens.empty())
+					{
+						m_CurEvState = FetchState::Failed;
+						m_CurEvMsg = err.empty() ? "No events." : err;
+						return;
+					}
+					m_Events.RemoveCurrent();   // replace the live set, don't accumulate
+					std::vector<HistoricalEvent> ev;
+					for (const GenEvent& g : gens)
+					{
+						if (g.Name.empty()) continue;
+						const bool coordsOk = g.HasCoords &&
+							g.Lat >= -90.0f && g.Lat <= 90.0f &&
+							g.Lon >= -180.0f && g.Lon <= 180.0f;
+						if (!coordsOk) continue;   // current events need a real location
+						HistoricalEvent e;
+						e.Name = g.Name; e.Description = g.Summary;
+						e.Year = g.Year ? g.Year : year;
+						e.Location.Latitude = g.Lat; e.Location.Longitude = g.Lon;
+						e.FromAi = true; e.Current = true; e.Kind = g.Kind;
+						ev.push_back(std::move(e));
+					}
+					const int n = m_Events.Append(ev);
+					if (year > m_YearMax) m_YearMax = year;   // extend the timeline
+					m_Year = year;                            // jump to now so they show
+					m_Similarity.Build(m_Events.All());
+					WriteCurrentEventsFile();
+					m_CurEvState = FetchState::Loaded;
+					char buf[48]; std::snprintf(buf, sizeof(buf), "+%d", n);
+					m_CurEvMsg = buf;
+				});
+		});
+	}
+
+	void HistoricalMapLayer::StopCurrentEvents()
+	{
+		m_CurEvCancel.store(true);
+		HttpAbort(&m_CurEvHttp);
+		if (m_CurEvThread.joinable())
+			m_CurEvThread.join();
+	}
+
+	void HistoricalMapLayer::WriteCurrentEventsFile() const
+	{
+		auto esc = [](const std::string& s)
+		{
+			std::string o;
+			for (unsigned char c : s)
+			{
+				if (c == '"' || c == '\\') { o += '\\'; o += (char)c; }
+				else if (c == '\n') o += "\\n";
+				else if (c == '\r') o += "\\r";
+				else if (c == '\t') o += "\\t";
+				else if (c >= 0x20) o += (char)c;
+			}
+			return o;
+		};
+
+		std::string json = "{\"type\":\"FeatureCollection\",\"features\":[";
+		bool first = true;
+		for (const auto& e : m_Events.All())
+		{
+			if (!e.Current) continue;
+			if (!first) json += ",";
+			first = false;
+			char coords[64]; std::snprintf(coords, sizeof(coords), "%.4f,%.4f",
+				e.Location.Longitude, e.Location.Latitude);
+			char yr[24]; std::snprintf(yr, sizeof(yr), "%d", e.Year);
+			json += "{\"type\":\"Feature\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[";
+			json += coords;
+			json += "]},\"properties\":{\"name\":\"" + esc(e.Name) + "\",";
+			json += "\"description\":\"" + esc(e.Description) + "\",";
+			json += "\"kind\":\"" + esc(e.Kind) + "\",";
+			json += "\"year\":" + std::string(yr) + ",\"ai\":true,\"current\":true}}";
+		}
+		json += "]}";
+
+		const char* path = "assets/data/events_current.geojson";
+		const std::string tmp = std::string(path) + ".tmp";
+		{
+			std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+			if (!out) { HZ_WARN("Could not write {}", tmp); return; }
+			out << json;
+		}
+		std::error_code ec;
+		std::filesystem::rename(tmp, path, ec);
+		if (ec) { std::filesystem::remove(path, ec); std::filesystem::rename(tmp, path, ec); }
+	}
+
+	// Present-day country facts, grouped by category. Shown in the selection
+	// panel when the selected polity's name matches a modern country (M85).
+	void HistoricalMapLayer::DrawCountryFacts(const Country& c)
+	{
+		if (!ImGui::CollapsingHeader(T("Country facts (present day)"),
+			ImGuiTreeNodeFlags_DefaultOpen))
+			return;
+
+		// Group digits with thousands separators, e.g. 1410000000 -> 1,410,000,000.
+		auto human = [](long long n) {
+			std::string s = std::to_string(n), out;
+			int cnt = 0;
+			for (int i = (int)s.size() - 1; i >= 0; --i) {
+				out.push_back(s[i]);
+				if (++cnt % 3 == 0 && i > 0) out.push_back(',');
+			}
+			std::reverse(out.begin(), out.end());
+			return out;
+		};
+
+		ImGui::TextDisabled("%s", T("Geography"));
+		if (!c.Capital.empty()) ImGui::BulletText(T("Capital: %s"), LD(c.Capital).c_str());
+		if (!c.Region.empty())  ImGui::BulletText(T("Region: %s"),  LD(c.Region).c_str());
+		if (c.AreaKm2 > 0)      ImGui::BulletText(T("Area: %s km^2"), human(c.AreaKm2).c_str());
+
+		ImGui::TextDisabled("%s", T("People"));
+		if (c.Population > 0)   ImGui::BulletText(T("Population: %s"), human(c.Population).c_str());
+		if (!c.Languages.empty()) {
+			std::string langs;
+			for (size_t i = 0; i < c.Languages.size(); ++i) {
+				if (i) langs += ", ";
+				langs += LD(c.Languages[i]);
+			}
+			ImGui::BulletText(T("Languages: %s"), langs.c_str());
+		}
+
+		ImGui::TextDisabled("%s", T("Politics & economy"));
+		if (!c.Government.empty()) ImGui::BulletText(T("Government: %s"), LD(c.Government).c_str());
+		if (!c.Currency.empty())   ImGui::BulletText(T("Currency: %s"),   LD(c.Currency).c_str());
+
+		ImGui::TextDisabled("%s", T("Approximate reference values; AI can add depth."));
+
+		// --- AI enrichment (M86): deeper categorized facts on demand. ---------
+		const bool haveFacts = m_CountryFactsCache.count(c.Name) != 0;
+		const bool busy = (m_FactsState == FetchState::Loading && m_FactsCountry == c.Name);
+
+		if (m_LlmAsk && m_LlmAsk->Configured())
+		{
+			if (busy)
+				ImGui::TextDisabled("%s", T("Generating deeper facts..."));
+			else if (ImGui::SmallButton(haveFacts ? T("Regenerate with AI##cf")
+			                                       : T("Generate deeper facts (AI)##cf")))
+				GenerateCountryFacts(c);
+			if (m_FactsState == FetchState::Failed && m_FactsCountry == c.Name)
+				ImGui::TextDisabled("%s", T("AI request failed."));
+		}
+
+		auto it = m_CountryFactsCache.find(c.Name);
+		if (it != m_CountryFactsCache.end() && !it->second.empty())
+		{
+			ImGui::Spacing();
+			// Group by category, in a stable order.
+			const char* order[] = { "Geography", "Politics", "Culture", "Economy", "History", "Other" };
+			for (const char* cat : order)
+			{
+				bool header = false;
+				for (const auto& f : it->second)
+				{
+					if (f.Category != cat) continue;
+					if (!header) { ImGui::TextDisabled("%s (AI)", T(cat)); header = true; }
+					ImGui::Bullet();
+					ImGui::TextWrapped("%s", LD(f.Text).c_str());
+				}
+			}
+			ImGui::TextDisabled("%s", T("AI-generated; verify important details."));
+		}
+	}
+
+	void HistoricalMapLayer::GenerateCountryFacts(const Country& c)
+	{
+		if (!m_LlmAsk || !m_LlmAsk->Configured()) return;
+
+		m_FactsState   = FetchState::Loading;
+		m_FactsCountry = c.Name;
+		const uint64_t myToken = m_FactsToken.fetch_add(1, std::memory_order_relaxed) + 1;
+
+		// Ground the request on the static baseline so the model complements
+		// rather than repeats it.
+		std::string known;
+		known += "Capital: " + c.Capital + "\n";
+		known += "Region: " + c.Region + "\n";
+		known += "Population: " + std::to_string(c.Population) + "\n";
+		known += "Area km2: " + std::to_string(c.AreaKm2) + "\n";
+		known += "Government: " + c.Government + "\n";
+		known += "Currency: " + c.Currency + "\n";
+		if (!c.Languages.empty())
+		{
+			known += "Languages: ";
+			for (size_t i = 0; i < c.Languages.size(); ++i)
+			{ if (i) known += ", "; known += c.Languages[i]; }
+			known += "\n";
+		}
+
+		const bool zh = (GetLanguage() == Language::Chinese);
+		const std::string sys  = CountryFactsSystemPrompt(zh);
+		const std::string user = CountryFactsUserPrompt(c.Name, known);
+		const std::string name = c.Name;
+
+		m_LlmAsk->AskAsync(sys, user,
+			[this, myToken, name](LlmResult r)
+			{
+				if (myToken != m_FactsToken.load(std::memory_order_relaxed))
+					return;   // superseded by a newer request
+				if (r.Ok)
+				{
+					auto facts = ParseCountryFacts(r.Text);
+					if (!facts.empty())
+						m_CountryFactsCache[name] = std::move(facts);
+					m_FactsState = FetchState::Loaded;
+				}
+				else
+				{
+					m_FactsState = FetchState::Failed;
+				}
+			});
+	}
+
+	// Importance score: population, with capitals given a floor so they surface
+	// early, and unknown-population (historical-only) cities a modest baseline.
+	int HistoricalMapLayer::CityScore(const City& c)
+	{
+		if (c.Capital) return std::max(c.Population, 3000000);
+		return c.Population > 0 ? c.Population : 400000;
+	}
+
+	// The minimum score a city needs to be drawn, rising as the camera pulls
+	// back — zoomed out shows only capitals / megacities, zoomed in shows all.
+	int HistoricalMapLayer::CityMinScore() const
+	{
+		const float dist = glm::length(m_OrbitCamera.GetPosition());
+		const float t = glm::clamp((dist - 135.0f) / (360.0f - 135.0f), 0.0f, 1.0f);
+		return (int)(t * t * 9000000.0f);
+	}
+
+	void HistoricalMapLayer::DrawGlobeLabels()
+	{
+		if (m_Cities.All().empty()) return;
+
+		Hazel::Window& win = Hazel::Application::Get().GetWindow();
+		const float w = (float)win.GetWidth();
+		const float h = (float)win.GetHeight();
+		if (w < 1.0f || h < 1.0f) return;
+
+		const glm::vec3 camPos = m_OrbitCamera.GetPosition();
+		const float     R  = GlobeView::kRadius;
+		const float     R2 = R * R;
+		const glm::mat4 vp = m_OrbitCamera.GetViewProjection();
+
+		// 1. Project every near-hemisphere city that clears the zoom tier to
+		//    screen. `rank` (importance) drives who wins overlaps; capitals get
+		//    a gold tint.
+		const int minScore = CityMinScore();
+		struct Lbl { ImVec2 pos; int rank; bool capital; std::string name; };
+		std::vector<Lbl> labels;
+		labels.reserve(m_Cities.All().size());
+		for (const auto& city : m_Cities.All())
+		{
+			const int score = CityScore(city);
+			if (score < minScore) continue;                   // below zoom tier
+			const glm::vec3 sp = GlobeView::ToSphere(city.Location);
+			if (glm::dot(sp, camPos) <= R2) continue;         // far hemisphere
+			const glm::vec4 clip = vp * glm::vec4(sp * 1.01f, 1.0f);
+			if (clip.w <= 1e-4f) continue;
+			const float ndcX = clip.x / clip.w;
+			const float ndcY = clip.y / clip.w;
+			if (ndcX < -1.0f || ndcX > 1.0f || ndcY < -1.0f || ndcY > 1.0f) continue;
+			const float sx = (ndcX * 0.5f + 0.5f) * w;
+			const float sy = (1.0f - (ndcY * 0.5f + 0.5f)) * h;
+			labels.push_back({ ImVec2(sx + 7.0f, sy - 7.0f), score, city.Capital, LD(city.Name) });
+		}
+
+		// 2. Most important cities first, so they win overlaps.
+		std::sort(labels.begin(), labels.end(),
+			[](const Lbl& a, const Lbl& b) { return a.rank > b.rank; });
+
+		// 3. Draw, skipping any label whose box overlaps one already placed —
+		//    de-clutters dense clusters without hiding isolated cities.
+		//    Use the BACKGROUND draw list so labels sit above the globe but
+		//    BELOW every ImGui window/menu (the foreground list bled through
+		//    panels). Opening a window now correctly occludes the labels.
+		ImDrawList* dl = ImGui::GetBackgroundDrawList();
+		std::vector<ImVec4> taken;   // occupied boxes: (minX, minY, maxX, maxY)
+		taken.reserve(labels.size());
+		for (const auto& L : labels)
+		{
+			const ImVec2 sz = ImGui::CalcTextSize(L.name.c_str());
+			const ImVec4 box(L.pos.x - 2.0f, L.pos.y - 1.0f,
+			                 L.pos.x + sz.x + 2.0f, L.pos.y + sz.y + 1.0f);
+			bool overlaps = false;
+			for (const auto& t : taken)
+				if (box.x < t.z && box.z > t.x && box.y < t.w && box.w > t.y)
+				{ overlaps = true; break; }
+			if (overlaps) continue;
+			taken.push_back(box);
+			const ImU32 col = L.capital ? IM_COL32(255, 226, 148, 245)   // gold
+			                            : IM_COL32(255, 255, 255, 240);  // white
+			dl->AddText(ImVec2(L.pos.x + 1.0f, L.pos.y + 1.0f), IM_COL32(0, 0, 0, 210), L.name.c_str());
+			dl->AddText(L.pos, col, L.name.c_str());
+		}
+	}
+
 	void HistoricalMapLayer::DrawLoadingOverlay()
 	{
 		if (!m_ShowLoading) return;
@@ -3155,6 +4085,24 @@ namespace HistoricalMap {
 		const glm::vec4 kPolarCol  { 0.6f,  0.8f,  1.0f,  0.27f };
 		const glm::vec4 kCoastCol  { 0.85f, 0.92f, 1.0f,  0.85f };
 
+		// Moving sun, shared by the lit-globe shader and the fallback shading.
+		const glm::vec3 sunDir = glm::normalize(glm::vec3(
+			std::cos(m_Time * 0.05f) * 0.75f, 0.35f, std::sin(m_Time * 0.05f) * 0.75f));
+
+		// M78: custom-shader lit globe (per-pixel lighting + Fresnel atmosphere).
+		// Drawn first so it writes depth; the Renderer2D overlays composite on
+		// top. Falls back to the textured-patch path below when not ready.
+		const bool litGlobe = (m_ShowTerrain && m_UseGpuGlobe && m_EarthTexture && m_Globe.Ready());
+		if (litGlobe)
+		{
+			// Clouds drift slowly westward; wrap the scroll offset to [0,1).
+			const float cloudScroll = m_ShowClouds
+				? (m_Time * 0.004f - std::floor(m_Time * 0.004f)) : 0.0f;
+			m_Globe.Render(m_OrbitCamera.GetViewProjection(), camPos, sunDir,
+				m_EarthTexture, m_NightTexture,
+				m_ShowClouds ? m_CloudTexture : nullptr, cloudScroll);
+		}
+
 		// 0. Starfield — pseudo-random stars fixed on a distant sphere, gently
 		//    twinkling. Positions are generated once (xorshift-seeded) and
 		//    billboarded toward the camera every frame.
@@ -3200,22 +4148,23 @@ namespace HistoricalMap {
 			}
 		}
 
-		// 0b. Terrain sphere (M61): the equirectangular earth texture wrapped
-		//     onto lat/lon patches, slightly inset (0.995R) so coastlines,
-		//     graticule, and the time-varying boundaries float above without
-		//     z-fighting. Depth testing hides the far hemisphere.
-		if (m_ShowTerrain && m_EarthTexture)
+		// 0b. Ocean planet (M79): a procedural shaded sphere — no photo texture,
+		//     no custom shader. Sun-lit day/night, cool night side, icy poles,
+		//     and a soft sub-solar sheen. Continents read from the coastline +
+		//     border overlays drawn on top. Inset 0.995R so those float above.
+		if (m_ShowTerrain && !litGlobe)
 		{
-			constexpr int kLonSteps = 48, kLatSteps = 24;
+			constexpr int kLonSteps = 128, kLatSteps = 64;
 			const glm::vec3 camDir = glm::normalize(camPos);
-			auto uv = [](float lat, float lon)
-			{
-				return glm::vec2((lon + 180.0f) / 360.0f, (lat + 90.0f) / 180.0f);
-			};
+			const glm::vec3 deepC(0.02f, 0.07f, 0.16f);   // night ocean
+			const glm::vec3 dayC (0.10f, 0.34f, 0.60f);   // day ocean
+			const glm::vec3 iceC (0.80f, 0.86f, 0.92f);   // polar ice
 			for (int la = 0; la < kLatSteps; ++la)
 			{
 				const float lat0 = -90.0f + 180.0f * (float)la / (float)kLatSteps;
 				const float lat1 = -90.0f + 180.0f * (float)(la + 1) / (float)kLatSteps;
+				const float latMid = 0.5f * (lat0 + lat1);
+				const float ice = std::min(1.0f, std::max(0.0f, (std::fabs(latMid) - 66.0f) / 24.0f));
 				for (int lo = 0; lo < kLonSteps; ++lo)
 				{
 					const float lon0 = -180.0f + 360.0f * (float)lo / (float)kLonSteps;
@@ -3224,13 +4173,19 @@ namespace HistoricalMap {
 					const glm::vec3 b = GlobeView::ToSphere({ lat0, lon1 }) * 0.995f;
 					const glm::vec3 cc = GlobeView::ToSphere({ lat1, lon1 }) * 0.995f;
 					const glm::vec3 d = GlobeView::ToSphere({ lat1, lon0 }) * 0.995f;
-					// Cheap cull: skip patches clearly on the far side.
-					if (glm::dot(glm::normalize(a + b + cc + d), camDir) < -0.25f)
-						continue;
-					Hazel::Renderer2D::DrawTexturedTriangle(a, b, cc,
-						uv(lat0, lon0), uv(lat0, lon1), uv(lat1, lon1), m_EarthTexture);
-					Hazel::Renderer2D::DrawTexturedTriangle(a, cc, d,
-						uv(lat0, lon0), uv(lat1, lon1), uv(lat1, lon0), m_EarthTexture);
+					const glm::vec3 nrm = glm::normalize(a + b + cc + d);
+					if (glm::dot(nrm, camDir) < -0.25f) continue;   // far-side cull
+
+					const float dsun = std::max(0.0f, glm::dot(nrm, sunDir));
+					glm::vec3 col = deepC + (dayC - deepC) * dsun;                 // day/night
+					col = glm::mix(col, iceC * (0.35f + 0.65f * dsun), ice);       // icy poles
+					col += glm::vec3(1.0f) * (std::pow(dsun, 8.0f) * 0.12f);       // sub-solar sheen
+					const float warm = std::exp(-std::pow((dsun - 0.06f) / 0.10f, 2.0f));
+					col += glm::vec3(0.35f, 0.15f, 0.05f) * warm * 0.22f;          // sunset band
+					const glm::vec4 c4{ std::min(1.0f, col.r), std::min(1.0f, col.g),
+					                    std::min(1.0f, col.b), 1.0f };
+					Hazel::Renderer2D::DrawTriangle(a, b, cc, c4);
+					Hazel::Renderer2D::DrawTriangle(a, cc, d, c4);
 				}
 			}
 		}
@@ -3274,13 +4229,20 @@ namespace HistoricalMap {
 			xAxis = glm::normalize(xAxis);
 			const glm::vec3 yAxis = glm::cross(zAxis, xAxis);
 
-			const float discSize = 2.0f * R;
+			// Backdrop as a *filled circle* (not a quad) — a square quad's four
+			// corners poked out past the round globe silhouette. DrawCircle with
+			// thickness 1.0 fills the whole disc; sized just inside the ocean
+			// limb (0.993R) so no dark rim shows.
+			const float discSize = 2.0f * R * 0.993f;
 			glm::mat4 m(1.0f);
 			m[0] = glm::vec4(xAxis * discSize, 0.0f);
 			m[1] = glm::vec4(yAxis * discSize, 0.0f);
 			m[2] = glm::vec4(zAxis * discSize, 0.0f);
 			m[3] = glm::vec4(discCenter,       1.0f);
-			Hazel::Renderer2D::DrawQuad(m, glm::vec4{ 0.07f, 0.10f, 0.16f, 1.0f });
+			// The lit-globe shader already fills the sphere; only the fallback
+			// needs this dark base disc behind the wireframe.
+			if (!litGlobe)
+				Hazel::Renderer2D::DrawCircle(m, glm::vec4{ 0.05f, 0.08f, 0.14f, 1.0f }, 1.0f, 0.01f);
 
 			// 1b. Atmosphere glow — soft camera-facing rings hugging the
 			//     silhouette (Renderer2D::DrawCircle with a wide fade). Two
@@ -3298,34 +4260,136 @@ namespace HistoricalMap {
 			glowRing(2.0f * R * 1.120f, 0.15f, 0.60f, { 0.22f, 0.42f, 0.90f, 0.16f });
 		}
 
-		// 2. Graticule + Tropics + polar circles.
-		for (int lon = -180; lon < 180; lon += 30)
+		// 2. Graticule + Tropics + polar circles. These crisscross lines look
+		//    cluttered over a real satellite texture, so only draw them for the
+		//    procedural globe (photoreal Earth already reads as a planet).
+		if (!litGlobe)
 		{
-			const bool isPrime = (lon == 0);
-			strokeArc({ -89.0f, (float)lon }, { 89.0f, (float)lon }, 36,
-				isPrime ? kEquatorCol : kGridCol);
+			for (int lon = -180; lon < 180; lon += 30)
+			{
+				const bool isPrime = (lon == 0);
+				strokeArc({ -89.0f, (float)lon }, { 89.0f, (float)lon }, 36,
+					isPrime ? kEquatorCol : kGridCol);
+			}
+			for (int lat = -60; lat <= 60; lat += 30)
+			{
+				const bool isEquator = (lat == 0);
+				const glm::vec4& col = isEquator ? kEquatorCol : kGridCol;
+				for (int lon = -180; lon < 180; lon += 30)
+					strokeArc({ (float)lat, (float)lon }, { (float)lat, (float)(lon + 30) }, 6, col);
+			}
+			for (float latF : { 23.44f, -23.44f })
+				for (int lon = -180; lon < 180; lon += 30)
+					strokeArc({ latF, (float)lon }, { latF, (float)(lon + 30) }, 6, kTropicCol);
+			for (float latF : { 66.56f, -66.56f })
+				for (int lon = -180; lon < 180; lon += 30)
+					strokeArc({ latF, (float)lon }, { latF, (float)(lon + 30) }, 6, kPolarCol);
 		}
-		for (int lat = -60; lat <= 60; lat += 30)
-		{
-			const bool isEquator = (lat == 0);
-			const glm::vec4& col = isEquator ? kEquatorCol : kGridCol;
-			for (int lon = -180; lon < 180; lon += 30)
-				strokeArc({ (float)lat, (float)lon }, { (float)lat, (float)(lon + 30) }, 6, col);
-		}
-		for (float latF : { 23.44f, -23.44f })
-			for (int lon = -180; lon < 180; lon += 30)
-				strokeArc({ latF, (float)lon }, { latF, (float)(lon + 30) }, 6, kTropicCol);
-		for (float latF : { 66.56f, -66.56f })
-			for (int lon = -180; lon < 180; lon += 30)
-				strokeArc({ latF, (float)lon }, { latF, (float)(lon + 30) }, 6, kPolarCol);
 
-		// 3. Coastlines.
-		for (const auto& coast : m_Coastlines)
+		// 2b. Land fill (M80) — the continents, filled as shaded triangles just
+		//     above the ocean sphere so the globe reads as Earth, not a blank
+		//     water world. Each continent was ear-clipped once in LazyInit; here
+		//     we sun-shade every front-facing triangle (day/night), tinting the
+		//     ice continents (Greenland / Antarctica) toward white.
+		//     Skipped under the photoreal globe — the real texture is the land.
+		if (m_ShowTerrain && !litGlobe)
 		{
-			const auto& p = coast.Points;
-			for (size_t i = 1; i < p.size(); ++i)
-				strokeArc(p[i - 1], p[i], 6, kCoastCol);
+			const glm::vec3 landNight(0.05f, 0.08f, 0.07f);   // dark night land
+			const glm::vec3 iceDay   (0.82f, 0.87f, 0.92f);   // sunlit ice
+			const glm::vec3 iceNight (0.12f, 0.16f, 0.22f);   // night ice
+			constexpr float kLandR = 0.997f;
+
+			// Latitude-based biome color — rough Earth banding so the land isn't
+			// one flat green: rainforest → desert → temperate → boreal → tundra.
+			auto biome = [](float lat) -> glm::vec3
+			{
+				const float a = std::fabs(lat);
+				const glm::vec3 trop(0.20f, 0.40f, 0.16f);   // equatorial rainforest
+				const glm::vec3 arid(0.62f, 0.52f, 0.32f);   // subtropical desert
+				const glm::vec3 temp(0.28f, 0.40f, 0.20f);   // temperate forest
+				const glm::vec3 bor (0.34f, 0.37f, 0.26f);   // boreal olive
+				const glm::vec3 tund(0.58f, 0.58f, 0.55f);   // tundra grey
+				if (a < 18.0f) return glm::mix(trop, arid, (a / 18.0f) * 0.6f);
+				if (a < 32.0f) return glm::mix(arid, temp, (a - 18.0f) / 14.0f);
+				if (a < 50.0f) return temp;
+				if (a < 62.0f) return glm::mix(temp, bor,  (a - 50.0f) / 12.0f);
+				if (a < 72.0f) return glm::mix(bor,  tund, (a - 62.0f) / 10.0f);
+				return tund;
+			};
+
+			// Draw one small land patch, sun-shaded. Vertices are lat/lon; each
+			// is projected onto the sphere so the patch hugs the surface.
+			auto drawPatch = [&](const LatLon& A, const LatLon& B, const LatLon& C,
+			                     bool icy)
+			{
+				const glm::vec3 sa = GlobeView::ToSphere(A) * kLandR;
+				const glm::vec3 sb = GlobeView::ToSphere(B) * kLandR;
+				const glm::vec3 sc = GlobeView::ToSphere(C) * kLandR;
+				if (!isFront(sa) || !isFront(sb) || !isFront(sc)) return;
+				const float midLat = (A.Latitude + B.Latitude + C.Latitude) / 3.0f;
+				const glm::vec3 dayC   = icy ? iceDay   : biome(midLat);
+				const glm::vec3 nightC = icy ? iceNight : landNight;
+				const glm::vec3 nrm = glm::normalize(sa + sb + sc);
+				const float dsun = std::max(0.0f, glm::dot(nrm, sunDir));
+				glm::vec3 col = nightC + (dayC - nightC) * dsun;
+				col += glm::vec3(1.0f) * (std::pow(dsun, 10.0f) * 0.06f);         // faint sheen
+				const float warm = std::exp(-std::pow((dsun - 0.06f) / 0.10f, 2.0f));
+				col += glm::vec3(0.35f, 0.16f, 0.06f) * warm * 0.30f;             // sunset band
+				Hazel::Renderer2D::DrawTriangle(sa, sb, sc,
+					glm::vec4{ std::min(1.0f, col.r), std::min(1.0f, col.g),
+					           std::min(1.0f, col.b), 1.0f });
+			};
+
+			// Uniformly subdivide a lat/lon triangle into n^2 sub-triangles so
+			// large continent triangles don't chord below the ocean sphere.
+			// Lattice L(i,j) = A + (B-A)*i/n + (C-A)*j/n, for i+j <= n.
+			auto fillTri = [&](const LatLon& A, const LatLon& B, const LatLon& C, bool icy)
+			{
+				auto span = [](float a, float b, float c) {
+					return std::max(a, std::max(b, c)) - std::min(a, std::min(b, c));
+				};
+				const float ext = std::max(span(A.Latitude, B.Latitude, C.Latitude),
+				                           span(A.Longitude, B.Longitude, C.Longitude));
+				const int n = std::max(1, std::min(10, (int)std::ceil(ext / 6.0f)));
+				auto L = [&](int i, int j) {
+					const float u = (float)i / n, v = (float)j / n;
+					return LatLon{
+						A.Latitude  + (B.Latitude  - A.Latitude)  * u + (C.Latitude  - A.Latitude)  * v,
+						A.Longitude + (B.Longitude - A.Longitude) * u + (C.Longitude - A.Longitude) * v };
+				};
+				for (int i = 0; i < n; ++i)
+					for (int j = 0; j < n - i; ++j)
+					{
+						drawPatch(L(i, j), L(i + 1, j), L(i, j + 1), icy);   // up
+						if (i + j < n - 1)
+							drawPatch(L(i + 1, j), L(i + 1, j + 1), L(i, j + 1), icy);   // down
+					}
+			};
+
+			for (size_t ci = 0; ci < m_LandTris.size() && ci < m_Coastlines.size(); ++ci)
+			{
+				const std::string& name = m_Coastlines[ci].Name;
+				// Antarctica's outline is an open ring spanning all longitudes;
+				// lat/lon triangulation smears it, so skip it — the icy-pole
+				// shading of the ocean sphere already covers the south pole.
+				if (name == "Antarctica") continue;
+				const bool icy = (name == "Greenland");
+				const auto& tris = m_LandTris[ci];
+				for (size_t i = 0; i + 2 < tris.size(); i += 3)
+					fillTri(tris[i], tris[i + 1], tris[i + 2], icy);
+			}
 		}
+
+		// 3. Coastlines — coarse outlines, only for the procedural globe. The
+		//    photoreal texture already shows real coastlines, so drawing these
+		//    on top just looks like ugly wireframe.
+		if (!litGlobe)
+			for (const auto& coast : m_Coastlines)
+			{
+				const auto& p = coast.Points;
+				for (size_t i = 1; i < p.size(); ++i)
+					strokeArc(p[i - 1], p[i], 6, kCoastCol);
+			}
 
 		// 3b. Tectonic plates (M39). Two layers, visually distinct:
 		//     NOW   = bright solid boundary outline.
@@ -3389,13 +4453,18 @@ namespace HistoricalMap {
 			// can be 200+ polities at once — slim outlines, fill only the
 			// selected one, so the frame rate survives.
 			const bool dense   = activeList.size() > 30;
-			const int  arcSegs = dense ? 2 : 6;
+			const int  arcSegs = dense ? (litGlobe ? 4 : 2) : 6;
 			for (const auto& active : activeList)
 			{
 				const Civilization&   civ  = *active.Civ;
 				const RegionSnapshot& snap = *active.Snap;
 				const bool isSelected = m_Selected.has_value() &&
 				                        m_Selected->Civ.Name == civ.Name;
+				// Over the photoreal texture, a wall of 200+ colored borders
+				// looks messy. Show borders only for the selected polity there;
+				// the procedural globe still shows them all for context.
+				if (litGlobe && dense && !isSelected)
+					continue;
 				const glm::vec3 civColor = ColorForCiv(civ.Name);
 				const float a = isSelected ? (0.6f + 0.4f * pulse) : 1.0f;
 				const glm::vec4 outlineCol{ civColor.r, civColor.g, civColor.b, a };
@@ -3427,31 +4496,56 @@ namespace HistoricalMap {
 			}
 		}
 
-		// 4b. City markers — small blue billboards. Fade older ones (before founding).
+		// 4b. City markers (M80/M84) — the cities layer is the PRESENT-DAY world:
+		//     every current city always shows at full strength, independent of
+		//     the timeline. The year slider only drives the region/territory
+		//     layer above; cities are the constant geographic reference.
 		{
 			const glm::vec3 worldUp(0.0f, 1.0f, 0.0f);
+			const int minScore = CityMinScore();
 			for (const auto& city : m_Cities.All())
 			{
-				// Skip cities founded after m_Year (subtle historical accuracy).
-				if (city.FoundedYear != 0 && city.FoundedYear > m_Year + 200) continue;
+				if (CityScore(city) < minScore) continue;   // zoom tier
 
 				const glm::vec3 surface = GlobeView::ToSphere(city.Location);
 				if (!isFront(surface)) continue;
+
 				const glm::vec3 z = glm::normalize(camPos - surface);
 				glm::vec3 x = glm::cross(worldUp, z);
 				if (glm::length(x) < 1e-3f) x = glm::vec3(1.0f, 0.0f, 0.0f);
 				x = glm::normalize(x);
 				const glm::vec3 y = glm::cross(z, x);
-				const glm::vec3 pos = surface + z * 0.3f;
+				const glm::vec3 pos = surface + z * 0.35f;
 
-				// Small square dot.
-				glm::mat4 m(1.0f);
-				const float s = 0.9f;
-				m[0] = glm::vec4(x * s, 0.0f);
-				m[1] = glm::vec4(y * s, 0.0f);
-				m[2] = glm::vec4(z * s, 0.0f);
-				m[3] = glm::vec4(pos,   1.0f);
-				Hazel::Renderer2D::DrawQuad(m, glm::vec4{ 0.5f, 0.75f, 1.0f, 0.85f });
+				auto billboard = [&](float s) {
+					glm::mat4 m(1.0f);
+					m[0] = glm::vec4(x * s, 0.0f);
+					m[1] = glm::vec4(y * s, 0.0f);
+					m[2] = glm::vec4(z * s, 0.0f);
+					m[3] = glm::vec4(pos,   1.0f);
+					return m;
+				};
+
+				// Bigger dots for bigger cities; capitals get a gold ring.
+				const float pf = city.Population > 8000000 ? 1.35f
+				               : city.Population > 2000000 ? 1.1f : 0.9f;
+				if (city.Capital)
+				{
+					// Gold star-ish: outer ring + warm core.
+					Hazel::Renderer2D::DrawQuad(billboard(3.1f * pf),
+						glm::vec4{ 1.0f, 0.82f, 0.35f, 0.22f });
+					Hazel::Renderer2D::DrawQuad(billboard(1.9f * pf),
+						glm::vec4{ 1.0f, 0.86f, 0.42f, 0.95f });
+					Hazel::Renderer2D::DrawQuad(billboard(0.8f * pf),
+						glm::vec4{ 1.0f, 0.98f, 0.85f, 1.0f });
+				}
+				else
+				{
+					Hazel::Renderer2D::DrawQuad(billboard(2.4f * pf),
+						glm::vec4{ 0.75f, 0.88f, 1.0f, 0.16f });
+					Hazel::Renderer2D::DrawQuad(billboard(1.4f * pf),
+						glm::vec4{ 0.90f, 0.96f, 1.0f, 0.95f });
+				}
 			}
 		}
 
@@ -3501,8 +4595,13 @@ namespace HistoricalMap {
 				const glm::vec3 surfaceOut = surface + z * 0.5f;  // lifted slightly off the sphere
 
 				const float ringR = 2.0f + 1.5f * ringPulse * closeness;
-				const glm::vec4 dotCol { 1.0f, 0.9f, 0.5f, 0.6f + 0.4f * closeness };
-				const glm::vec4 ringCol{ 1.0f, 0.9f, 0.5f, (0.5f + 0.5f * ringPulse) * closeness };
+				// Marker hue by source: current affairs = red (M74), other AI =
+				// amber (M72), curated = gold.
+				const glm::vec3 hue = e.Current ? glm::vec3(0.90f, 0.32f, 0.28f)
+				                    : e.FromAi  ? glm::vec3(0.93f, 0.58f, 0.28f)
+				                                : glm::vec3(1.0f, 0.9f, 0.5f);
+				const glm::vec4 dotCol { hue.r, hue.g, hue.b, 0.6f + 0.4f * closeness };
+				const glm::vec4 ringCol{ hue.r, hue.g, hue.b, (0.5f + 0.5f * ringPulse) * closeness };
 
 				// Solid dot quad (billboarded).
 				{
@@ -3523,6 +4622,79 @@ namespace HistoricalMap {
 					glm::vec3 a = surfaceOut + ringR * (std::cos(t0) * x + std::sin(t0) * y);
 					glm::vec3 b = surfaceOut + ringR * (std::cos(t1) * x + std::sin(t1) * y);
 					Hazel::Renderer2D::DrawLine(a, b, ringCol);
+				}
+			}
+		}
+
+		// 5b. Relationship web (M77): when a civilization is selected, draw
+		//     great-circle arcs from its territory centre to its events, its
+		//     people's birthplaces, and the related civs it mentions — so the
+		//     "everything connected to this target" is visible on the globe.
+		if (m_Selected.has_value())
+		{
+			const Civilization& sc = m_Selected->Civ;
+			const RegionSnapshot* ss = sc.SnapshotAt(m_Year);
+			const BoundingBox& bb = ss ? ss->BBox : m_Selected->Snapshot.BBox;
+			const LatLon origin{ (bb.MinLat + bb.MaxLat) * 0.5f, (bb.MinLon + bb.MaxLon) * 0.5f };
+			const float flow = 0.55f + 0.45f * std::sin(m_Time * 2.0f);
+
+			// Events of this civ (gold).
+			const glm::vec4 evCol{ 1.00f, 0.80f, 0.40f, 0.25f + 0.45f * flow };
+			int ec = 0;
+			for (const auto& e : m_Events.All())
+			{
+				if (e.CivName != sc.Name) continue;
+				if (std::abs(e.Year - m_Year) > 500) continue;
+				strokeArc(origin, e.Location, 24, evCol);
+				if (++ec >= 16) break;
+			}
+			// People of this civ — birthplaces (purple).
+			const glm::vec4 pCol{ 0.85f, 0.55f, 1.00f, 0.22f + 0.45f * flow };
+			int pc = 0;
+			for (const auto& pr : m_People.All())
+			{
+				if (pr.CivName != sc.Name) continue;
+				strokeArc(origin, pr.BirthPlace, 24, pCol);
+				if (++pc >= 14) break;
+			}
+			// Related civs it mentions — centre to centre (teal).
+			const glm::vec4 mCol{ 0.35f, 0.90f, 0.80f, 0.28f + 0.45f * flow };
+			for (const auto& mname : sc.Mentions)
+			{
+				for (const auto& c : m_Regions.All())
+				{
+					if (c.Name != mname) continue;
+					const RegionSnapshot* ms = c.SnapshotAt(m_Year);
+					if (!ms && c.Snapshots.empty()) break;
+					const BoundingBox& mb = ms ? ms->BBox : c.Snapshots.front().BBox;
+					const LatLon target{ (mb.MinLat + mb.MaxLat) * 0.5f,
+					                     (mb.MinLon + mb.MaxLon) * 0.5f };
+					strokeArc(origin, target, 32, mCol);
+					break;
+				}
+			}
+
+			// Pulsing highlight ring at the target's centre.
+			const glm::vec3 surface = GlobeView::ToSphere(origin);
+			if (isFront(surface))
+			{
+				const glm::vec3 z = glm::normalize(camPos - surface);
+				const glm::vec3 worldUp(0.0f, 1.0f, 0.0f);
+				glm::vec3 x = glm::cross(worldUp, z);
+				if (glm::length(x) < 1e-3f) x = glm::vec3(1.0f, 0.0f, 0.0f);
+				x = glm::normalize(x);
+				const glm::vec3 y = glm::cross(z, x);
+				const glm::vec3 c0 = surface + z * 0.5f;
+				const float ringR = 3.0f + 1.2f * flow;
+				const glm::vec4 hc{ 1.0f, 0.92f, 0.55f, 0.9f };
+				constexpr int seg = 24;
+				for (int i = 0; i < seg; ++i)
+				{
+					const float t0 = (float)i       / seg * glm::two_pi<float>();
+					const float t1 = (float)(i + 1) / seg * glm::two_pi<float>();
+					glm::vec3 aa = c0 + ringR * (std::cos(t0) * x + std::sin(t0) * y);
+					glm::vec3 bb2 = c0 + ringR * (std::cos(t1) * x + std::sin(t1) * y);
+					Hazel::Renderer2D::DrawLine(aa, bb2, hc);
 				}
 			}
 		}
@@ -4159,7 +5331,64 @@ namespace HistoricalMap {
 	{
 		m_ShowAskAI = true;
 		std::snprintf(m_AskAIBuf, sizeof(m_AskAIBuf), "%s", query.c_str());
-		m_AskAIAnswer = m_AIService.Ask(query);
+		RunAsk(query);
+	}
+
+	void HistoricalMapLayer::RunAsk(const std::string& query)
+	{
+		// Offline retrieval first: instant context + clickable related events.
+		m_AskAIAnswer  = m_AIService.Ask(query);
+		m_AskFromCache = false;
+
+		// No LLM configured (or empty query) → the offline answer stands.
+		if (!m_LlmAsk || !m_LlmAsk->Configured() || query.empty())
+		{
+			m_AskState = FetchState::Idle;
+			return;
+		}
+
+		m_AskState = FetchState::Loading;
+		const uint64_t myToken = m_AskToken.fetch_add(1, std::memory_order_relaxed) + 1;
+
+		const bool zh = (GetLanguage() == Language::Chinese);
+		std::string sys =
+			"You are a concise, rigorous historian inside an interactive historical "
+			"world-map app. Answer the user's question grounded in the provided "
+			"context. Use general knowledge only to connect or explain ideas, never "
+			"to invent specific dates, places, or events. If uncertain, say so "
+			"briefly. Keep it to a few sentences.";
+		sys += zh ? " Reply in Simplified Chinese (\xE7\xAE\x80\xE4\xBD\x93\xE4\xB8\xAD\xE6\x96\x87)."
+		          : " Reply in English.";
+
+		const std::string ctx = m_AskAIAnswer.Ok ? m_AskAIAnswer.Text
+		                                          : std::string("(no local matches)");
+		const std::string user = "Question: " + query +
+			"\n\nContext retrieved from the app's historical database:\n" + ctx;
+
+		m_LlmAsk->AskAsync(sys, user,
+			[this, myToken](LlmResult r)
+			{
+				if (myToken != m_AskToken.load(std::memory_order_relaxed))
+					return;   // a newer question superseded this one
+
+				if (r.Ok)
+				{
+					m_AskAIAnswer.Ok    = true;
+					m_AskAIAnswer.Text  = std::move(r.Text);   // EventRefs kept from retrieval
+					m_AskFromCache      = r.FromCache;
+					m_AskState          = FetchState::Loaded;
+				}
+				else
+				{
+					// Keep the offline answer; only surface the error if we had none.
+					m_AskState = FetchState::Failed;
+					if (!m_AskAIAnswer.Ok)
+					{
+						m_AskAIAnswer.Ok   = true;
+						m_AskAIAnswer.Text = r.Error;
+					}
+				}
+			});
 	}
 
 	void HistoricalMapLayer::ReaderBack()

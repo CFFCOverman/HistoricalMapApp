@@ -6,6 +6,12 @@ bin-int/
 Intermediates/
 
 # ============================================================
+# Secrets — never commit API keys (M71). Copy ai_config.example.json
+# to ai_config.json and put your key there, or set HM_AI_API_KEY.
+# ============================================================
+**/assets/ai_config.json
+
+# ============================================================
 # Generated project files — recreate with scripts/Win-GenProjects.bat
 # (Premake is the source of truth: premake5.lua / Dependencies.lua)
 # ============================================================

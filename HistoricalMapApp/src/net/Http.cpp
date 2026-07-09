@@ -123,11 +123,96 @@ namespace HistoricalMap {
 		return ok;
 	}
 
+	bool HttpsPost(const std::wstring& host, const std::wstring& path,
+	               const std::wstring& headers, const std::string& body,
+	               HttpResponse& out, HttpAbortSlot* abort)
+	{
+		out = HttpResponse{};
+
+		HINTERNET session = WinHttpOpen(kUserAgent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+			WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+		if (!session) { out.Error = "WinHttpOpen failed"; return false; }
+
+		bool ok = false;
+		HINTERNET connect = WinHttpConnect(session, host.c_str(), INTERNET_DEFAULT_HTTPS_PORT, 0);
+		HINTERNET request = nullptr;
+		if (!connect) out.Error = "WinHttpConnect failed";
+		else
+		{
+			request = WinHttpOpenRequest(connect, L"POST", path.c_str(), nullptr,
+				WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+			if (!request) out.Error = "WinHttpOpenRequest failed";
+		}
+
+		if (request)
+		{
+			// LLM completions can take a while; be generous on receive.
+			WinHttpSetTimeouts(request, 8000, 8000, 30000, 120000);
+			if (abort) abort->store(request);
+
+			LPCWSTR hdr = headers.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : headers.c_str();
+			DWORD hdrLen = headers.empty() ? 0 : (DWORD)-1L;   // -1 = null-terminated
+			if (!WinHttpSendRequest(request, hdr, hdrLen,
+					(LPVOID)body.data(), (DWORD)body.size(), (DWORD)body.size(), 0))
+				out.Error = "WinHttpSendRequest failed (offline?)";
+			else if (!WinHttpReceiveResponse(request, nullptr))
+				out.Error = "WinHttpReceiveResponse failed";
+			else
+			{
+				DWORD status = 0, sz = sizeof(status);
+				WinHttpQueryHeaders(request,
+					WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+					WINHTTP_HEADER_NAME_BY_INDEX, &status, &sz, WINHTTP_NO_HEADER_INDEX);
+				out.Status = (long)status;
+				{
+					DWORD retry = 0, rs = sizeof(retry);
+					if (WinHttpQueryHeaders(request,
+							WINHTTP_QUERY_RETRY_AFTER | WINHTTP_QUERY_FLAG_NUMBER,
+							WINHTTP_HEADER_NAME_BY_INDEX, &retry, &rs, WINHTTP_NO_HEADER_INDEX))
+						out.RetryAfterSeconds = (int)retry;
+				}
+				// Read the body even on error — API error responses carry JSON detail.
+				DWORD avail = 0;
+				do
+				{
+					avail = 0;
+					if (!WinHttpQueryDataAvailable(request, &avail)) break;
+					if (avail == 0) break;
+					std::string chunk(avail, '\0');
+					DWORD read = 0;
+					if (!WinHttpReadData(request, chunk.data(), avail, &read)) break;
+					chunk.resize(read);
+					out.Body += chunk;
+				} while (avail > 0);
+				ok = (status == 200) && !out.Body.empty();
+				if (status != 200 && out.Error.empty())
+					out.Error = "HTTP " + std::to_string(status);
+			}
+		}
+
+		if (request)
+		{
+			HINTERNET r = abort ? (HINTERNET)abort->exchange(nullptr) : request;
+			if (r) WinHttpCloseHandle(r);
+		}
+		if (connect) WinHttpCloseHandle(connect);
+		WinHttpCloseHandle(session);
+		return ok;
+	}
+
 #else // !HZ_PLATFORM_WINDOWS
 
 	void HttpAbort(HttpAbortSlot*) {}
 
 	bool HttpsGet(const std::wstring&, const std::wstring&, HttpResponse& out, HttpAbortSlot*)
+	{
+		out = HttpResponse{};
+		out.Error = "HTTPS is only implemented on Windows (WinHTTP).";
+		return false;
+	}
+
+	bool HttpsPost(const std::wstring&, const std::wstring&, const std::wstring&,
+	               const std::string&, HttpResponse& out, HttpAbortSlot*)
 	{
 		out = HttpResponse{};
 		out.Error = "HTTPS is only implemented on Windows (WinHTTP).";

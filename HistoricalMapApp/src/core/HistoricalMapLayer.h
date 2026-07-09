@@ -3,7 +3,11 @@
 #include <Hazel.h>
 #include <atomic>
 #include <cstdint>
+#include <thread>
 #include <utility>
+#include <string>
+#include <vector>
+#include <unordered_map>
 
 #include "RegionDatabase.h"
 #include "EventDatabase.h"
@@ -13,7 +17,9 @@
 #include "GlobeView.h"
 #include "CoastlineLoader.h"
 #include "OrbitCamera.h"
+#include "GlobeRenderer.h"
 #include "CityDatabase.h"
+#include "CountryDatabase.h"
 #include "PersonDatabase.h"
 #include "OpenUrl.h"
 #include "SimilarityIndex.h"
@@ -21,6 +27,8 @@
 #include "MusicPlayer.h"
 #include "NotesStore.h"
 #include "AIService.h"
+#include "LlmAskClient.h"
+#include "AiCountryFacts.h"
 #include "WorldDataBootstrap.h"
 #include "WorldEnrichment.h"
 
@@ -66,6 +74,11 @@ namespace HistoricalMap {
 		void StartAIBriefing(const Civilization& civ);
 		void CancelAIBriefing();
 		void RenderGlobe();
+		void DrawGlobeLabels();   // city name labels projected onto the globe
+		int  CityMinScore() const;   // min city "score" to show, by zoom level
+		static int CityScore(const City& c);   // importance = pop, capitals boosted
+		void DrawCountryFacts(const Country& c);   // categorized present-day facts
+		void GenerateCountryFacts(const Country& c);   // AI-enrich facts on demand
 
 		// Navigation: replace the current selection, remembering the previous
 		// one so the Back button can return. `pushHistory=false` is used when
@@ -130,7 +143,18 @@ namespace HistoricalMap {
 		// Terrain base layer (M61): equirectangular earth wrapped onto the
 		// globe as textured sphere patches. Overlays draw on top unchanged.
 		Hazel::Ref<Hazel::Texture2D> m_EarthTexture;
+		Hazel::Ref<Hazel::Texture2D> m_NightTexture;   // M83: city lights (optional)
+		Hazel::Ref<Hazel::Texture2D> m_CloudTexture;   // M83: clouds (optional)
 		bool m_ShowTerrain = true;
+		bool m_ShowCityLabels = true;   // M82: city name labels on the globe
+		bool m_ShowClouds = true;       // M83: cloud layer toggle
+
+		// M81: textured, per-pixel-lit globe (real Earth photo on a GPU sphere).
+		// Falls back to the procedural shaded-ocean globe if the shader/texture
+		// can't build. m_UseGpuGlobe lets the user turn the GPU path off from
+		// Settings (e.g. on a weak GPU) without touching code.
+		GlobeRenderer m_Globe;
+		bool m_UseGpuGlobe = true;
 
 		// Self-provisioning world data (M65): downloads terrain + country
 		// borders in the background on first launch, hot-loads when ready.
@@ -161,6 +185,15 @@ namespace HistoricalMap {
 		// M70: window display mode (0 borderless FS / 1 maximized / 2 small).
 		int  m_DisplayMode = 0;
 		void ApplyDisplayMode(int mode);
+
+		// M71/M75: in-app AI settings page (provider, key, model, base URL).
+		int  m_AiProviderIdx   = 0;   // 0 anthropic, 1 openai, 2 openai-compat
+		char m_AiKeyBuf[512]   = {};
+		char m_AiModelBuf[128] = {};
+		char m_AiBaseUrlBuf[512] = {};
+		void OpenAiSettings();          // prefill buffers from current config
+		void SaveAiSettings();          // write config + recreate the client
+		void TestAiConnection();        // fire a tiny request, report status
 		// Apply the on-disk cache, then (if auto-enrich is on, or force=true)
 		// kick off the background worker. Idempotent: no-ops if already running
 		// or nothing needs enriching.
@@ -170,8 +203,13 @@ namespace HistoricalMap {
 		RegionDatabase m_Regions;
 		EventDatabase  m_Events;
 		CityDatabase   m_Cities;
+		CountryDatabase m_Countries;   // M85: present-day country facts
 		PersonDatabase m_People;
 		std::vector<Coastline> m_Coastlines;
+		// M80: land fill. Each coastline ring is ear-clipped once (in LazyInit)
+		// into a flat triangle list (3 LatLon per tri) so the continents can be
+		// filled as shaded land on top of the ocean sphere.
+		std::vector<std::vector<LatLon>> m_LandTris;
 
 		// Tectonic plates layer (M39): today's boundaries + deep-time drift.
 		std::vector<TectonicPlate> m_Plates;
@@ -195,6 +233,15 @@ namespace HistoricalMap {
 		// External info sources. Defaults = offline stubs.
 		Hazel::Scope<WikipediaClient> m_Wiki;
 		Hazel::Scope<AIEventClient>   m_AI;
+
+		// M71: real-LLM (Anthropic) Ask AI. Null/unconfigured → Ask AI falls
+		// back to the offline AIService. Answer = offline retrieval (EventRefs +
+		// context) grounded prose from the model.
+		Hazel::Scope<LlmAskClient>    m_LlmAsk;
+		// Run an Ask-AI query: offline retrieval now, then (if configured) an
+		// async grounded LLM answer that replaces the prose when it lands.
+		// (Ask-AI async state lives next to the other FetchState members below.)
+		void RunAsk(const std::string& query);
 
 		// UI / interaction state.
 		int          m_Year       = 1500;        // current "now" on the timeline
@@ -222,6 +269,52 @@ namespace HistoricalMap {
 		FetchState        m_FetchState = FetchState::Idle;
 		WikipediaSummary  m_FetchResult;
 		std::atomic<uint64_t> m_FetchToken{ 0 };
+
+		// Ask-AI async state (M71): the LLM answer arrives after the offline one.
+		FetchState            m_AskState = FetchState::Idle;
+		std::atomic<uint64_t> m_AskToken{ 0 };
+		bool                  m_AskFromCache = false;
+
+		// AI country facts (M86): categorized present-day facts, generated on
+		// demand and cached in-memory (LlmAskClient disk-caches the raw reply).
+		std::unordered_map<std::string, std::vector<CountryFact>> m_CountryFactsCache;
+		FetchState            m_FactsState = FetchState::Idle;
+		std::string           m_FactsCountry;   // which country the state refers to
+		std::atomic<uint64_t> m_FactsToken{ 0 };
+
+		// AI-settings "Test connection" state (M71).
+		FetchState            m_AiTestState = FetchState::Idle;
+		std::string           m_AiTestMsg;
+		std::atomic<uint64_t> m_AiTestToken{ 0 };
+
+		// AI event generation (M72): generate structured events for a civ, then
+		// validate + place them against the region data, merge, and persist.
+		FetchState            m_GenState = FetchState::Idle;
+		std::atomic<uint64_t> m_GenToken{ 0 };
+		std::string           m_GenMsg;
+		std::string           m_GenCiv;   // which civ the current job is for
+		void GenerateEventsFor(const Civilization& civ);
+		void WriteAiEventsFile() const;   // persist FromAi events to events_ai.geojson
+
+		// AI person generation (M73), mirroring the event path.
+		FetchState            m_GenPState = FetchState::Idle;
+		std::atomic<uint64_t> m_GenPToken{ 0 };
+		std::string           m_GenPMsg;
+		std::string           m_GenPCiv;
+		void GeneratePersonsFor(const Civilization& civ);
+		void WriteAiPersonsFile() const;  // persist FromAi people to persons_ai.geojson
+
+		// Current-events pipeline (M74): fetch Wikipedia Current Events → LLM
+		// structuring → globe, on its own background thread.
+		std::thread           m_CurEvThread;
+		std::atomic<bool>     m_CurEvCancel{ false };
+		HttpAbortSlot         m_CurEvHttp{ nullptr };
+		FetchState            m_CurEvState = FetchState::Idle;
+		std::atomic<uint64_t> m_CurEvToken{ 0 };
+		std::string           m_CurEvMsg;
+		void FetchCurrentEvents();        // start the pipeline
+		void StopCurrentEvents();         // abort + join (shutdown / restart)
+		void WriteCurrentEventsFile() const;
 
 		// AI event briefing state (parallel to Wikipedia).
 		FetchState        m_AIState = FetchState::Idle;
@@ -272,7 +365,7 @@ namespace HistoricalMap {
 		enum class MenuPage {
 			Root, Settings, Soundtrack,
 			// Settings sub-pages (M68): each category gets its own screen.
-			SettingsLanguage, SettingsDisplay, SettingsData
+			SettingsLanguage, SettingsDisplay, SettingsData, SettingsAI
 		};
 		bool     m_ShowGameMenu = false;
 		MenuPage m_MenuPage     = MenuPage::Root;

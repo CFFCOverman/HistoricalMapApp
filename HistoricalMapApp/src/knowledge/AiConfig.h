@@ -1,0 +1,50 @@
+#pragma once
+
+// AiConfig (M71) — where the LLM (Anthropic) credentials come from.
+//
+// Resolution order (first non-empty wins), so nothing secret is hard-coded or
+// committed:
+//   1. Environment variables: HM_AI_API_KEY, HM_AI_MODEL.
+//   2. assets/ai_config.json  (gitignored):
+//        { "api_key": "sk-ant-...", "model": "claude-3-5-haiku-latest" }
+//
+// If no key is found, Ok() is false and the app quietly falls back to the
+// offline AIService for Ask AI — the feature degrades, it never breaks.
+
+#include <string>
+
+namespace HistoricalMap {
+
+	struct AiConfig
+	{
+		// "anthropic" | "openai" | "openai-compat"
+		std::string Provider = "anthropic";
+		std::string ApiKey;
+		std::string Model;      // empty → a provider-appropriate default is used
+		// Full HTTPS endpoint for openai-compat (e.g. Groq, Together, a local
+		// proxy): "https://api.groq.com/openai/v1/chat/completions".
+		std::string BaseUrl;
+
+		bool Ok() const { return !ApiKey.empty(); }
+
+		// The default model for this provider when Model is left blank.
+		std::string EffectiveModel() const
+		{
+			if (!Model.empty()) return Model;
+			if (Provider == "openai" || Provider == "openai-compat") return "gpt-4o-mini";
+			return "claude-3-5-haiku-latest";
+		}
+	};
+
+	// Read env vars first, then assets/ai_config.json. Never throws.
+	AiConfig LoadAiConfig();
+
+	// Write assets/ai_config.json (api_key + model) so the in-app AI settings
+	// page can persist a key the user pastes. Returns false on write failure.
+	// Note: env vars still take priority at load time.
+	bool SaveAiConfig(const AiConfig& cfg);
+
+	// True if HM_AI_API_KEY is set in the environment (which overrides the file).
+	bool AiKeyFromEnv();
+
+} // namespace HistoricalMap

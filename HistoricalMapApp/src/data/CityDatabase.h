@@ -20,6 +20,11 @@ namespace HistoricalMap {
 		LatLon      Location;
 		int         FoundedYear = 0;   // 0 or unknown → treat as always-present
 		std::vector<std::string> Keywords;
+
+		// Present-day attributes (M84) — used for label tiering + capital marks.
+		std::string Country;
+		int         Population = 0;    // people (0 = unknown)
+		bool        Capital    = false;
 	};
 
 	class CityDatabase
@@ -28,6 +33,30 @@ namespace HistoricalMap {
 		void Set(std::vector<City> cities) { m_Cities = std::move(cities); }
 		const std::vector<City>& All() const { return m_Cities; }
 		bool Empty() const { return m_Cities.empty(); }
+
+		// Merge in more cities (M84). If a name already exists, enrich it with
+		// present-day attributes (population / capital / country) instead of
+		// duplicating; otherwise append. Keeps the historical entries' rich
+		// keywords while giving them modern tiering data.
+		void Add(const std::vector<City>& more)
+		{
+			for (const auto& c : more)
+			{
+				City* hit = nullptr;
+				for (auto& e : m_Cities)
+					if (e.Name == c.Name) { hit = &e; break; }
+				if (hit)
+				{
+					if (hit->Population == 0) hit->Population = c.Population;
+					if (!hit->Capital)        hit->Capital    = c.Capital;
+					if (hit->Country.empty()) hit->Country    = c.Country;
+				}
+				else
+				{
+					m_Cities.push_back(c);
+				}
+			}
+		}
 
 		// Nearest city to a lat/lon within radius (equirectangular degrees).
 		const City* Nearest(const LatLon& p, float maxRadiusDeg = 30.0f) const

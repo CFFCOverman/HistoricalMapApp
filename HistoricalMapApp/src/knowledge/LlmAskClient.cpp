@@ -1,0 +1,328 @@
+#include "LlmAskClient.h"
+
+#include <Hazel/Core/Application.h>
+#include <Hazel/Core/Log.h>
+
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <sstream>
+
+namespace HistoricalMap {
+
+	static const char* kCacheDir = "assets/ai_cache";
+
+	// ------------------------------------------------------------------
+	//  Small JSON helpers (self-contained).
+	// ------------------------------------------------------------------
+	static void AppendUtf8(std::string& out, uint32_t cp)
+	{
+		if (cp < 0x80) out += (char)cp;
+		else if (cp < 0x800) { out += (char)(0xC0 | (cp >> 6)); out += (char)(0x80 | (cp & 0x3F)); }
+		else if (cp < 0x10000) { out += (char)(0xE0 | (cp >> 12)); out += (char)(0x80 | ((cp >> 6) & 0x3F)); out += (char)(0x80 | (cp & 0x3F)); }
+		else { out += (char)(0xF0 | (cp >> 18)); out += (char)(0x80 | ((cp >> 12) & 0x3F)); out += (char)(0x80 | ((cp >> 6) & 0x3F)); out += (char)(0x80 | (cp & 0x3F)); }
+	}
+
+	// Escape a UTF-8 string as a JSON string body (UTF-8 bytes pass through).
+	static std::string JsonEscape(const std::string& s)
+	{
+		std::string out;
+		out.reserve(s.size() + 16);
+		for (unsigned char c : s)
+		{
+			switch (c)
+			{
+				case '"':  out += "\\\""; break;
+				case '\\': out += "\\\\"; break;
+				case '\n': out += "\\n";  break;
+				case '\r': out += "\\r";  break;
+				case '\t': out += "\\t";  break;
+				default:
+					if (c < 0x20)
+					{
+						char buf[8];
+						std::snprintf(buf, sizeof(buf), "\\u%04x", (int)c);
+						out += buf;
+					}
+					else out += (char)c;
+			}
+		}
+		return out;
+	}
+
+	// Find "key":"<value>" at/after `from`, unescape the value into `out`.
+	static bool FindJsonString(const std::string& json, const std::string& key,
+	                           size_t from, std::string& out)
+	{
+		const std::string needle = "\"" + key + "\":\"";
+		const size_t start = json.find(needle, from);
+		if (start == std::string::npos) return false;
+		out.clear();
+		size_t i = start + needle.size();
+		while (i < json.size())
+		{
+			const char c = json[i];
+			if (c == '"') return true;
+			if (c == '\\' && i + 1 < json.size())
+			{
+				const char e = json[i + 1];
+				switch (e)
+				{
+					case 'n': out += '\n'; i += 2; break;
+					case 't': out += '\t'; i += 2; break;
+					case 'r': i += 2; break;
+					case '"': out += '"';  i += 2; break;
+					case '\\': out += '\\'; i += 2; break;
+					case '/': out += '/';  i += 2; break;
+					case 'u':
+						if (i + 5 < json.size())
+						{
+							uint32_t cp = (uint32_t)std::strtoul(json.substr(i + 2, 4).c_str(), nullptr, 16);
+							if (cp >= 0xD800 && cp <= 0xDBFF && i + 11 < json.size() &&
+							    json[i + 6] == '\\' && json[i + 7] == 'u')
+							{
+								const uint32_t lo = (uint32_t)std::strtoul(json.substr(i + 8, 4).c_str(), nullptr, 16);
+								cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+								i += 12;
+							}
+							else i += 6;
+							AppendUtf8(out, cp);
+						}
+						else i += 2;
+						break;
+					default: out += e; i += 2; break;
+				}
+				continue;
+			}
+			out += c;
+			++i;
+		}
+		return false;
+	}
+
+	// ------------------------------------------------------------------
+	//  Disk cache
+	// ------------------------------------------------------------------
+	static std::string CacheKey(const std::string& model, const std::string& sys,
+	                            const std::string& user)
+	{
+		const std::string blob = model + "\x1f" + sys + "\x1f" + user;
+		const size_t h = std::hash<std::string>{}(blob);
+		char buf[32];
+		std::snprintf(buf, sizeof(buf), "%016zx", h);
+		return buf;
+	}
+
+	static bool ReadCache(const std::string& key, std::string& out)
+	{
+		std::ifstream in(std::string(kCacheDir) + "/" + key + ".txt", std::ios::binary);
+		if (!in) return false;
+		std::stringstream ss; ss << in.rdbuf();
+		out = ss.str();
+		return !out.empty();
+	}
+
+	static void WriteCache(const std::string& key, const std::string& text)
+	{
+		std::error_code ec;
+		std::filesystem::create_directories(kCacheDir, ec);
+		const std::string tmp = std::string(kCacheDir) + "/" + key + ".txt.tmp";
+		{
+			std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+			if (!out) return;
+			out << text;
+		}
+		std::filesystem::rename(tmp, std::string(kCacheDir) + "/" + key + ".txt", ec);
+	}
+
+	// ------------------------------------------------------------------
+	//  Anthropic request
+	// ------------------------------------------------------------------
+	static std::wstring AsciiToWide(const std::string& s)
+	{
+		return std::wstring(s.begin(), s.end());   // headers/key are ASCII
+	}
+
+	// --- Per-provider request assembly + response parsing (M75) ---
+
+	static std::string BuildAnthropicBody(const std::string& model, const std::string& sys,
+	                                      const std::string& user)
+	{
+		std::string b = "{\"model\":\"" + JsonEscape(model) + "\",";
+		b += "\"max_tokens\":1024,";
+		b += "\"system\":\"" + JsonEscape(sys) + "\",";
+		b += "\"messages\":[{\"role\":\"user\",\"content\":\"" + JsonEscape(user) + "\"}]}";
+		return b;
+	}
+
+	// OpenAI chat/completions: system + user as two messages.
+	static std::string BuildOpenAiBody(const std::string& model, const std::string& sys,
+	                                   const std::string& user)
+	{
+		std::string b = "{\"model\":\"" + JsonEscape(model) + "\",";
+		b += "\"max_tokens\":1024,";
+		b += "\"messages\":[{\"role\":\"system\",\"content\":\"" + JsonEscape(sys) + "\"},";
+		b += "{\"role\":\"user\",\"content\":\"" + JsonEscape(user) + "\"}]}";
+		return b;
+	}
+
+	// Split "https://host/path" → host, path.
+	static void SplitUrl(const std::string& url, std::string& host, std::string& path)
+	{
+		std::string u = url;
+		const size_t s = u.find("://");
+		if (s != std::string::npos) u = u.substr(s + 3);
+		const size_t slash = u.find('/');
+		if (slash == std::string::npos) { host = u; path = "/v1/chat/completions"; }
+		else { host = u.substr(0, slash); path = u.substr(slash); }
+	}
+
+	// Produce host/path/headers/body for the configured provider.
+	static void PrepareRequest(const AiConfig& cfg, const std::string& sys, const std::string& user,
+	                           std::wstring& host, std::wstring& path,
+	                           std::wstring& headers, std::string& body)
+	{
+		const std::string model = cfg.EffectiveModel();
+		if (cfg.Provider == "anthropic")
+		{
+			host    = L"api.anthropic.com";
+			path    = L"/v1/messages";
+			headers = L"x-api-key: " + AsciiToWide(cfg.ApiKey) + L"\r\n"
+			          L"anthropic-version: 2023-06-01\r\n"
+			          L"content-type: application/json\r\n";
+			body    = BuildAnthropicBody(model, sys, user);
+		}
+		else   // openai / openai-compat
+		{
+			if (cfg.Provider == "openai-compat" && !cfg.BaseUrl.empty())
+			{
+				std::string h, p;
+				SplitUrl(cfg.BaseUrl, h, p);
+				host = AsciiToWide(h); path = AsciiToWide(p);
+			}
+			else { host = L"api.openai.com"; path = L"/v1/chat/completions"; }
+			headers = L"Authorization: Bearer " + AsciiToWide(cfg.ApiKey) + L"\r\n"
+			          L"content-type: application/json\r\n";
+			body    = BuildOpenAiBody(model, sys, user);
+		}
+	}
+
+	// Extract the answer text from a 200 response, per provider.
+	static bool ParseAnswer(const std::string& provider, const std::string& respBody,
+	                        std::string& out)
+	{
+		if (provider == "anthropic")
+		{
+			const size_t cpos = respBody.find("\"content\"");      // content[0].text
+			return FindJsonString(respBody, "text", cpos == std::string::npos ? 0 : cpos, out) &&
+			       !out.empty();
+		}
+		const size_t mpos = respBody.find("\"message\"");          // choices[0].message.content
+		return FindJsonString(respBody, "content", mpos == std::string::npos ? 0 : mpos, out) &&
+		       !out.empty();
+	}
+
+	void LlmAskClient::AskAsync(const std::string& systemPrompt,
+	                            const std::string& userMessage,
+	                            Callback cb)
+	{
+		// Reap any previous request first (only one in flight at a time).
+		Stop();
+		m_Cancel.store(false);
+
+		const std::string key = CacheKey(m_Cfg.Provider + ":" + m_Cfg.EffectiveModel(),
+		                                 systemPrompt, userMessage);
+		AiConfig cfg = m_Cfg;   // snapshot for the worker
+
+		m_Thread = std::thread([this, key, cfg, systemPrompt, userMessage,
+		                        cb = std::move(cb)]() mutable
+		{
+			LlmResult r;
+
+			// 1. Cache hit → return immediately, no network.
+			std::string cached;
+			if (ReadCache(key, cached))
+			{
+				r.Ok = true; r.Text = std::move(cached); r.FromCache = true;
+				Hazel::Application::Get().SubmitToMainThread(
+					[cb = std::move(cb), r = std::move(r)]() mutable { cb(std::move(r)); });
+				return;
+			}
+			if (m_Cancel.load()) return;
+
+			// 2. POST to the configured provider.
+			std::wstring host, path, headers; std::string body;
+			PrepareRequest(cfg, systemPrompt, userMessage, host, path, headers, body);
+
+			HttpResponse resp;
+			HttpsPost(host, path, headers, body, resp, &m_Http);
+			if (m_Cancel.load()) return;
+
+			if (resp.Status == 200)
+			{
+				std::string text;
+				if (ParseAnswer(cfg.Provider, resp.Body, text))
+				{
+					r.Ok = true; r.Text = text;
+					WriteCache(key, text);
+				}
+				else r.Error = "Model returned no text.";
+			}
+			else
+			{
+				std::string msg;
+				if (FindJsonString(resp.Body, "message", 0, msg) && !msg.empty())
+					r.Error = "AI error: " + msg;
+				else
+					r.Error = resp.Error.empty() ? "AI request failed." : ("AI request failed: " + resp.Error);
+			}
+
+			Hazel::Application::Get().SubmitToMainThread(
+				[cb = std::move(cb), r = std::move(r)]() mutable { cb(std::move(r)); });
+		});
+	}
+
+	void LlmAskClient::Stop()
+	{
+		m_Cancel.store(true);
+		HttpAbort(&m_Http);
+		if (m_Thread.joinable())
+			m_Thread.join();
+	}
+
+	LlmResult LlmAskClient::Complete(const std::string& systemPrompt,
+	                                 const std::string& userMessage,
+	                                 HttpAbortSlot* abort) const
+	{
+		LlmResult r;
+		if (!m_Cfg.Ok()) { r.Error = "No API key."; return r; }
+
+		std::wstring host, path, headers; std::string body;
+		PrepareRequest(m_Cfg, systemPrompt, userMessage, host, path, headers, body);
+
+		HttpResponse resp;
+		HttpsPost(host, path, headers, body, resp, abort);
+
+		if (resp.Status == 200)
+		{
+			std::string text;
+			if (ParseAnswer(m_Cfg.Provider, resp.Body, text))
+			{
+				r.Ok = true; r.Text = std::move(text);
+			}
+			else r.Error = "Model returned no text.";
+		}
+		else
+		{
+			std::string msg;
+			if (FindJsonString(resp.Body, "message", 0, msg) && !msg.empty())
+				r.Error = "AI error: " + msg;
+			else
+				r.Error = resp.Error.empty() ? "AI request failed." : ("AI request failed: " + resp.Error);
+		}
+		return r;
+	}
+
+} // namespace HistoricalMap

@@ -26,6 +26,11 @@ namespace HistoricalMap {
 			try { out.push_back(s.as<std::string>()); } catch (...) {}
 		return out;
 	}
+	static bool PropBool(const YAML::Node& p, const char* key, bool fb)
+	{
+		if (!p || !p[key]) return fb;
+		try { return p[key].as<bool>(); } catch (...) { return fb; }
+	}
 
 	bool CityLoader::LoadGeoJsonFile(const std::string& path, CityDatabase& outDb)
 	{
@@ -57,6 +62,9 @@ namespace HistoricalMap {
 			c.Description = PropString(p, "description");
 			c.FoundedYear = PropInt   (p, "foundedYear", 0);
 			c.Keywords    = PropStringArray(p, "keywords");
+			c.Country     = PropString(p, "country");
+			c.Population   = PropInt  (p, "population", 0);
+			c.Capital      = PropBool (p, "capital", false);
 			c.Location.Longitude = coords[0].as<float>();
 			c.Location.Latitude  = coords[1].as<float>();
 			if (!c.Name.empty()) cities.push_back(std::move(c));

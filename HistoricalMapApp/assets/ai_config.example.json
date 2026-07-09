@@ -1,0 +1,10 @@
+{
+  "_comment": "Copy to ai_config.json (gitignored) and fill in. Or use env vars HM_AI_PROVIDER / HM_AI_API_KEY / HM_AI_MODEL / HM_AI_BASE_URL (they take priority).",
+  "_provider_options": "anthropic | openai | openai-compat",
+  "_base_url_note": "Only for openai-compat: the full HTTPS chat-completions endpoint, e.g. https://api.groq.com/openai/v1/chat/completions",
+
+  "provider": "anthropic",
+  "api_key": "sk-ant-REPLACE-ME",
+  "model": "claude-3-5-haiku-latest",
+  "base_url": ""
+}

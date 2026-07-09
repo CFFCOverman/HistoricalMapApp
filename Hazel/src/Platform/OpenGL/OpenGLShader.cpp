@@ -83,6 +83,22 @@ namespace Hazel {
 			return "";
 		}
 
+		// Cache is "fresh" only if it is at least as new as its source .glsl.
+		// Without this the loader keyed purely on filename, so editing a shader
+		// left the stale compiled binary in place until the cache was deleted by
+		// hand. Inline (source-string) shaders have no file path — trust cache.
+		static bool CacheFresh(const std::string& sourcePath, const std::filesystem::path& cachedPath)
+		{
+			if (sourcePath.empty()) return true;
+			std::error_code ec;
+			if (!std::filesystem::exists(sourcePath, ec)) return true;
+			auto srcT = std::filesystem::last_write_time(sourcePath, ec);
+			if (ec) return true;
+			auto cacheT = std::filesystem::last_write_time(cachedPath, ec);
+			if (ec) return false;
+			return cacheT >= srcT;
+		}
+
 
 	}
 
@@ -210,7 +226,7 @@ namespace Hazel {
 			std::filesystem::path cachedPath = cacheDirectory / (shaderFilePath.filename().string() + Utils::GLShaderStageCachedVulkanFileExtension(stage));
 
 			std::ifstream in(cachedPath, std::ios::in | std::ios::binary);
-			if (in.is_open())
+			if (in.is_open() && Utils::CacheFresh(m_FilePath, cachedPath))
 			{
 				in.seekg(0, std::ios::end);
 				auto size = in.tellg();
@@ -267,7 +283,7 @@ namespace Hazel {
 			std::filesystem::path cachedPath = cacheDirectory / (shaderFilePath.filename().string() + Utils::GLShaderStageCachedOpenGLFileExtension(stage));
 
 			std::ifstream in(cachedPath, std::ios::in | std::ios::binary);
-			if (in.is_open())
+			if (in.is_open() && Utils::CacheFresh(m_FilePath, cachedPath))
 			{
 				in.seekg(0, std::ios::end);
 				auto size = in.tellg();

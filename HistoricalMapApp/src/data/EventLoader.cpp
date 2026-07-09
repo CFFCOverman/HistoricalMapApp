@@ -55,7 +55,10 @@ namespace HistoricalMap {
 			e.Name        = PropString(props, "name");
 			e.Description = PropString(props, "description");
 			e.CivName     = PropString(props, "civ");
+			e.Kind        = PropString(props, "kind");
 			e.Year        = PropInt   (props, "year", 0);
+			if (props && props["current"])
+				try { e.Current = props["current"].as<bool>(); } catch (...) {}
 			e.Location.Longitude = coords[0].as<float>();
 			e.Location.Latitude  = coords[1].as<float>();
 			if (e.Name.empty()) continue;

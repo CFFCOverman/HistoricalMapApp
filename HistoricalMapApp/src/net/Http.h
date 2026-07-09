@@ -43,4 +43,12 @@ namespace HistoricalMap {
 	                      std::string& body, std::string& error,
 	                      HttpAbortSlot* abort = nullptr);
 
+	// Blocking POST https://<host><path> with a request body. `headers` is a
+	// CRLF-separated block of "Name: value" lines (e.g. auth + content-type);
+	// `body` is the raw request payload (UTF-8 JSON for LLM APIs). Same result
+	// and abort semantics as HttpsGet. Used by the LLM (Anthropic) client.
+	bool HttpsPost(const std::wstring& host, const std::wstring& path,
+	               const std::wstring& headers, const std::string& body,
+	               HttpResponse& out, HttpAbortSlot* abort = nullptr);
+
 } // namespace HistoricalMap
