@@ -378,6 +378,20 @@ namespace HistoricalMap {
 			{ "Pressing Enter also runs the relationship analysis on\nthe query: involved countries, people, related events,\ncausal chain - shown in the Information window and on\nthe globe.",
 			  "回车的同时自动对搜索词运行关系分析：牵涉国家、\n人物、相关事件、因果链——显示在信息窗口和地球仪上。" },
 			{ "Show analysis",      "显示分析结果" },
+
+			// --- M114: person-centric views + affair timeline ---
+			{ "Related to %s",      "与 %s 相关" },
+			{ "(all years)",        "（全部年份）" },
+			{ "Open civilization",  "打开所属文明" },
+			{ "Related events: %d - listed in the Events tab", "相关事件：%d 个——见 Events 标签页" },
+			{ "Timeline",           "时间线" },
+			{ "(%zu dated nodes - click to fly there)", "（%zu 个有年份的节点——点击飞往）" },
+			{ "(the affair)",       "（本事件）" },
+
+			// --- M115: event card + bidirectional people/events + analyze-anything ---
+			{ "current affairs",    "时事" },
+			{ "Related: %zu",       "相关：%zu" },
+			{ "(at year %d)",       "（%d 年）" },
 		};
 		return kZh;
 	}

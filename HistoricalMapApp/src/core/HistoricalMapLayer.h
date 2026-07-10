@@ -343,6 +343,12 @@ namespace HistoricalMap {
 		std::string  SaveOutcomeText(const SaveOutcome& o) const;
 
 		void DrawAnalysisInfo();              // M108: result body, in Information
+		// M114: compact person card, rendered in the Information window when a
+		// person is the active selection (the Biography window stays richer).
+		void DrawPersonInfo(const HistoricalPerson& p);
+		// M115: compact event card, rendered in the Information window when an
+		// event is selected and no higher layer (civ/country/city/person) is.
+		void DrawEventInfoCard(const HistoricalEvent& ev);
 
 		// M108 — the analysis result as the ACTIVE SELECTION: shown in the
 		// Information window like any civ / hit. (M112: the Analysis tab is

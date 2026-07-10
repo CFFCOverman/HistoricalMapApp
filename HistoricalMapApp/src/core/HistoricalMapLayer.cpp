@@ -2118,7 +2118,28 @@ namespace HistoricalMap {
 			if (ImGui::BeginTabItem(T("People")))
 			{
 				const Civilization* selCiv = m_Selected.has_value() ? &m_Selected->Civ : nullptr;
-				if (selCiv)
+
+				// M115: a selected EVENT refocuses this tab — it lists the
+				// people related to it (mentioned in the event, or same civ
+				// and alive when it happened). The mirror of the Events tab's
+				// person mode: pick either side, see the other.
+				const HistoricalEvent* selEv = nullptr;
+				if (m_SelectedPersonName.empty() &&
+				    m_SelectedEventIndex >= 0 &&
+				    m_SelectedEventIndex < (int)m_Events.All().size())
+					selEv = &m_Events.All()[m_SelectedEventIndex];
+
+				if (selEv)
+				{
+					ImGui::TextWrapped(T("Related to %s"), LD(selEv->Name).c_str());
+					ImGui::SameLine();
+					if (ImGui::SmallButton(T("Clear##evperfilter")))
+					{
+						m_SelectedEventIndex = -1;
+						selEv = nullptr;
+					}
+				}
+				else if (selCiv)
 				{
 					ImGui::TextWrapped(T("In %s"), LD(selCiv->Name).c_str());
 					ImGui::SameLine();
@@ -2132,19 +2153,39 @@ namespace HistoricalMap {
 				}
 
 				std::vector<const HistoricalPerson*> alive;
-				for (const auto& pr : m_People.All())
+				if (selEv)
 				{
-					if (!pr.AliveAt(m_Year)) continue;
-					if (selCiv && !pr.CivName.empty() && pr.CivName != selCiv->Name) continue;
-					alive.push_back(&pr);
+					// Named in the event first, then same-civ contemporaries.
+					const auto mentioned = PersonsMentionedIn(selEv->Name + " " + selEv->Description);
+					for (const HistoricalPerson* pr : mentioned)
+						alive.push_back(pr);
+					for (const auto& pr : m_People.All())
+					{
+						if (!pr.AliveAt(selEv->Year)) continue;
+						if (selEv->CivName.empty() || pr.CivName != selEv->CivName) continue;
+						bool dup = false;
+						for (const HistoricalPerson* have : alive)
+							if (have == &pr) { dup = true; break; }
+						if (!dup) alive.push_back(&pr);
+					}
 				}
-				std::sort(alive.begin(), alive.end(),
-					[](const HistoricalPerson* a, const HistoricalPerson* b)
-					{ return a->BirthYear < b->BirthYear; });
+				else
+				{
+					for (const auto& pr : m_People.All())
+					{
+						if (!pr.AliveAt(m_Year)) continue;
+						if (selCiv && !pr.CivName.empty() && pr.CivName != selCiv->Name) continue;
+						alive.push_back(&pr);
+					}
+					std::sort(alive.begin(), alive.end(),
+						[](const HistoricalPerson* a, const HistoricalPerson* b)
+						{ return a->BirthYear < b->BirthYear; });
+				}
 
-				ImGui::Text(T("Alive: %zu"), alive.size());
+				ImGui::Text(selEv ? T("Related: %zu") : T("Alive: %zu"), alive.size());
 				ImGui::SameLine();
-				ImGui::TextDisabled(T("(year %d)"), m_Year);
+				if (selEv) ImGui::TextDisabled(T("(at year %d)"), selEv->Year);
+				else       ImGui::TextDisabled(T("(year %d)"), m_Year);
 				if (!selCiv)
 					ImGui::TextDisabled(T("(select a civilization to also filter by polity)"));
 				if (ImGui::BeginChild("##ppllist", ImVec2(0.0f, 150.0f), true))
@@ -2185,7 +2226,26 @@ namespace HistoricalMap {
 			if (ImGui::BeginTabItem(T("Events")))
 			{
 				const Civilization* selCiv = m_Selected.has_value() ? &m_Selected->Civ : nullptr;
-				if (selCiv)
+
+				// M114: a selected PERSON refocuses this tab — it lists the
+				// events related to them (named in the event, or same civ
+				// within their lifetime), across ALL years, oldest first.
+				const HistoricalPerson* selPer = nullptr;
+				if (!m_SelectedPersonName.empty())
+					for (const auto& pr : m_People.All())
+						if (pr.Name == m_SelectedPersonName) { selPer = &pr; break; }
+
+				if (selPer)
+				{
+					ImGui::TextWrapped(T("Related to %s"), selPer->Name.c_str());
+					ImGui::SameLine();
+					if (ImGui::SmallButton(T("Clear##perfilter")))
+					{
+						m_SelectedPersonName.clear();
+						selPer = nullptr;
+					}
+				}
+				else if (selCiv)
 				{
 					ImGui::TextWrapped(T("In %s"), LD(selCiv->Name).c_str());
 					ImGui::SameLine();
@@ -2198,9 +2258,12 @@ namespace HistoricalMap {
 					}
 				}
 
-				ImGui::PushItemWidth(-80.0f);
-				ImGui::SliderInt("##evttol", &m_ChronicleTol, 10, 500, T("+/- %d years"));
-				ImGui::PopItemWidth();
+				if (!selPer)
+				{
+					ImGui::PushItemWidth(-80.0f);
+					ImGui::SliderInt("##evttol", &m_ChronicleTol, 10, 500, T("+/- %d years"));
+					ImGui::PopItemWidth();
+				}
 
 				struct EvRef { int Index; const HistoricalEvent* Ev; };
 				std::vector<EvRef> nearEv;
@@ -2208,21 +2271,39 @@ namespace HistoricalMap {
 				for (int i = 0; i < (int)all.size(); ++i)
 				{
 					const auto& e = all[i];
-					if (std::abs(e.Year - m_Year) > m_ChronicleTol) continue;
-					if (selCiv && !e.CivName.empty() && e.CivName != selCiv->Name) continue;
+					if (selPer)
+					{
+						const bool named = e.Name.find(selPer->Name) != std::string::npos ||
+						                   e.Description.find(selPer->Name) != std::string::npos;
+						const bool lived = e.Year >= selPer->BirthYear &&
+						                   e.Year <= selPer->DeathYear &&
+						                   !selPer->CivName.empty() &&
+						                   e.CivName == selPer->CivName;
+						if (!named && !lived) continue;
+					}
+					else
+					{
+						if (std::abs(e.Year - m_Year) > m_ChronicleTol) continue;
+						if (selCiv && !e.CivName.empty() && e.CivName != selCiv->Name) continue;
+					}
 					nearEv.push_back({ i, &e });
 				}
-				std::sort(nearEv.begin(), nearEv.end(),
-					[&](const EvRef& a, const EvRef& b)
-					{
-						const int da = std::abs(a.Ev->Year - m_Year);
-						const int db = std::abs(b.Ev->Year - m_Year);
-						return da != db ? da < db : a.Ev->Year < b.Ev->Year;
-					});
+				if (selPer)
+					std::sort(nearEv.begin(), nearEv.end(),
+						[](const EvRef& a, const EvRef& b) { return a.Ev->Year < b.Ev->Year; });
+				else
+					std::sort(nearEv.begin(), nearEv.end(),
+						[&](const EvRef& a, const EvRef& b)
+						{
+							const int da = std::abs(a.Ev->Year - m_Year);
+							const int db = std::abs(b.Ev->Year - m_Year);
+							return da != db ? da < db : a.Ev->Year < b.Ev->Year;
+						});
 
 				ImGui::Text(T("Events: %zu"), nearEv.size());
 				ImGui::SameLine();
-				ImGui::TextDisabled(T("(year %d)"), m_Year);
+				if (selPer) ImGui::TextDisabled(T("(all years)"));
+				else        ImGui::TextDisabled(T("(year %d)"), m_Year);
 				if (ImGui::BeginChild("##evtlist", ImVec2(0.0f, 150.0f), true))
 				{
 					int shown = 0;
@@ -2285,6 +2366,16 @@ namespace HistoricalMap {
 			// where every other entity renders.
 			DrawAnalysisInfo();
 		}
+		else if (!m_SelectedPersonName.empty() &&
+		         [&]{ for (const auto& pr : m_People.All())
+		                  if (pr.Name == m_SelectedPersonName) return true;
+		              return false; }())
+		{
+			// M114: a person is the active selection — the Information window
+			// follows the click, same as it does for a civilization.
+			for (const auto& pr : m_People.All())
+				if (pr.Name == m_SelectedPersonName) { DrawPersonInfo(pr); break; }
+		}
 		else if (m_Selected.has_value())
 		{
 			const Civilization&   civ  = m_Selected->Civ;
@@ -2343,6 +2434,9 @@ namespace HistoricalMap {
 			ImGui::TextWrapped(T("Source: %s"), civ.WikipediaUrl.c_str());
 			if (ImGui::SmallButton(T("Read here##civ")))
 				OpenReader(civ.Name);
+			ImGui::SameLine();
+			if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze##civ")))
+				RunAnalysisDispatch(civ.Name);   // M115: vertical+horizontal graph
 			ImGui::SameLine();
 			if (ImGui::SmallButton(T("Ask AI##civ")))
 				OpenAskAI(civ.Name);
@@ -2608,6 +2702,15 @@ namespace HistoricalMap {
 			// highest available abstraction for this subject.
 			DrawWebHitInfo(*wh);
 		}
+		else if (m_SelectedEventIndex >= 0 &&
+		         m_SelectedEventIndex < (int)m_Events.All().size() &&
+		         m_SelectedCountryName.empty() && m_SelectedCityName.empty())
+		{
+			// M115: no civilization, country, city or person claims this spot —
+			// the selected EVENT is the highest available layer, so it takes
+			// the Information window.
+			DrawEventInfoCard(m_Events.All()[m_SelectedEventIndex]);
+		}
 		else if (!m_SelectedCountryName.empty() || !m_SelectedCityName.empty() || m_HasLastClick)
 		{
 			// M96/M97: no historical polity here — walk UP the abstraction
@@ -2633,6 +2736,9 @@ namespace HistoricalMap {
 				if (ImGui::SmallButton(T("Ask AI##fco")))
 					OpenAskAI(co->Name);
 				ImGui::SameLine();
+				if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze##fco")))
+					RunAnalysisDispatch(co->Name);   // M115
+				ImGui::SameLine();
 				bool inB = false;
 				for (const auto& b : m_Basket)
 					if (b.Kind == BasketKind::Cnt && b.Name == co->Name) { inB = true; break; }
@@ -2653,6 +2759,9 @@ namespace HistoricalMap {
 				if (ImGui::SmallButton(T("Read here##fcty")))       OpenReader(fcity->Name);
 				ImGui::SameLine();
 				if (ImGui::SmallButton(T("Ask AI##fcty")))          OpenAskAI(fcity->Name);
+				ImGui::SameLine();
+				if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze##fcty")))
+					RunAnalysisDispatch(fcity->Name);   // M115
 				ImGui::SameLine();
 				if (ImGui::SmallButton(T("Open Wikipedia##fcty")))  OpenUrl(WikipediaSearchUrl(fcity->Name));
 				if (ImGui::SmallButton(T("Street View##fcty")))
@@ -3882,6 +3991,7 @@ namespace HistoricalMap {
 		m_SelectedEventIndex = -1;
 		m_SelectedHitName.clear();   // M101: drop any web entity too
 		m_AnalysisSelected = false;   // M108: analysis yields the window
+		m_SelectedPersonName.clear(); // M114: the civ takes the Information window
 		m_Selected     = m_Regions.Lookup(m_LastClickLatLon, m_Year);
 		// Spatial popup (M51): remember where on screen the user clicked so
 		// the info windows can cascade from that exact point.
@@ -5023,6 +5133,146 @@ namespace HistoricalMap {
 			});
 	}
 
+	// M115: the event card inside the Information window — shown when the
+	// event is the highest available abstraction for the current selection.
+	// The dedicated Event window stays; this keeps Information in sync.
+	void HistoricalMapLayer::DrawEventInfoCard(const HistoricalEvent& ev)
+	{
+		ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.00f, 0.80f, 0.40f, 1.0f));
+		ImGui::TextWrapped("%s", LD(ev.Name).c_str());
+		ImGui::PopStyleColor();
+		ImGui::TextDisabled("%s", FormatYear(ev.Year).c_str());
+		if (!ev.Kind.empty() && ev.Kind != "event")
+		{
+			ImGui::SameLine();
+			ImGui::TextColored(ImVec4(0.55f, 0.62f, 0.42f, 1.0f), "[%s]", ev.Kind.c_str());
+		}
+		if (ev.Current)
+			ImGui::TextColored(ImVec4(0.90f, 0.32f, 0.28f, 1.0f), "%s", T("current affairs"));
+		if (!ev.CivName.empty())
+		{
+			ImGui::TextDisabled(T("Civilization: %s"), LD(ev.CivName).c_str());
+			ImGui::SameLine();
+			if (ImGui::SmallButton(T("Open civilization##einf")))
+			{
+				for (const auto& c : m_Regions.All())
+					if (c.Name == ev.CivName) { NavigateTo(c, ev.Year); break; }
+			}
+		}
+		if (ev.FromAi)
+			ImGui::TextColored(ImVec4(0.72f, 0.55f, 0.30f, 1.0f), "%s",
+				T("AI-generated - verify before citing."));
+
+		if (!ev.Description.empty())
+		{
+			ImGui::Separator();
+			DrawLinkedText(LD(ev.Description), "einfdesc");
+		}
+
+		// People mentioned — one click to their card (M115: and the People tab
+		// mirrors this list while the event stays selected).
+		{
+			const auto mentioned = PersonsMentionedIn(ev.Name + " " + ev.Description);
+			if (!mentioned.empty())
+			{
+				ImGui::Spacing();
+				ImGui::TextDisabled(T("People:"));
+				for (size_t i = 0; i < mentioned.size(); ++i)
+				{
+					const HistoricalPerson* pr = mentioned[i];
+					ImGui::SameLine();
+					const std::string chip = pr->Name + "##einfp" + std::to_string(i);
+					if (ImGui::SmallButton(chip.c_str()))
+					{
+						m_SelectedPersonName = pr->Name;
+						m_AnalysisSelected   = false;
+					}
+				}
+			}
+		}
+
+		ImGui::Separator();
+		if (ImGui::SmallButton(T("Read here##einf")))  OpenReader(ev.Name);
+		ImGui::SameLine();
+		if (ImGui::SmallButton(T("Ask AI##einf")))     OpenAskAI(ev.Name);
+		ImGui::SameLine();
+		if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze##einf")))
+			RunAnalysisDispatch(ev.Name);
+
+		DrawProvenance(ev.Prov, IngestFile::Events, ev.Name, "einf");
+	}
+
+	// M114: the person card inside the Information window. Compact — the
+	// Biography window still carries the full life story; this keeps the
+	// Information surface in sync with what the user just clicked.
+	void HistoricalMapLayer::DrawPersonInfo(const HistoricalPerson& p)
+	{
+		ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.85f, 0.65f, 1.00f, 1.0f));
+		ImGui::TextWrapped("%s", p.Name.c_str());
+		ImGui::PopStyleColor();
+		if (!p.AlternateName.empty())
+			ImGui::TextDisabled("%s", p.AlternateName.c_str());
+		ImGui::TextDisabled("%s -- %s",
+			FormatYear(p.BirthYear).c_str(),
+			FormatYear(p.DeathYear).c_str());
+
+		// The abstraction ladder still applies: the person's civilization is
+		// one click away, exactly like the civ→country→city chain elsewhere.
+		if (!p.CivName.empty())
+		{
+			ImGui::TextDisabled(T("Affiliated: %s"), LD(p.CivName).c_str());
+			ImGui::SameLine();
+			if (ImGui::SmallButton(T("Open civilization##pinf")))
+			{
+				for (const auto& c : m_Regions.All())
+					if (c.Name == p.CivName) { NavigateTo(c, m_Year); break; }
+			}
+		}
+		if (p.FromAi)
+			ImGui::TextColored(ImVec4(0.72f, 0.55f, 0.30f, 1.0f), "%s",
+				T("AI-generated - verify before citing."));
+
+		// Lifespan bar with life-event ticks (scrubbable).
+		{
+			std::vector<std::pair<int, std::string>> ticks;
+			for (const auto& le : p.Timeline)
+				ticks.push_back({ le.Year, le.Text });
+			DrawEntityTimeline("##pinfotl", p.BirthYear, p.DeathYear, ticks);
+		}
+
+		if (!p.Description.empty())
+		{
+			ImGui::Separator();
+			DrawLinkedText(p.Description, "pinfodesc");
+		}
+
+		// How many events relate to this person — the Events tab lists them.
+		{
+			int related = 0;
+			for (const auto& e : m_Events.All())
+			{
+				const bool named = e.Name.find(p.Name) != std::string::npos ||
+				                   e.Description.find(p.Name) != std::string::npos;
+				const bool lived = e.Year >= p.BirthYear && e.Year <= p.DeathYear &&
+				                   !p.CivName.empty() && e.CivName == p.CivName;
+				if (named || lived) ++related;
+			}
+			ImGui::Separator();
+			ImGui::TextDisabled(T("Related events: %d - listed in the Events tab"), related);
+		}
+
+		ImGui::Separator();
+		if (ImGui::SmallButton(T("Read here##pinf")))  OpenReader(p.Name);
+		ImGui::SameLine();
+		if (ImGui::SmallButton(T("Ask AI##pinf")))     OpenAskAI(p.Name);
+		ImGui::SameLine();
+		if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze##pinf")))
+			RunAnalysisDispatch(p.Name);
+
+		// M102/M105: ingested people are editable here too.
+		DrawProvenance(p.Prov, IngestFile::Persons, p.Name, "pinf");
+	}
+
 	// M108: the analysis result, rendered inside the Information window.
 	void HistoricalMapLayer::DrawAnalysisInfo()
 	{
@@ -5049,6 +5299,103 @@ namespace HistoricalMap {
 			ImGui::SameLine();
 			if (ImGui::SmallButton(T("Show all arcs##an")))
 				m_AnalysisChainSel = -1;
+		}
+
+		// --- M114: the affair as a TIMELINE ----------------------------------
+		// Everything dated that the analysis surfaced — causes, the affair
+		// itself, effects, related events/policies — merged into one
+		// chronological flow. A scrub bar on top, a clickable sequence below:
+		// this is the "how did it unfold" view.
+		{
+			struct TLNode
+			{
+				int              Year;
+				int              Kind;   // 0 cause, 1 the affair, 2 effect, 3 related
+				const SearchHit* Hit;    // null for the affair itself
+				const char*      Why;
+			};
+			std::vector<TLNode> tl;
+			for (const auto& n : R.TopicChain)
+				if (n.Hit.Year != INT_MIN)
+					tl.push_back({ n.Hit.Year, 0, &n.Hit, n.Link.c_str() });
+			if (R.Year != INT_MIN)
+				tl.push_back({ R.Year, 1, nullptr, "" });
+			for (const auto& n : R.TopicEffects)
+				if (n.Hit.Year != INT_MIN)
+					tl.push_back({ n.Hit.Year, 2, &n.Hit, n.Link.c_str() });
+			for (const auto& h : R.Related)
+				if (h.Year != INT_MIN)
+					tl.push_back({ h.Year, 3, &h, h.Snippet.c_str() });
+
+			if (tl.size() >= 2)
+			{
+				std::stable_sort(tl.begin(), tl.end(),
+					[](const TLNode& a, const TLNode& b) { return a.Year < b.Year; });
+
+				ImGui::Separator();
+				ImGui::Text(T("Timeline"));
+				ImGui::SameLine();
+				ImGui::TextDisabled(T("(%zu dated nodes - click to fly there)"), tl.size());
+
+				// Scrub bar across the whole span, every node a tick.
+				{
+					std::vector<std::pair<int, std::string>> ticks;
+					for (const auto& n : tl)
+						ticks.push_back({ n.Year, n.Hit ? n.Hit->Title : R.Topic });
+					DrawEntityTimeline("##antl", tl.front().Year, tl.back().Year, ticks);
+				}
+
+				// The chronological flow, colour-coded by role.
+				static const ImVec4 kTlCol[4] = {
+					ImVec4(0.95f, 0.75f, 0.35f, 1.0f),   // cause  — gold
+					ImVec4(0.95f, 0.40f, 0.30f, 1.0f),   // affair — red
+					ImVec4(0.95f, 0.50f, 0.25f, 1.0f),   // effect — orange
+					ImVec4(0.35f, 0.90f, 0.80f, 1.0f),   // related— teal
+				};
+				for (int k = 0; k < (int)tl.size(); ++k)
+				{
+					const TLNode& n = tl[k];
+					ImGui::PushID(k);
+					ImGui::ColorButton("##tld", kTlCol[n.Kind],
+						ImGuiColorEditFlags_NoTooltip | ImGuiColorEditFlags_NoBorder,
+						ImVec2(9, 9));
+					ImGui::SameLine();
+					ImGui::TextDisabled("%s", FormatYear(n.Year).c_str());
+					ImGui::SameLine();
+
+					std::string lbl = n.Hit ? n.Hit->Title : R.Topic;
+					if (n.Kind == 1) lbl += "  " + std::string(T("(the affair)"));
+					lbl += "##tln";
+					if (ImGui::Selectable(lbl.c_str(), n.Kind == 1))
+					{
+						if (n.Hit)
+						{
+							NavigateToHit(*n.Hit);
+						}
+						else
+						{
+							// The affair row: jump time + camera, keep the
+							// analysis in the Information window.
+							m_Year = glm::clamp(n.Year, m_YearMin, m_YearMax);
+							if (R.HasEpicenter)
+							{
+								m_OrbitCamera.SetTargetYaw(R.Epicenter.Longitude);
+								m_OrbitCamera.SetTargetPitch(glm::clamp(R.Epicenter.Latitude, -75.0f, 75.0f));
+								m_OrbitCamera.SetTargetDistance(200.0f);
+							}
+						}
+					}
+					if (ImGui::IsItemHovered() && n.Why && n.Why[0])
+					{
+						ImGui::BeginTooltip();
+						ImGui::PushTextWrapPos(420.0f);
+						ImGui::TextUnformatted(n.Why);
+						ImGui::PopTextWrapPos();
+						ImGui::EndTooltip();
+					}
+					ImGui::PopID();
+				}
+			}
 		}
 
 		// --- M107: the affair's own causal chain, from the knowledge graph ---
