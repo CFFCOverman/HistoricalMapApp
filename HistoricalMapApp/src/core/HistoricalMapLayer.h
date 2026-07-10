@@ -100,7 +100,7 @@ namespace HistoricalMap {
 
 		// Select an event by index into m_Events.All(): opens the Event window,
 		// jumps the year, and flies the globe camera to the event's location.
-		void SelectEvent(int eventIndex);
+		void SelectEvent(int eventIndex, bool pushHistory = true);
 		int  FindEventIndex(const std::string& name, int year) const;
 
 		// Draggable timeline ribbon with per-event ticks (Controls window).
@@ -206,9 +206,15 @@ namespace HistoricalMap {
 		char m_AiKeyBuf[512]   = {};
 		char m_AiModelBuf[128] = {};
 		char m_AiBaseUrlBuf[512] = {};
+		// M121: local small model (Ollama / LM Studio / llama.cpp server).
+		bool m_AiUseLocal = false;
+		char m_AiLocalEndpointBuf[256] = {};
+		char m_AiLocalModelBuf[128]    = {};
+		std::vector<std::string> m_LocalModelList;   // fetched from the server
 		void OpenAiSettings();          // prefill buffers from current config
 		void SaveAiSettings();          // write config + recreate the client
 		void TestAiConnection();        // fire a tiny request, report status
+		void FetchLocalModels();        // M121: ask the local server for models
 		// Apply the on-disk cache, then (if auto-enrich is on, or force=true)
 		// kick off the background worker. Idempotent: no-ops if already running
 		// or nothing needs enriching.
@@ -321,6 +327,10 @@ namespace HistoricalMap {
 		std::vector<int> m_ChainQueue;        // pending "Trace all" chain jobs
 		uint64_t    m_AnalysisGen = 0;        // stale-callback discard (like tokens)
 		bool        m_ShowAnalysisViz  = true; // arcs + rings on the globe
+		// M122: how the analysis is presented — 0 relation arcs (classic),
+		// 1 camps (two-sided confrontation heat), 2 measures (the two sides'
+		// dated actions in parallel columns, trade-war style).
+		int         m_AnalysisViewMode = 0;
 		// -1 = horizontal arcs; -2 = the affair's own Wikidata causal chain
 		// (M107); >= 0 = that country's chain.
 		int         m_AnalysisChainSel = -1;
@@ -354,7 +364,7 @@ namespace HistoricalMap {
 		// Information window like any civ / hit. (M112: the Analysis tab is
 		// gone; the Information window is the only result surface.)
 		bool m_AnalysisSelected = false;
-		void SelectAnalysis();                // clears peers, selects the analysis
+		void SelectAnalysis(bool pushHistory = true);   // clears peers, selects the analysis
 
 		// M107 — the pure-data Web pipeline (wikilinks + Wikidata claims; see
 		// WebEntityGraph.h). Needs no API key; results land in the SAME
@@ -465,6 +475,10 @@ namespace HistoricalMap {
 		std::string           m_AiTestMsg;
 		std::atomic<uint64_t> m_AiTestToken{ 0 };
 
+		// M121: local-model list fetch state (Settings page picker).
+		FetchState            m_LocalModelsState = FetchState::Idle;
+		std::string           m_LocalModelsMsg;
+
 		// AI event generation (M72): generate structured events for a civ, then
 		// validate + place them against the region data, merge, and persist.
 		FetchState            m_GenState = FetchState::Idle;
@@ -501,6 +515,9 @@ namespace HistoricalMap {
 
 		// AI comparison analysis text (M37); regenerated on demand.
 		std::string m_ComparisonAnalysis;
+		// M119: the same similarities-and-differences report, shown inline in
+		// the analysis (Information window) rather than in the Simiducer.
+		std::string m_AnalysisComparison;
 		// Simiducer → Notes: the user's own thoughts appended to the saved
 		// analysis (M60).
 		char m_CmpNoteBuf[512] = {};
@@ -573,9 +590,21 @@ namespace HistoricalMap {
 		WikipediaArticle  m_ReaderResult;
 		std::atomic<uint64_t> m_ReaderToken{ 0 };
 
-		// Navigation history (Back button). Entry = (civName, year).
-		struct NavEntry { std::string CivName; int Year; };
+		// Navigation history (Back button). M117: the stack can restore ANY
+		// selection kind the Information window shows - not only civilizations.
+		// One entry = one "what was selected + which year" snapshot.
+		struct NavEntry
+		{
+			enum class Target { None, Civ, Person, Event, City, Country, Hit, Analysis };
+			Target      Kind = Target::None;
+			std::string Name;          // civ / person / city / country / hit / event name
+			std::string Aux;           // Country entries: the city that came with it
+			int         EventIndex = -1;
+			int         Year = 0;
+		};
 		std::vector<NavEntry> m_NavHistory;
+		NavEntry CaptureNav() const;   // M117: snapshot the current selection
+		void     PushNav();            // M117: push snapshot (skips None + duplicates)
 
 		// Running clock for animations (pulse, etc.).
 		float m_Time = 0.0f;

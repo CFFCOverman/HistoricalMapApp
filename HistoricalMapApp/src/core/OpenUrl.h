@@ -31,6 +31,19 @@ namespace HistoricalMap {
 #endif
 	}
 
+	// M125: one-click local-AI provisioning. Opens a PowerShell window running
+	// tools/setup_local_ai.ps1 — winget install (silent), falling back to the
+	// bundled tools/AI models/OllamaSetup.exe, then starts the service and
+	// pulls the default model. Fire-and-forget; the window stays open so the
+	// user can watch progress (model pulls take a while).
+	inline void RunLocalAiSetup()
+	{
+#if defined(_WIN32)
+		std::system("start \"Local AI setup\" powershell -NoProfile "
+		            "-ExecutionPolicy Bypass -File \"tools\\setup_local_ai.ps1\"");
+#endif
+	}
+
 	// Google Maps URL centered on a point (default view).
 	inline std::string GoogleMapsUrl(float lat, float lon)
 	{

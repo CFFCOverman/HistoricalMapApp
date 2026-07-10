@@ -179,12 +179,75 @@ namespace HistoricalMap {
 		else { host = u.substr(0, slash); path = u.substr(slash); }
 	}
 
-	// Produce host/path/headers/body for the configured provider.
+	// M121: parse "http://127.0.0.1:11434[/path]" → host / port / secure / path.
+	// A bare host (no path, or just "/") gets the OpenAI-compatible default.
+	static void ParseEndpoint(const std::string& url, std::wstring& host,
+	                          unsigned short& port, bool& secure, std::wstring& path)
+	{
+		std::string u = url;
+		secure = true; port = 443;
+		if (u.rfind("http://", 0) == 0)       { secure = false; port = 80; u = u.substr(7); }
+		else if (u.rfind("https://", 0) == 0) { u = u.substr(8); }
+
+		std::string hostport = u, p = "/v1/chat/completions";
+		const size_t slash = u.find('/');
+		if (slash != std::string::npos)
+		{
+			hostport = u.substr(0, slash);
+			if (slash + 1 < u.size()) p = u.substr(slash);
+		}
+		std::string h = hostport;
+		const size_t colon = hostport.find(':');
+		if (colon != std::string::npos)
+		{
+			h = hostport.substr(0, colon);
+			const int prt = std::atoi(hostport.c_str() + colon + 1);
+			if (prt > 0 && prt < 65536) port = (unsigned short)prt;
+		}
+		host = AsciiToWide(h);
+		path = AsciiToWide(p);
+	}
+
+	// M121: collect every "key":"value" occurrence (model lists are flat).
+	static void ScanJsonStrings(const std::string& json, const std::string& key,
+	                            std::vector<std::string>& out)
+	{
+		const std::string needle = "\"" + key + "\":\"";
+		size_t pos = 0;
+		while ((pos = json.find(needle, pos)) != std::string::npos)
+		{
+			std::string val;
+			size_t i = pos + needle.size();
+			while (i < json.size() && json[i] != '"')
+			{
+				if (json[i] == '\\' && i + 1 < json.size()) { val += json[i + 1]; i += 2; }
+				else val += json[i++];
+			}
+			if (!val.empty()) out.push_back(val);
+			pos = i;
+		}
+	}
+
+	// Produce host/port/path/headers/body for the configured provider.
 	static void PrepareRequest(const AiConfig& cfg, const std::string& sys, const std::string& user,
-	                           std::wstring& host, std::wstring& path,
+	                           std::wstring& host, unsigned short& port, bool& secure,
+	                           std::wstring& path,
 	                           std::wstring& headers, std::string& body)
 	{
 		const std::string model = cfg.EffectiveModel();
+		port = 443; secure = true;
+
+		// M121: local model server — plain HTTP, OpenAI-compatible, no key.
+		if (cfg.UseLocal)
+		{
+			ParseEndpoint(cfg.LocalEndpoint.empty() ? "http://127.0.0.1:11434"
+			                                        : cfg.LocalEndpoint,
+			              host, port, secure, path);
+			headers = L"content-type: application/json\r\n";
+			body    = BuildOpenAiBody(model, sys, user);
+			return;
+		}
+
 		if (cfg.Provider == "anthropic")
 		{
 			host    = L"api.anthropic.com";
@@ -213,7 +276,7 @@ namespace HistoricalMap {
 	static bool ParseAnswer(const std::string& provider, const std::string& respBody,
 	                        std::string& out)
 	{
-		if (provider == "anthropic")
+		if (provider == "anthropic")   // (local mode passes "openai" here — M121)
 		{
 			const size_t cpos = respBody.find("\"content\"");      // content[0].text
 			return FindJsonString(respBody, "text", cpos == std::string::npos ? 0 : cpos, out) &&
@@ -232,7 +295,9 @@ namespace HistoricalMap {
 		Stop();
 		m_Cancel.store(false);
 
-		const std::string key = CacheKey(m_Cfg.Provider + ":" + m_Cfg.EffectiveModel(),
+		const std::string key = CacheKey((m_Cfg.UseLocal ? std::string("local")
+		                                                 : m_Cfg.Provider) +
+		                                 ":" + m_Cfg.EffectiveModel(),
 		                                 systemPrompt, userMessage);
 		AiConfig cfg = m_Cfg;   // snapshot for the worker
 
@@ -252,18 +317,20 @@ namespace HistoricalMap {
 			}
 			if (m_Cancel.load()) return;
 
-			// 2. POST to the configured provider.
+			// 2. POST to the configured provider (cloud, or the local server).
 			std::wstring host, path, headers; std::string body;
-			PrepareRequest(cfg, systemPrompt, userMessage, host, path, headers, body);
+			unsigned short port = 443; bool secure = true;
+			PrepareRequest(cfg, systemPrompt, userMessage, host, port, secure,
+			               path, headers, body);
 
 			HttpResponse resp;
-			HttpsPost(host, path, headers, body, resp, &m_Http);
+			HttpPostEx(host, port, secure, path, headers, body, resp, &m_Http);
 			if (m_Cancel.load()) return;
 
 			if (resp.Status == 200)
 			{
 				std::string text;
-				if (ParseAnswer(cfg.Provider, resp.Body, text))
+				if (ParseAnswer(cfg.UseLocal ? "openai" : cfg.Provider, resp.Body, text))
 				{
 					r.Ok = true; r.Text = text;
 					WriteCache(key, text);
@@ -278,6 +345,61 @@ namespace HistoricalMap {
 				else
 					r.Error = resp.Error.empty() ? "AI request failed." : ("AI request failed: " + resp.Error);
 			}
+
+			Hazel::Application::Get().SubmitToMainThread(
+				[cb = std::move(cb), r = std::move(r)]() mutable { cb(std::move(r)); });
+		});
+	}
+
+	void LlmAskClient::ListModelsAsync(std::string endpoint, ModelsCallback cb)
+	{
+		// M121: same single-worker contract as AskAsync.
+		Stop();
+		m_Cancel.store(false);
+
+		m_Thread = std::thread([this, endpoint = std::move(endpoint),
+		                        cb = std::move(cb)]() mutable
+		{
+			ModelList r;
+
+			std::wstring host, path; unsigned short port = 80; bool secure = false;
+			ParseEndpoint(endpoint.empty() ? "http://127.0.0.1:11434" : endpoint,
+			              host, port, secure, path);
+
+			// 1. Ollama's native list: GET /api/tags → models[].name
+			HttpResponse resp;
+			HttpGetEx(host, port, secure, L"/api/tags", resp, &m_Http);
+			if (m_Cancel.load()) return;
+			if (resp.Status == 200)
+				ScanJsonStrings(resp.Body, "name", r.Models);
+
+			// 2. OpenAI-compatible fallback: GET /v1/models → data[].id
+			//    (LM Studio, llama.cpp server, vLLM...)
+			if (r.Models.empty())
+			{
+				HttpGetEx(host, port, secure, L"/v1/models", resp, &m_Http);
+				if (m_Cancel.load()) return;
+				if (resp.Status == 200)
+					ScanJsonStrings(resp.Body, "id", r.Models);
+			}
+
+			// De-duplicate, preserving order.
+			{
+				std::vector<std::string> uniq;
+				for (const auto& m : r.Models)
+				{
+					bool dup = false;
+					for (const auto& u : uniq) if (u == m) { dup = true; break; }
+					if (!dup) uniq.push_back(m);
+				}
+				r.Models = std::move(uniq);
+			}
+
+			r.Ok = !r.Models.empty();
+			if (!r.Ok)
+				r.Error = resp.Error.empty()
+					? "No models found - is the local server running?"
+					: ("Local server unreachable: " + resp.Error);
 
 			Hazel::Application::Get().SubmitToMainThread(
 				[cb = std::move(cb), r = std::move(r)]() mutable { cb(std::move(r)); });
@@ -300,15 +422,17 @@ namespace HistoricalMap {
 		if (!m_Cfg.Ok()) { r.Error = "No API key."; return r; }
 
 		std::wstring host, path, headers; std::string body;
-		PrepareRequest(m_Cfg, systemPrompt, userMessage, host, path, headers, body);
+		unsigned short port = 443; bool secure = true;
+		PrepareRequest(m_Cfg, systemPrompt, userMessage, host, port, secure,
+		               path, headers, body);
 
 		HttpResponse resp;
-		HttpsPost(host, path, headers, body, resp, abort);
+		HttpPostEx(host, port, secure, path, headers, body, resp, abort);
 
 		if (resp.Status == 200)
 		{
 			std::string text;
-			if (ParseAnswer(m_Cfg.Provider, resp.Body, text))
+			if (ParseAnswer(m_Cfg.UseLocal ? "openai" : m_Cfg.Provider, resp.Body, text))
 			{
 				r.Ok = true; r.Text = std::move(text);
 			}

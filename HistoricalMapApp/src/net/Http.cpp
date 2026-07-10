@@ -31,8 +31,8 @@ namespace HistoricalMap {
 		if (h) WinHttpCloseHandle(h);
 	}
 
-	bool HttpsGet(const std::wstring& host, const std::wstring& path, HttpResponse& out,
-	              HttpAbortSlot* abort)
+	bool HttpGetEx(const std::wstring& host, unsigned short port, bool secure,
+	               const std::wstring& path, HttpResponse& out, HttpAbortSlot* abort)
 	{
 		out = HttpResponse{};
 
@@ -44,14 +44,14 @@ namespace HistoricalMap {
 
 		bool ok = false;
 		HINTERNET connect = WinHttpConnect(session, host.c_str(),
-			INTERNET_DEFAULT_HTTPS_PORT, 0);
+			(INTERNET_PORT)port, 0);
 		HINTERNET request = nullptr;
 		if (!connect) out.Error = "WinHttpConnect failed";
 		else
 		{
 			request = WinHttpOpenRequest(connect, L"GET", path.c_str(),
 				nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
-				WINHTTP_FLAG_SECURE);
+				secure ? WINHTTP_FLAG_SECURE : 0);
 			if (!request) out.Error = "WinHttpOpenRequest failed";
 		}
 
@@ -123,9 +123,9 @@ namespace HistoricalMap {
 		return ok;
 	}
 
-	bool HttpsPost(const std::wstring& host, const std::wstring& path,
-	               const std::wstring& headers, const std::string& body,
-	               HttpResponse& out, HttpAbortSlot* abort)
+	bool HttpPostEx(const std::wstring& host, unsigned short port, bool secure,
+	                const std::wstring& path, const std::wstring& headers,
+	                const std::string& body, HttpResponse& out, HttpAbortSlot* abort)
 	{
 		out = HttpResponse{};
 
@@ -134,13 +134,14 @@ namespace HistoricalMap {
 		if (!session) { out.Error = "WinHttpOpen failed"; return false; }
 
 		bool ok = false;
-		HINTERNET connect = WinHttpConnect(session, host.c_str(), INTERNET_DEFAULT_HTTPS_PORT, 0);
+		HINTERNET connect = WinHttpConnect(session, host.c_str(), (INTERNET_PORT)port, 0);
 		HINTERNET request = nullptr;
 		if (!connect) out.Error = "WinHttpConnect failed";
 		else
 		{
 			request = WinHttpOpenRequest(connect, L"POST", path.c_str(), nullptr,
-				WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+				WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
+				secure ? WINHTTP_FLAG_SECURE : 0);
 			if (!request) out.Error = "WinHttpOpenRequest failed";
 		}
 
@@ -200,9 +201,40 @@ namespace HistoricalMap {
 		return ok;
 	}
 
+	// M121: the classic HTTPS entry points are wrappers over the Ex versions.
+	bool HttpsGet(const std::wstring& host, const std::wstring& path, HttpResponse& out,
+	              HttpAbortSlot* abort)
+	{
+		return HttpGetEx(host, 443, /*secure=*/true, path, out, abort);
+	}
+
+	bool HttpsPost(const std::wstring& host, const std::wstring& path,
+	               const std::wstring& headers, const std::string& body,
+	               HttpResponse& out, HttpAbortSlot* abort)
+	{
+		return HttpPostEx(host, 443, /*secure=*/true, path, headers, body, out, abort);
+	}
+
 #else // !HZ_PLATFORM_WINDOWS
 
 	void HttpAbort(HttpAbortSlot*) {}
+
+	bool HttpGetEx(const std::wstring&, unsigned short, bool,
+	               const std::wstring&, HttpResponse& out, HttpAbortSlot*)
+	{
+		out = HttpResponse{};
+		out.Error = "HTTP is only implemented on Windows (WinHTTP).";
+		return false;
+	}
+
+	bool HttpPostEx(const std::wstring&, unsigned short, bool,
+	                const std::wstring&, const std::wstring&,
+	                const std::string&, HttpResponse& out, HttpAbortSlot*)
+	{
+		out = HttpResponse{};
+		out.Error = "HTTP is only implemented on Windows (WinHTTP).";
+		return false;
+	}
 
 	bool HttpsGet(const std::wstring&, const std::wstring&, HttpResponse& out, HttpAbortSlot*)
 	{

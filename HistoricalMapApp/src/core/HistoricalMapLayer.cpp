@@ -533,7 +533,26 @@ namespace HistoricalMap {
 			if (aicfg.Ok())
 				HZ_INFO("Ask AI: LLM enabled (model {}).", aicfg.Model);
 			else
+			{
 				HZ_INFO("Ask AI: no API key - using offline synthesis.");
+				// M126: zero-config local AI. If an Ollama server is already
+				// answering on this machine, adopt it as the DEFAULT provider
+				// automatically and remember the choice - the user set it up
+				// once (setup_local_ai.ps1), the app should just use it.
+				m_LlmAsk->ListModelsAsync("http://127.0.0.1:11434",
+					[this](LlmAskClient::ModelList r)
+					{
+						if (!r.Ok || r.Models.empty()) return;   // no local AI: stay offline
+						AiConfig cfg = LoadAiConfig();
+						if (cfg.Ok()) return;   // configured meanwhile - don't override
+						cfg.UseLocal = true;
+						if (cfg.LocalModel.empty()) cfg.LocalModel = r.Models.front();
+						SaveAiConfig(cfg);
+						ReloadAiClients();
+						HZ_INFO("Local AI detected - '{}' adopted as the default model.",
+							cfg.LocalModel);
+					});
+			}
 
 			// M100: the live-search channel shares the same credentials — the LLM
 			// key drives the AI channel, the optional Google key widens the Web
@@ -1200,7 +1219,7 @@ namespace HistoricalMap {
 					m_MenuPage = MenuPage::SettingsDisplay;
 				if (ImGui::Button(T("Civilization data"), ImVec2(-1.0f, 0.0f)))
 					m_MenuPage = MenuPage::SettingsData;
-				if (ImGui::Button(T("AI (Ask AI)"), ImVec2(-1.0f, 0.0f)))
+				if (ImGui::Button(T("AI (Local AI)"), ImVec2(-1.0f, 0.0f)))
 					OpenAiSettings();
 			}
 			else if (m_MenuPage == MenuPage::SettingsLanguage)
@@ -1283,24 +1302,82 @@ namespace HistoricalMap {
 				if (ImGui::Button(T("<- Back"), ImVec2(-1.0f, 0.0f)))
 					m_MenuPage = MenuPage::Settings;
 				ImGui::Separator();
-				ImGui::TextDisabled("%s", T("AI (Ask AI)"));
+				ImGui::TextDisabled("%s", T("AI (Local AI)"));
 
-				ImGui::TextUnformatted(T("Provider"));
-				const char* kProviders[] = { "Anthropic", "OpenAI", T("OpenAI-compatible") };
-				ImGui::PushItemWidth(-1.0f);
-				ImGui::Combo("##aiprovider", &m_AiProviderIdx, kProviders, 3);
-
-				ImGui::TextUnformatted(T("API key"));
-				ImGui::InputText("##aikey", m_AiKeyBuf, sizeof(m_AiKeyBuf),
-					ImGuiInputTextFlags_Password);
-				ImGui::TextUnformatted(T("Model"));
-				ImGui::InputText("##aimodel", m_AiModelBuf, sizeof(m_AiModelBuf));
-				if (m_AiProviderIdx == 2)
+				// M121: local model first — it changes what the rest of the
+				// page needs (no key, no cloud provider).
+				ImGui::Checkbox(T("Use local model (Ollama / LM Studio)"), &m_AiUseLocal);
+				if (m_AiUseLocal)
 				{
-					ImGui::TextUnformatted(T("Base URL (full chat/completions endpoint)"));
-					ImGui::InputText("##aibase", m_AiBaseUrlBuf, sizeof(m_AiBaseUrlBuf));
+					ImGui::PushItemWidth(-1.0f);
+					ImGui::TextUnformatted(T("Local endpoint"));
+					ImGui::InputText("##ailocalep", m_AiLocalEndpointBuf, sizeof(m_AiLocalEndpointBuf));
+					ImGui::TextUnformatted(T("Local model"));
+					ImGui::InputText("##ailocalmodel", m_AiLocalModelBuf, sizeof(m_AiLocalModelBuf));
+					ImGui::PopItemWidth();
+
+					if (ImGui::Button(T("Refresh model list"), ImVec2(-1.0f, 0.0f)))
+						FetchLocalModels();
+					if (m_LocalModelsState == FetchState::Loading)
+						ImGui::TextDisabled("%s", T("Thinking..."));
+					else if (m_LocalModelsState == FetchState::Failed)
+						ImGui::TextColored(ImVec4(0.90f, 0.52f, 0.40f, 1.0f), "%s",
+							m_LocalModelsMsg.c_str());
+					else if (!m_LocalModelList.empty())
+					{
+						// Click a model to select it — switching models is one click.
+						ImGui::TextDisabled("%s", T("Installed models (click to select):"));
+						for (int i = 0; i < (int)m_LocalModelList.size(); ++i)
+						{
+							const bool sel = m_LocalModelList[i] == m_AiLocalModelBuf;
+							const std::string lbl = "  " + m_LocalModelList[i] + "##lm" + std::to_string(i);
+							if (ImGui::Selectable(lbl.c_str(), sel))
+								std::snprintf(m_AiLocalModelBuf, sizeof(m_AiLocalModelBuf),
+									"%s", m_LocalModelList[i].c_str());
+						}
+					}
+					// M126: the install feature shows only while it is needed -
+					// once the local server answers with models, it disappears
+					// and a ready-status takes its place.
+					if (!m_LocalModelList.empty())
+					{
+						ImGui::TextColored(ImVec4(0.40f, 0.78f, 0.42f, 1.0f),
+							T("Local AI ready - %zu model(s) installed."),
+							m_LocalModelList.size());
+						ImGui::TextDisabled("%s", T("More models: see tools/AI models/README.md"));
+					}
+					else
+					{
+						// M125: full provisioning in one click - downloads the
+						// installer if needed, silent-installs INTO tools/AI
+						// models, starts the service, pulls the default model,
+						// and makes it the app default. Idempotent.
+						if (ImGui::Button(T("One-click install / repair local AI"), ImVec2(-1.0f, 0.0f)))
+							RunLocalAiSetup();
+						ImGui::TextDisabled("%s", T("Runs tools/setup_local_ai.ps1 in a console window."));
+						ImGui::TextDisabled("%s", T("No key needed. Everything stays on this machine."));
+					}
+					ImGui::Separator();
 				}
-				ImGui::PopItemWidth();
+				else
+				{
+					ImGui::TextUnformatted(T("Provider"));
+					const char* kProviders[] = { "Anthropic", "OpenAI", T("OpenAI-compatible") };
+					ImGui::PushItemWidth(-1.0f);
+					ImGui::Combo("##aiprovider", &m_AiProviderIdx, kProviders, 3);
+
+					ImGui::TextUnformatted(T("API key"));
+					ImGui::InputText("##aikey", m_AiKeyBuf, sizeof(m_AiKeyBuf),
+						ImGuiInputTextFlags_Password);
+					ImGui::TextUnformatted(T("Model"));
+					ImGui::InputText("##aimodel", m_AiModelBuf, sizeof(m_AiModelBuf));
+					if (m_AiProviderIdx == 2)
+					{
+						ImGui::TextUnformatted(T("Base URL (full chat/completions endpoint)"));
+						ImGui::InputText("##aibase", m_AiBaseUrlBuf, sizeof(m_AiBaseUrlBuf));
+					}
+					ImGui::PopItemWidth();
+				}
 
 				if (ImGui::Button(T("Save"), ImVec2(-1.0f, 0.0f)))
 					SaveAiSettings();
@@ -1432,7 +1509,7 @@ namespace HistoricalMap {
 				if (ImGui::Button(T("Notes")))
 					m_ShowNotes = !m_ShowNotes;
 				ImGui::SameLine();
-				if (ImGui::Button(T("Ask AI")))
+				if (ImGui::Button(T("Local AI")))
 					OpenAskAI(m_SearchBuffer);
 				ImGui::SameLine();
 				if (ImGui::Button(T("Event tree")))
@@ -1852,6 +1929,7 @@ namespace HistoricalMap {
 							shown);
 						if (ImGui::Selectable(lbl))
 						{
+							PushNav();   // M117
 							m_Selected.reset(); m_SelectedCityName.clear();
 							m_SelectedCountryName.clear(); m_SelectedEventIndex = -1;
 							m_SelectedHitName.clear();
@@ -2203,6 +2281,7 @@ namespace HistoricalMap {
 						{
 							// Keep the civilization filter; point the biography
 							// window at this person and clear other selections.
+							PushNav();   // M117
 							m_SelectedCityName.clear();
 							m_SelectedEventIndex = -1;
 							m_SelectedHitName.clear();
@@ -2347,6 +2426,7 @@ namespace HistoricalMap {
 		//  Information window — selected civ + nav + events + AI + Wiki
 		// ============================================================
 		placeAtClick(0);   // pop from the clicked globe point
+		bool infoOwnsEvent = false;   // M118: set when the event card renders here
 		ImGui::Begin(T("Information"));
 
 		// Back button (always visible; disabled when stack is empty).
@@ -2438,7 +2518,7 @@ namespace HistoricalMap {
 			if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze##civ")))
 				RunAnalysisDispatch(civ.Name);   // M115: vertical+horizontal graph
 			ImGui::SameLine();
-			if (ImGui::SmallButton(T("Ask AI##civ")))
+			if (ImGui::SmallButton(T("Local AI##civ")))
 				OpenAskAI(civ.Name);
 			ImGui::SameLine();
 			if (ImGui::SmallButton(T("Open Wikipedia##civ")))
@@ -2498,7 +2578,10 @@ namespace HistoricalMap {
 						ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.58f, 0.40f, 0.75f, 1.0f));
 						ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.70f, 0.50f, 0.90f, 1.0f));
 						if (ImGui::SmallButton(lbl.c_str()))
+						{
+							PushNav();   // M117
 							m_SelectedPersonName = pr->Name;
+						}
 						ImGui::PopStyleColor(3);
 						if ((i + 1) % 3 != 0 && i + 1 < people.size())
 							ImGui::SameLine();
@@ -2576,7 +2659,7 @@ namespace HistoricalMap {
 			// === AI briefing ===
 			{
 				const bool aiBusy = (m_AIState == FetchState::Loading);
-				if (!aiBusy && ImGui::Button(T("Ask AI for events here, then")))
+				if (!aiBusy && ImGui::Button(T("Local AI for events here, then")))
 					StartAIBriefing(civ);
 
 				switch (m_AIState)
@@ -2617,6 +2700,7 @@ namespace HistoricalMap {
 										if ((b.Year == pr.BirthYear || b.Year == pr.DeathYear) &&
 										    b.Text.find(pr.Name) != std::string::npos)
 										{
+											PushNav();   // M117
 											m_SelectedPersonName = pr.Name;
 											m_Year = glm::clamp(b.Year, m_YearMin, m_YearMax);
 											person = true;
@@ -2644,8 +2728,8 @@ namespace HistoricalMap {
 				bool inBasket = false;
 				for (const auto& b : m_Basket)
 					if (b.Kind == BasketKind::Civ && b.Name == civ.Name) { inBasket = true; break; }
-				if (inBasket) ImGui::TextDisabled(T("In comparison basket"));
-				else if (ImGui::Button(T("Add to comparison")))
+				if (inBasket) ImGui::TextDisabled(T("(in Simiducer)"));
+				else if (ImGui::Button(T("+ Simiducer##addciv")))
 					m_Basket.push_back({ BasketKind::Civ, civ.Name });
 
 				bool fav = false;
@@ -2709,6 +2793,7 @@ namespace HistoricalMap {
 			// M115: no civilization, country, city or person claims this spot —
 			// the selected EVENT is the highest available layer, so it takes
 			// the Information window.
+			infoOwnsEvent = true;   // M118: the separate Event window would be a duplicate
 			DrawEventInfoCard(m_Events.All()[m_SelectedEventIndex]);
 		}
 		else if (!m_SelectedCountryName.empty() || !m_SelectedCityName.empty() || m_HasLastClick)
@@ -2733,7 +2818,7 @@ namespace HistoricalMap {
 				if (ImGui::SmallButton(T("Open Wikipedia##fco")))
 					OpenUrl(WikipediaSearchUrl(co->Name));
 				ImGui::SameLine();
-				if (ImGui::SmallButton(T("Ask AI##fco")))
+				if (ImGui::SmallButton(T("Local AI##fco")))
 					OpenAskAI(co->Name);
 				ImGui::SameLine();
 				if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze##fco")))
@@ -2742,8 +2827,8 @@ namespace HistoricalMap {
 				bool inB = false;
 				for (const auto& b : m_Basket)
 					if (b.Kind == BasketKind::Cnt && b.Name == co->Name) { inB = true; break; }
-				if (inB) ImGui::TextDisabled(T("(in comparison)"));
-				else if (ImGui::SmallButton(T("Compare##fco")))
+				if (inB) ImGui::TextDisabled(T("(in Simiducer)"));
+				else if (ImGui::SmallButton(T("+ Simiducer##fco")))
 					m_Basket.push_back({ BasketKind::Cnt, co->Name });
 			}
 			else if (fcity)
@@ -2758,7 +2843,7 @@ namespace HistoricalMap {
 				ImGui::Separator();
 				if (ImGui::SmallButton(T("Read here##fcty")))       OpenReader(fcity->Name);
 				ImGui::SameLine();
-				if (ImGui::SmallButton(T("Ask AI##fcty")))          OpenAskAI(fcity->Name);
+				if (ImGui::SmallButton(T("Local AI##fcty")))          OpenAskAI(fcity->Name);
 				ImGui::SameLine();
 				if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze##fcty")))
 					RunAnalysisDispatch(fcity->Name);   // M115
@@ -2773,8 +2858,8 @@ namespace HistoricalMap {
 				bool inB = false;
 				for (const auto& b : m_Basket)
 					if (b.Kind == BasketKind::Cty && b.Name == fcity->Name) { inB = true; break; }
-				if (inB) ImGui::TextDisabled(T("(in comparison)"));
-				else if (ImGui::SmallButton(T("Compare##fcty")))
+				if (inB) ImGui::TextDisabled(T("(in Simiducer)"));
+				else if (ImGui::SmallButton(T("+ Simiducer##fcty")))
 					m_Basket.push_back({ BasketKind::Cty, fcity->Name });
 
 				// M102: if this city came from the ingest layer, let the user
@@ -2811,7 +2896,7 @@ namespace HistoricalMap {
 			ImGui::Separator();
 			if (m_Basket.empty())
 			{
-				ImGui::TextDisabled(T("Basket empty. Click 'Add to comparison' on a"));
+				ImGui::TextDisabled(T("Basket empty. Click '+ Simiducer' on a"));
 				ImGui::TextDisabled(T("civilization / country / city / person / event,"));
 				ImGui::TextDisabled(T("or on any web / AI search result."));
 			}
@@ -3122,14 +3207,14 @@ namespace HistoricalMap {
 				if (ImGui::Button(T("Read here##city")))
 					OpenReader(city->Name);
 				ImGui::SameLine();
-				if (ImGui::Button(T("Ask AI##city")))
+				if (ImGui::Button(T("Local AI##city")))
 					OpenAskAI(city->Name);
 				ImGui::SameLine();
 				if (ImGui::Button(T("Open Wikipedia##city")))
 					OpenUrl(WikipediaSearchUrl(city->Name));
 				ImGui::Separator();
-				if (inBasket) ImGui::TextDisabled(T("In comparison basket"));
-				else if (ImGui::Button(T("Add to comparison")))
+				if (inBasket) ImGui::TextDisabled(T("(in Simiducer)"));
+				else if (ImGui::Button(T("+ Simiducer##addcity")))
 					m_Basket.push_back({ BasketKind::Cty, city->Name });
 				ImGui::SameLine();
 				if (ImGui::Button(T("Close"))) m_SelectedCityName.clear();
@@ -3146,7 +3231,8 @@ namespace HistoricalMap {
 		//  The similarity list is the compare-similarities-and-differences
 		//  core: TF-IDF cosine over name/description/civ, top-5, clickable.
 		// ============================================================
-		if (m_SelectedEventIndex >= 0 && m_SelectedEventIndex < (int)m_Events.All().size())
+		if (m_SelectedEventIndex >= 0 && m_SelectedEventIndex < (int)m_Events.All().size() &&
+		    !infoOwnsEvent)   // M118: the Information window already shows THIS event
 		{
 			const HistoricalEvent& ev = m_Events.All()[m_SelectedEventIndex];
 			placeAtClick(3);   // anchored slot / click cascade
@@ -3199,7 +3285,10 @@ namespace HistoricalMap {
 						ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.58f, 0.40f, 0.75f, 1.0f));
 						ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.70f, 0.50f, 0.90f, 1.0f));
 						if (ImGui::SmallButton(lbl.c_str()))
+						{
+							PushNav();   // M117
 							m_SelectedPersonName = pr->Name;   // opens Biography
+						}
 						ImGui::PopStyleColor(3);
 						if ((i + 1) % 2 != 0 && i + 1 < mentioned.size())
 							ImGui::SameLine();
@@ -3212,7 +3301,7 @@ namespace HistoricalMap {
 			if (ImGui::SmallButton(T("Read here##ev")))
 				OpenReader(ev.Name);
 			ImGui::SameLine();
-			if (ImGui::SmallButton(T("Ask AI##ev")))
+			if (ImGui::SmallButton(T("Local AI##ev")))
 				OpenAskAI(ev.Name);
 			ImGui::SameLine();
 			if (ImGui::SmallButton(T("Open Wikipedia##ev")))
@@ -3230,8 +3319,8 @@ namespace HistoricalMap {
 				for (const auto& b : m_Basket)
 					if (b.Kind == BasketKind::Evt && b.Name == ev.Name) { inBasket = true; break; }
 				ImGui::Separator();
-				if (inBasket) ImGui::TextDisabled(T("In comparison basket"));
-				else if (ImGui::Button(T("Add to comparison##ev")))
+				if (inBasket) ImGui::TextDisabled(T("(in Simiducer)"));
+				else if (ImGui::Button(T("+ Simiducer##ev")))
 					m_Basket.push_back({ BasketKind::Evt, ev.Name });
 			}
 
@@ -3287,7 +3376,7 @@ namespace HistoricalMap {
 			}
 			ImGui::TextDisabled(T("Search: %s"), m_ReaderQuery.c_str());
 			ImGui::SameLine();
-			if (ImGui::SmallButton(T("Ask AI##rd")))
+			if (ImGui::SmallButton(T("Local AI##rd")))
 				OpenAskAI(m_ReaderQuery);
 			ImGui::SameLine();
 			if (ImGui::SmallButton(T("Open in browser##rd")))
@@ -3392,7 +3481,7 @@ namespace HistoricalMap {
 		if (m_ShowAskAI)
 		{
 			ImGui::SetNextWindowSize(ImVec2(460.0f, 380.0f), ImGuiCond_FirstUseEver);
-			ImGui::Begin(T("Ask AI"), &m_ShowAskAI);
+			ImGui::Begin(T("Local AI"), &m_ShowAskAI);
 
 			ImGui::PushItemWidth(-70.0f);
 			const bool go = ImGui::InputTextWithHint("##aiq",
@@ -3523,7 +3612,10 @@ namespace HistoricalMap {
 						std::snprintf(pLbl, sizeof(pLbl), "@ %s##pp%d_%d_%zu",
 							mentioned[pi]->Name.c_str(), tag, idx, pi);
 						if (ImGui::Selectable(pLbl))
+						{
+							PushNav();   // M117
 							m_SelectedPersonName = mentioned[pi]->Name;
+						}
 					}
 
 					ImGui::TreePop();
@@ -3570,7 +3662,10 @@ namespace HistoricalMap {
 									pl += "  " + alive[pi]->AlternateName;
 								pl += "##al" + std::to_string(civTag) + "_" + std::to_string(pi);
 								if (ImGui::Selectable(pl.c_str()))
+								{
+									PushNav();   // M117
 									m_SelectedPersonName = alive[pi]->Name;
+								}
 							}
 						}
 						ImGui::TreePop();
@@ -3641,7 +3736,7 @@ namespace HistoricalMap {
 				if (ImGui::SmallButton(T("Read here##bio")))
 					OpenReader(p->Name);
 				ImGui::SameLine();
-				if (ImGui::SmallButton(T("Ask AI##bio")))
+				if (ImGui::SmallButton(T("Local AI##bio")))
 					OpenAskAI(p->Name);
 				ImGui::SameLine();
 				if (ImGui::SmallButton(T("Open Wikipedia##bio")))
@@ -3657,8 +3752,8 @@ namespace HistoricalMap {
 					bool inB = false;
 					for (const auto& b : m_Basket)
 						if (b.Kind == BasketKind::Per && b.Name == p->Name) { inB = true; break; }
-					if (inB) ImGui::TextDisabled(T("In comparison basket"));
-					else if (ImGui::SmallButton(T("Add to comparison##bio")))
+					if (inB) ImGui::TextDisabled(T("(in Simiducer)"));
+					else if (ImGui::SmallButton(T("+ Simiducer##bio")))
 						m_Basket.push_back({ BasketKind::Per, p->Name });
 				}
 
@@ -3985,6 +4080,7 @@ namespace HistoricalMap {
 		// auto-play keeps advancing the year under the user and it looks like
 		// the click "jumped" the timeline. Stop playback on any inspect-click.
 		m_Playing = false;
+		PushNav();   // M117: <- Back returns to the pre-click selection
 		// M97: a fresh click refreshes EVERY info window (except the Reader), so
 		// nothing stale lingers. Clear the event/biography popups here; the
 		// civ/city/country/person selections are recomputed just below.
@@ -4198,26 +4294,67 @@ namespace HistoricalMap {
 		std::snprintf(m_AiKeyBuf,     sizeof(m_AiKeyBuf),     "%s", c.ApiKey.c_str());
 		std::snprintf(m_AiModelBuf,   sizeof(m_AiModelBuf),   "%s", c.Model.c_str());
 		std::snprintf(m_AiBaseUrlBuf, sizeof(m_AiBaseUrlBuf), "%s", c.BaseUrl.c_str());
+		// M121: local model settings.
+		m_AiUseLocal = c.UseLocal;
+		std::snprintf(m_AiLocalEndpointBuf, sizeof(m_AiLocalEndpointBuf), "%s", c.LocalEndpoint.c_str());
+		std::snprintf(m_AiLocalModelBuf,    sizeof(m_AiLocalModelBuf),    "%s", c.LocalModel.c_str());
+		m_LocalModelsState = FetchState::Idle;
+		m_LocalModelsMsg.clear();
 		m_AiTestState = FetchState::Idle;
 		m_AiTestMsg.clear();
+		FetchLocalModels();   // M126: know immediately whether local AI is ready
 	}
 
 	void HistoricalMapLayer::SaveAiSettings()
 	{
-		AiConfig c;
+		// M121: start from the CURRENT config so fields this page doesn't edit
+		// (Google search credentials) survive a save.
+		AiConfig c = LoadAiConfig();
 		c.Provider = (m_AiProviderIdx == 1) ? "openai"
 		           : (m_AiProviderIdx == 2) ? "openai-compat" : "anthropic";
 		c.ApiKey  = m_AiKeyBuf;
 		c.Model   = m_AiModelBuf;     // empty is fine — EffectiveModel() picks a default
 		c.BaseUrl = m_AiBaseUrlBuf;
+		c.UseLocal      = m_AiUseLocal;          // M121
+		c.LocalEndpoint = m_AiLocalEndpointBuf;
+		c.LocalModel    = m_AiLocalModelBuf;
 		SaveAiConfig(c);
-		// Stop any in-flight work that references the current client, then
-		// recreate it so the new key takes effect immediately (env still wins at
-		// load time, which LoadAiConfig() reflects).
+		// Stop any in-flight work, then rebuild EVERY LLM-backed client so the
+		// new provider (cloud or local) takes effect everywhere at once: Ask
+		// AI, analysis, entity extraction, search AI channel.
 		StopCurrentEvents();
-		m_LlmAsk = Hazel::CreateScope<LlmAskClient>(LoadAiConfig());
+		ReloadAiClients();   // M121
 		m_AiTestState = FetchState::Idle;
 		m_AiTestMsg.clear();
+	}
+
+	// M121: ask the local server which models are installed; results feed the
+	// Settings page picker. Runs on the LlmAskClient worker; callback lands on
+	// the main thread.
+	void HistoricalMapLayer::FetchLocalModels()
+	{
+		if (!m_LlmAsk)
+			m_LlmAsk = Hazel::CreateScope<LlmAskClient>(LoadAiConfig());
+		m_LocalModelsState = FetchState::Loading;
+		m_LocalModelsMsg.clear();
+		m_LlmAsk->ListModelsAsync(m_AiLocalEndpointBuf,
+			[this](LlmAskClient::ModelList r)
+			{
+				if (r.Ok)
+				{
+					m_LocalModelList   = std::move(r.Models);
+					m_LocalModelsState = FetchState::Loaded;
+					// Nothing picked yet → preselect the first model.
+					if (m_AiLocalModelBuf[0] == '\0' && !m_LocalModelList.empty())
+						std::snprintf(m_AiLocalModelBuf, sizeof(m_AiLocalModelBuf),
+							"%s", m_LocalModelList[0].c_str());
+				}
+				else
+				{
+					m_LocalModelsState = FetchState::Failed;
+					m_LocalModelsMsg   = r.Error;
+				}
+			});
 	}
 
 	void HistoricalMapLayer::TestAiConnection()
@@ -4521,6 +4658,7 @@ namespace HistoricalMap {
 		// local entity hands off to the curated record — the on-disk data is
 		// richer and hand-checked, so it always wins. Otherwise the hit itself
 		// becomes the subject of the Information window.
+		PushNav();   // M117: one history entry for the whole hop, wherever it lands
 		m_Selected.reset();
 		m_SelectedPersonName.clear();
 		m_SelectedCityName.clear();
@@ -4549,12 +4687,12 @@ namespace HistoricalMap {
 		else if (h.Kind == HitKind::Event || h.Kind == HitKind::Policy)
 		{
 			const int idx = FindEventIndex(h.Title, h.Year == INT_MIN ? 0 : h.Year);
-			if (idx >= 0) { SelectEvent(idx); resolvedLocally = true; }
+			if (idx >= 0) { SelectEvent(idx, /*pushHistory=*/false); resolvedLocally = true; }
 		}
 		else if (h.Kind == HitKind::Region)
 		{
 			for (const auto& c : m_Regions.All())
-				if (c.Name == h.Title) { NavigateTo(c, m_Year); resolvedLocally = true; break; }
+				if (c.Name == h.Title) { NavigateTo(c, m_Year, /*pushHistory=*/false); resolvedLocally = true; break; }
 		}
 
 		if (!resolvedLocally)
@@ -5012,9 +5150,11 @@ namespace HistoricalMap {
 
 	// M108: make the analysis the ACTIVE SELECTION — the Information window
 	// shows it, exactly like a clicked civilization or web hit.
-	void HistoricalMapLayer::SelectAnalysis()
+	void HistoricalMapLayer::SelectAnalysis(bool pushHistory)
 	{
 		if (!m_AnalysisResult.Ok) return;
+		if (pushHistory)
+			PushNav();   // M117
 		m_Selected.reset();
 		m_SelectedPersonName.clear();
 		m_SelectedCityName.clear();
@@ -5163,6 +5303,21 @@ namespace HistoricalMap {
 			ImGui::TextColored(ImVec4(0.72f, 0.55f, 0.30f, 1.0f), "%s",
 				T("AI-generated - verify before citing."));
 
+		// M118: context bar - this event inside its civilization's era. Moved
+		// here from the old standalone Event window so nothing is lost when
+		// that window yields to this card.
+		if (!ev.CivName.empty())
+			for (const auto& c : m_Regions.All())
+				if (c.Name == ev.CivName)
+				{
+					std::vector<std::pair<int, std::string>> ticks;
+					for (const auto& e2 : m_Events.All())
+						if (e2.CivName == c.Name)
+							ticks.push_back({ e2.Year, LD(e2.Name) });
+					DrawEntityTimeline("##einftl", c.FirstYear(), c.LastYear(), ticks);
+					break;
+				}
+
 		if (!ev.Description.empty())
 		{
 			ImGui::Separator();
@@ -5184,6 +5339,7 @@ namespace HistoricalMap {
 					const std::string chip = pr->Name + "##einfp" + std::to_string(i);
 					if (ImGui::SmallButton(chip.c_str()))
 					{
+						PushNav();   // M117
 						m_SelectedPersonName = pr->Name;
 						m_AnalysisSelected   = false;
 					}
@@ -5194,12 +5350,61 @@ namespace HistoricalMap {
 		ImGui::Separator();
 		if (ImGui::SmallButton(T("Read here##einf")))  OpenReader(ev.Name);
 		ImGui::SameLine();
-		if (ImGui::SmallButton(T("Ask AI##einf")))     OpenAskAI(ev.Name);
+		if (ImGui::SmallButton(T("Local AI##einf")))     OpenAskAI(ev.Name);
 		ImGui::SameLine();
 		if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze##einf")))
 			RunAnalysisDispatch(ev.Name);
 
+		// M118: external links + comparison basket - the rest of what the old
+		// standalone Event window offered.
+		if (ImGui::SmallButton(T("Open Wikipedia##einf")))
+			OpenUrl(WikipediaSearchUrl(ev.Name));
+		ImGui::SameLine();
+		if (ImGui::SmallButton(T("Open in Google Maps##einf")))
+			OpenUrl(GoogleMapsUrl(ev.Location.Latitude, ev.Location.Longitude));
+		ImGui::SameLine();
+		if (ImGui::SmallButton(T("Street View##einf")))
+			OpenUrl(StreetViewUrl(ev.Location.Latitude, ev.Location.Longitude));
+		ImGui::SameLine();
+		{
+			bool inBasket = false;
+			for (const auto& b : m_Basket)
+				if (b.Kind == BasketKind::Evt && b.Name == ev.Name) { inBasket = true; break; }
+			if (inBasket) ImGui::TextDisabled(T("(in Simiducer)"));
+			else if (ImGui::SmallButton(T("+ Simiducer##einf")))
+				m_Basket.push_back({ BasketKind::Evt, ev.Name });
+		}
+
 		DrawProvenance(ev.Prov, IngestFile::Events, ev.Name, "einf");
+
+		// M118: most similar events (TF-IDF cosine), clickable - previously
+		// only the standalone Event window had this list.
+		{
+			const int evIdx = (int)(&ev - m_Events.All().data());
+			if (evIdx >= 0 && evIdx < (int)m_Events.All().size())
+			{
+				ImGui::Separator();
+				ImGui::Text(T("Most similar events:"));
+				const auto similar = m_Similarity.TopSimilar(evIdx, 5);
+				if (similar.empty())
+					ImGui::TextDisabled(T("(no strong matches in the database)"));
+				for (size_t i = 0; i < similar.size(); ++i)
+				{
+					const auto& m = similar[i];
+					const HistoricalEvent& se = m_Events.All()[m.EventIndex];
+					char row[320];
+					std::snprintf(row, sizeof(row), "%3.0f%%  %s  (%s)##einfsim%zu",
+						m.Score * 100.0f, LD(se.Name).c_str(), FormatYear(se.Year).c_str(), i);
+					if (ImGui::Selectable(row))
+					{
+						SelectEvent(m.EventIndex);
+						break;   // selection changed; similar[] is now stale
+					}
+					if (ImGui::IsItemHovered() && !se.Description.empty())
+						ImGui::SetTooltip("%s", LD(se.Description).c_str());
+				}
+			}
+		}
 	}
 
 	// M114: the person card inside the Information window. Compact — the
@@ -5264,10 +5469,21 @@ namespace HistoricalMap {
 		ImGui::Separator();
 		if (ImGui::SmallButton(T("Read here##pinf")))  OpenReader(p.Name);
 		ImGui::SameLine();
-		if (ImGui::SmallButton(T("Ask AI##pinf")))     OpenAskAI(p.Name);
+		if (ImGui::SmallButton(T("Local AI##pinf")))     OpenAskAI(p.Name);
 		ImGui::SameLine();
 		if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze##pinf")))
 			RunAnalysisDispatch(p.Name);
+		ImGui::SameLine();
+		{
+			// M119: people can enter the comparison basket too - person vs
+			// person, or person vs event, both compare cleanly now.
+			bool inB = false;
+			for (const auto& b : m_Basket)
+				if (b.Kind == BasketKind::Per && b.Name == p.Name) { inB = true; break; }
+			if (inB) ImGui::TextDisabled(T("(in Simiducer)"));
+			else if (ImGui::SmallButton(T("+ Simiducer##pinf")))
+				m_Basket.push_back({ BasketKind::Per, p.Name });
+		}
 
 		// M102/M105: ingested people are editable here too.
 		DrawProvenance(p.Prov, IngestFile::Persons, p.Name, "pinf");
@@ -5287,6 +5503,37 @@ namespace HistoricalMap {
 			ImGui::SameLine();
 			ImGui::TextDisabled("(%s)", FormatYear(R.Year).c_str());
 		}
+		// M124: the affair itself can enter the Simiducer — pinned as a
+		// grounded hit, so it compares like any other entity.
+		ImGui::SameLine();
+		{
+			bool inB = false;
+			for (const auto& b : m_Basket)
+				if (b.Name == R.Topic) { inB = true; break; }
+			if (inB)
+				ImGui::TextDisabled(T("(in Simiducer)"));
+			else if (ImGui::SmallButton(T("+ Simiducer##antop")))
+			{
+				SearchHit th;
+				th.Kind    = HitKind::Event;
+				th.Title   = R.Topic;
+				th.Snippet = R.Summary;
+				th.Year    = R.Year;
+				if (R.HasEpicenter)
+				{
+					th.Lat = R.Epicenter.Latitude;
+					th.Lon = R.Epicenter.Longitude;
+					th.HasCoords = true;
+				}
+				th.Provider = R.Provider;
+				PinHit(th);
+				const BasketKind bk =
+					FindEventIndex(R.Topic, R.Year == INT_MIN ? 0 : R.Year) >= 0
+						? BasketKind::Evt : BasketKind::Web;
+				m_Basket.push_back({ bk, R.Topic });
+			}
+		}
+
 		// Provenance of the whole analysis — the user must never guess.
 		if (!R.Provider.empty())
 			ImGui::TextDisabled(T("source: %s"), R.Provider.c_str());
@@ -5299,6 +5546,152 @@ namespace HistoricalMap {
 			ImGui::SameLine();
 			if (ImGui::SmallButton(T("Show all arcs##an")))
 				m_AnalysisChainSel = -1;
+		}
+
+		// M122: presentation mode. Arcs = the classic relation web; Camps =
+		// two-sided confrontation heat (wars, standoffs); Measures = the two
+		// sides' dated actions in parallel columns (trade wars, sanctions).
+		ImGui::RadioButton(T("Arcs##anvm"),     &m_AnalysisViewMode, 0);
+		ImGui::SameLine();
+		ImGui::RadioButton(T("Camps##anvm"),    &m_AnalysisViewMode, 1);
+		ImGui::SameLine();
+		ImGui::RadioButton(T("Measures##anvm"), &m_AnalysisViewMode, 2);
+
+		if (m_AnalysisViewMode == 1 && !R.Countries.empty())
+		{
+			// Seed camps once: the two strongest countries become the poles.
+			bool anyCamp = false;
+			for (const auto& cc : R.Countries) if (cc.Camp != 0) { anyCamp = true; break; }
+			if (!anyCamp && R.Countries.size() >= 2)
+			{
+				int a = -1, b = -1;
+				for (int i = 0; i < (int)R.Countries.size(); ++i)
+				{
+					if (a < 0 || R.Countries[i].Strength > R.Countries[a].Strength) { b = a; a = i; }
+					else if (b < 0 || R.Countries[i].Strength > R.Countries[b].Strength) b = i;
+				}
+				if (a >= 0) R.Countries[a].Camp = 1;
+				if (b >= 0) R.Countries[b].Camp = 2;
+			}
+
+			// The balance of forces: total strength per camp, side by side.
+			float sa = 0.0f, sb = 0.0f;
+			std::string na, nb;
+			for (const auto& cc : R.Countries)
+			{
+				if (cc.Camp == 1) { sa += cc.Strength; if (na.empty()) na = cc.Name; }
+				if (cc.Camp == 2) { sb += cc.Strength; if (nb.empty()) nb = cc.Name; }
+			}
+			const float tot = (sa + sb) > 0.001f ? (sa + sb) : 1.0f;
+			char ovA[128], ovB[128];
+			std::snprintf(ovA, sizeof(ovA), "%s  %.0f%%", na.c_str(), 100.0f * sa / tot);
+			std::snprintf(ovB, sizeof(ovB), "%s  %.0f%%", nb.c_str(), 100.0f * sb / tot);
+			ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(0.85f, 0.30f, 0.25f, 1.0f));
+			ImGui::ProgressBar(sa / tot, ImVec2(-1.0f, 0.0f), ovA);
+			ImGui::PopStyleColor();
+			ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(0.30f, 0.50f, 0.90f, 1.0f));
+			ImGui::ProgressBar(sb / tot, ImVec2(-1.0f, 0.0f), ovB);
+			ImGui::PopStyleColor();
+			ImGui::TextDisabled("%s", T("(click a country's camp button below to reassign)"));
+		}
+
+		if (m_AnalysisViewMode == 2)
+		{
+			// M122: measures view — every dated node the analysis surfaced,
+			// attributed to the side whose lead country it names.
+			std::string leadA, leadB;
+			for (const auto& cc : R.Countries)
+			{
+				if (cc.Camp == 1 && leadA.empty()) leadA = cc.Name;
+				if (cc.Camp == 2 && leadB.empty()) leadB = cc.Name;
+			}
+			if ((leadA.empty() || leadB.empty()) && R.Countries.size() >= 2)
+			{
+				int a = -1, b = -1;
+				for (int i = 0; i < (int)R.Countries.size(); ++i)
+				{
+					if (a < 0 || R.Countries[i].Strength > R.Countries[a].Strength) { b = a; a = i; }
+					else if (b < 0 || R.Countries[i].Strength > R.Countries[b].Strength) b = i;
+				}
+				if (leadA.empty() && a >= 0) leadA = R.Countries[a].Name;
+				if (leadB.empty() && b >= 0) leadB = R.Countries[b].Name;
+			}
+
+			struct MRow { const SearchHit* Hit; const char* Why; int Side; };
+			std::vector<MRow> rows;
+			auto sideOf = [&](const SearchHit& hh) -> int
+			{
+				const std::string blob = hh.Title + " " + hh.Snippet;
+				const bool inA = !leadA.empty() && blob.find(leadA) != std::string::npos;
+				const bool inB = !leadB.empty() && blob.find(leadB) != std::string::npos;
+				if (inA && !inB) return 1;
+				if (inB && !inA) return 2;
+				return 0;
+			};
+			for (const auto& n : R.TopicChain)   rows.push_back({ &n.Hit, n.Link.c_str(),    sideOf(n.Hit) });
+			for (const auto& n : R.TopicEffects) rows.push_back({ &n.Hit, n.Link.c_str(),    sideOf(n.Hit) });
+			for (const auto& hh : R.Related)     rows.push_back({ &hh,    hh.Snippet.c_str(), sideOf(hh) });
+			std::stable_sort(rows.begin(), rows.end(),
+				[](const MRow& x, const MRow& y)
+				{
+					const int xy = x.Hit->Year == INT_MIN ? INT_MAX : x.Hit->Year;
+					const int yy = y.Hit->Year == INT_MIN ? INT_MAX : y.Hit->Year;
+					return xy < yy;
+				});
+
+			ImGui::Separator();
+			ImGui::Text(T("Measures side-by-side"));
+			ImGui::Columns(2, "##anmeasures", true);
+			ImGui::TextColored(ImVec4(0.85f, 0.30f, 0.25f, 1.0f), "%s", LD(leadA).c_str());
+			ImGui::NextColumn();
+			ImGui::TextColored(ImVec4(0.30f, 0.50f, 0.90f, 1.0f), "%s", LD(leadB).c_str());
+			ImGui::NextColumn();
+			ImGui::Separator();
+			int mi = 0;
+			for (const auto& r2 : rows)
+			{
+				if (r2.Side == 0) continue;
+				if (r2.Side == 2) ImGui::NextColumn();   // right column
+				std::string lbl = r2.Hit->Title;
+				if (r2.Hit->Year != INT_MIN) lbl = FormatYear(r2.Hit->Year) + "  " + lbl;
+				lbl += "##mr" + std::to_string(mi++);
+				if (ImGui::Selectable(lbl.c_str()))
+				{
+					ImGui::Columns(1);
+					NavigateToHit(*r2.Hit);
+					return;   // selection changed; the analysis window rebuilds next frame
+				}
+				if (ImGui::IsItemHovered() && r2.Why && r2.Why[0])
+				{
+					ImGui::BeginTooltip();
+					ImGui::PushTextWrapPos(420.0f);
+					ImGui::TextUnformatted(r2.Why);
+					ImGui::PopTextWrapPos();
+					ImGui::EndTooltip();
+				}
+				if (r2.Side == 2) ImGui::NextColumn();   // back to left
+				else              { ImGui::NextColumn(); ImGui::NextColumn(); }
+			}
+			ImGui::Columns(1);
+			// The unattributed remainder, so nothing silently disappears.
+			bool anyShared = false;
+			for (const auto& r2 : rows) if (r2.Side == 0) { anyShared = true; break; }
+			if (anyShared)
+			{
+				ImGui::TextDisabled("%s", T("Shared / unattributed:"));
+				for (const auto& r2 : rows)
+				{
+					if (r2.Side != 0) continue;
+					std::string lbl = "  " + r2.Hit->Title;
+					if (r2.Hit->Year != INT_MIN) lbl += "  (" + FormatYear(r2.Hit->Year) + ")";
+					lbl += "##mrs" + std::to_string(mi++);
+					if (ImGui::Selectable(lbl.c_str()))
+					{
+						NavigateToHit(*r2.Hit);
+						return;
+					}
+				}
+			}
 		}
 
 		// --- M114: the affair as a TIMELINE ----------------------------------
@@ -5425,29 +5818,27 @@ namespace HistoricalMap {
 					if (!n.Hit.HasCoords)      lbl += "  " + std::string(T("(no location)"));
 					if (n.Hit.Saved)           lbl += "  [saved]";
 					lbl += "##tcn";
-					if (ImGui::Selectable(lbl.c_str()))
-						NavigateToHit(n.Hit);
-					if (ImGui::IsItemHovered() && !n.Link.empty())
-						ImGui::SetTooltip("%s", n.Link.c_str());
-
+				// M124: buttons first — see the hit-row note above.
 					if (!m_AnalysisBusy)
 					{
-						ImGui::SameLine();
 						if (ImGui::SmallButton(T("Deepen##tcn")))
-						{
 							RunAnalysisDispatch(n.Hit.Title);
-						}
+						ImGui::SameLine();
 					}
 					if (!m_SearchAutoSave && n.Hit.Persistable() && !n.Hit.Saved)
 					{
-						ImGui::SameLine();
 						if (ImGui::SmallButton(T("Save##tcn")))
 						{
 							std::vector<SearchHit> one{ n.Hit };
 							SaveHitsChecked(one);   // M108
 							n.Hit.Saved = one[0].Saved;
 						}
+						ImGui::SameLine();
 					}
+					if (ImGui::Selectable(lbl.c_str()))
+						NavigateToHit(n.Hit);
+					if (ImGui::IsItemHovered() && !n.Link.empty())
+						ImGui::SetTooltip("%s", n.Link.c_str());
 					ImGui::PopID();
 					ImGui::PopID();
 				}
@@ -5500,6 +5891,22 @@ namespace HistoricalMap {
 			if (!c.Role.empty())
 				ImGui::TextDisabled("  %s", c.Role.c_str());
 
+			// M122: camp assignment — one click cycles neutral → A → B.
+			if (m_AnalysisViewMode == 1)
+			{
+				static const char* kCampLbl[3] = { "Neutral", "Camp A", "Camp B" };
+				static const ImVec4 kCampCol[3] = {
+					ImVec4(0.45f, 0.45f, 0.45f, 1.0f),
+					ImVec4(0.70f, 0.25f, 0.20f, 1.0f),
+					ImVec4(0.22f, 0.38f, 0.70f, 1.0f),
+				};
+				ImGui::PushStyleColor(ImGuiCol_Button, kCampCol[c.Camp]);
+				if (ImGui::SmallButton((std::string(T(kCampLbl[c.Camp])) + "##camp").c_str()))
+					c.Camp = (c.Camp + 1) % 3;
+				ImGui::PopStyleColor();
+				ImGui::SameLine();
+			}
+
 			if (c.HasLocation)
 			{
 				if (ImGui::SmallButton(T("Fly to##anc")))
@@ -5548,6 +5955,26 @@ namespace HistoricalMap {
 					if (!n.Hit.HasCoords)      lbl += "  " + std::string(T("(no location)"));
 					if (n.Hit.Saved)           lbl += "  [saved]";
 					lbl += "##cn";
+				// M124: buttons first — see the hit-row note above. The
+					// recursion step: any node can become the next topic.
+					if (!m_AnalysisBusy)
+					{
+						if (ImGui::SmallButton(T("Deepen##cn")))
+							RunAnalysisDispatch(n.Hit.Title);
+						if (ImGui::IsItemHovered())
+							ImGui::SetTooltip(T("Analyze THIS node as its own affair -\nthe loop that keeps digging."));
+						ImGui::SameLine();
+					}
+					if (!m_SearchAutoSave && n.Hit.Persistable() && !n.Hit.Saved)
+					{
+						if (ImGui::SmallButton(T("Save##cn")))
+						{
+							std::vector<SearchHit> one{ n.Hit };
+							SaveHitsChecked(one);   // M108
+							n.Hit.Saved = one[0].Saved;
+						}
+						ImGui::SameLine();
+					}
 					if (ImGui::Selectable(lbl.c_str()))
 						NavigateToHit(n.Hit);
 					if (ImGui::IsItemHovered() && !n.Link.empty())
@@ -5555,29 +5982,6 @@ namespace HistoricalMap {
 
 					if (!n.Link.empty())
 						ImGui::TextDisabled("     -> %s", n.Link.c_str());
-
-					// The recursion step: any node can become the next topic.
-					if (!m_AnalysisBusy)
-					{
-						ImGui::SameLine();
-						if (ImGui::SmallButton(T("Deepen##cn")))
-						{
-							RunAnalysisDispatch(n.Hit.Title);
-						}
-						if (ImGui::IsItemHovered())
-							ImGui::SetTooltip(T("Analyze THIS node as its own affair -\nthe loop that keeps digging."));
-					}
-
-					if (!m_SearchAutoSave && n.Hit.Persistable() && !n.Hit.Saved)
-					{
-						ImGui::SameLine();
-						if (ImGui::SmallButton(T("Save##cn")))
-						{
-							std::vector<SearchHit> one{ n.Hit };
-							SaveHitsChecked(one);   // M108
-							n.Hit.Saved = one[0].Saved;
-						}
-					}
 					ImGui::PopID();
 				}
 				ImGui::Unindent(14.0f);
@@ -5616,6 +6020,34 @@ namespace HistoricalMap {
 				if (h.Year != INT_MIN) lbl += "  (" + FormatYear(h.Year) + ")";
 				if (h.Saved)           lbl += "  [saved]";
 				lbl += "##anh";
+				// M124: the add-button comes FIRST on the row so it owns its
+				// click — a full-width Selectable under a SameLine button
+				// swallowed the first press (it jumped instead of adding).
+				// Click the name to fly there; click "+ Simiducer" to add.
+				{
+					bool inB = false;
+					for (const auto& b : m_Basket)
+						if (b.Name == h.Title) { inB = true; break; }
+					if (inB)
+						ImGui::TextDisabled(T("(in Simiducer)"));
+					else if (ImGui::SmallButton(T("+ Simiducer##anhc")))
+					{
+						PinHit(h);   // stays resolvable after results change
+						BasketKind bk = BasketKind::Web;
+						if (h.Kind == HitKind::Person)
+						{
+							for (const auto& pr : m_People.All())
+								if (pr.Name == h.Title) { bk = BasketKind::Per; break; }
+						}
+						else if (h.Kind == HitKind::Event || h.Kind == HitKind::Policy)
+						{
+							if (FindEventIndex(h.Title, h.Year == INT_MIN ? 0 : h.Year) >= 0)
+								bk = BasketKind::Evt;
+						}
+						m_Basket.push_back({ bk, h.Title });
+					}
+					ImGui::SameLine();
+				}
 				if (ImGui::Selectable(lbl.c_str()))
 					NavigateToHit(h);
 				if (ImGui::IsItemHovered() && !h.Snippet.empty())
@@ -5626,6 +6058,33 @@ namespace HistoricalMap {
 		};
 		hitList(T("Key people"), R.People,  "anp");
 		hitList(T("Related events & policies"), R.Related, "anr");
+
+		// --- M119: compare what the analysis surfaced -----------------------
+		// Two events, two people, or an event and a person: similarities and
+		// differences, synthesized offline from the local databases.
+		ImGui::Separator();
+		ImGui::Text(T("Simiducer (%zu in basket)"), m_Basket.size());
+		if (m_Basket.size() < 2)
+			ImGui::TextDisabled("%s", T("Use the + Simiducer buttons to pick two events/people, then compare."));
+		else
+		{
+			int removeIdx = -1;
+			for (int i = 0; i < (int)m_Basket.size(); ++i)
+			{
+				ImGui::TextDisabled("  %d. %s", i + 1, LD(m_Basket[i].Name).c_str());
+				ImGui::SameLine();
+				const std::string x = std::string(T("Remove")) + "##anbk" + std::to_string(i);
+				if (ImGui::SmallButton(x.c_str())) removeIdx = i;
+			}
+			if (removeIdx >= 0) m_Basket.erase(m_Basket.begin() + removeIdx);
+			if (ImGui::SmallButton(T("Similarities & differences##an")))
+				m_AnalysisComparison = ComposeComparisonAnalysis();
+		}
+		if (!m_AnalysisComparison.empty())
+		{
+			ImGui::Separator();
+			DrawLinkedText(m_AnalysisComparison, "ancmp");
+		}
 
 		ImGui::Separator();
 		ImGui::TextDisabled(T("Tip: tick 'Save to disk' above and every grounded node\n"
@@ -5930,7 +6389,7 @@ namespace HistoricalMap {
 		// Google or AI hit can be read here — it just may find nothing.
 		if (ImGui::SmallButton(T("Read here##web"))) OpenReader(h.Title);
 		ImGui::SameLine();
-		if (ImGui::SmallButton(T("Ask AI##web")))    OpenAskAI(h.Title);
+		if (ImGui::SmallButton(T("Local AI##web")))    OpenAskAI(h.Title);
 		ImGui::SameLine();
 		if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze##web")))
 		{
@@ -5948,8 +6407,8 @@ namespace HistoricalMap {
 		bool inB = false;
 		for (const auto& b : m_Basket)
 			if (b.Kind == BasketKind::Web && b.Name == h.Title) { inB = true; break; }
-		if (inB) ImGui::TextDisabled(T("(in comparison)"));
-		else if (ImGui::SmallButton(T("Add to comparison##web")))
+		if (inB) ImGui::TextDisabled(T("(in Simiducer)"));
+		else if (ImGui::SmallButton(T("+ Simiducer##web")))
 		{
 			PinHit(h);
 			m_Basket.push_back({ BasketKind::Web, h.Title });
@@ -6934,9 +7393,18 @@ namespace HistoricalMap {
 
 	void HistoricalMapLayer::NavigateTo(const Civilization& civ, int year, bool pushHistory)
 	{
-		// Push the *current* selection onto the back stack before changing it.
-		if (pushHistory && m_Selected.has_value())
-			m_NavHistory.push_back({ m_Selected->Civ.Name, m_Year });
+		// M117: push the *current* selection - whatever kind it is - onto the
+		// back stack before changing it.
+		if (pushHistory)
+			PushNav();
+
+		// M117: a civilization selection refreshes every peer window, exactly
+		// like SelectEvent does (M116) - no stale person/hit/analysis lingers.
+		// (The event index survives on purpose: the Event window may stay open
+		// next to the civilization that owns it.)
+		m_SelectedPersonName.clear();
+		m_SelectedHitName.clear();
+		m_AnalysisSelected = false;
 
 		m_Year = year;
 		if (const auto* s = civ.SnapshotAt(year))
@@ -7688,6 +8156,72 @@ namespace HistoricalMap {
 				drawSeq(A.TopicChain,   true,  glm::vec3(0.95f, 0.75f, 0.35f));
 				drawSeq(A.TopicEffects, false, glm::vec3(0.95f, 0.50f, 0.25f));
 			}
+			else if (!chainMode && m_AnalysisViewMode == 1)
+			{
+				// M122 CAMPS: each involved country is a heat disc in its camp
+				// colour (A red / B blue / neutral grey); size and alpha follow
+				// the strength judgement. One pulsing axis joins the two camps'
+				// strength-weighted centres — the confrontation line.
+				auto heatAt = [&](const LatLon& where, float strength, const glm::vec4& col)
+				{
+					const glm::vec3 surface = GlobeView::ToSphere(where);
+					if (!isFront(surface)) return;
+					const glm::vec3 z = glm::normalize(camPos - surface);
+					const glm::vec3 worldUp(0.0f, 1.0f, 0.0f);
+					glm::vec3 x = glm::cross(worldUp, z);
+					if (glm::length(x) < 1e-3f) x = glm::vec3(1.0f, 0.0f, 0.0f);
+					x = glm::normalize(x);
+					const glm::vec3 y = glm::cross(z, x);
+					const glm::vec3 pos = surface + z * 0.5f;
+					auto billboard = [&](float s)
+					{
+						glm::mat4 m(1.0f);
+						m[0] = glm::vec4(x * s, 0.0f);
+						m[1] = glm::vec4(y * s, 0.0f);
+						m[2] = glm::vec4(z * s, 0.0f);
+						m[3] = glm::vec4(pos,   1.0f);
+						return m;
+					};
+					const float R0 = 2.0f + 7.0f * strength;
+					Hazel::Renderer2D::DrawCircle(billboard(R0),
+						glm::vec4{ col.r, col.g, col.b, 0.14f + 0.08f * flow }, 1.0f, 0.9f);
+					Hazel::Renderer2D::DrawCircle(billboard(R0 * 0.55f),
+						glm::vec4{ col.r, col.g, col.b, 0.30f }, 1.0f, 0.6f);
+					Hazel::Renderer2D::DrawCircle(billboard(R0 * 0.22f),
+						glm::vec4{ col.r, col.g, col.b, 0.85f }, 1.0f, 0.25f);
+				};
+
+				LatLon ca{ 0.0f, 0.0f }, cb{ 0.0f, 0.0f };
+				float  wa = 0.0f, wb = 0.0f;
+				for (const auto& c : A.Countries)
+				{
+					if (!c.HasLocation) continue;
+					const glm::vec4 col =
+						c.Camp == 1 ? glm::vec4{ 0.95f, 0.30f, 0.25f, 1.0f } :
+						c.Camp == 2 ? glm::vec4{ 0.30f, 0.55f, 0.95f, 1.0f } :
+						              glm::vec4{ 0.65f, 0.65f, 0.65f, 1.0f };
+					heatAt(c.Location, c.Strength, col);
+					if (c.Camp == 1)
+					{
+						ca.Latitude  += c.Location.Latitude  * c.Strength;
+						ca.Longitude += c.Location.Longitude * c.Strength;
+						wa += c.Strength;
+					}
+					else if (c.Camp == 2)
+					{
+						cb.Latitude  += c.Location.Latitude  * c.Strength;
+						cb.Longitude += c.Location.Longitude * c.Strength;
+						wb += c.Strength;
+					}
+				}
+				if (wa > 0.001f && wb > 0.001f)
+				{
+					ca.Latitude /= wa; ca.Longitude /= wa;
+					cb.Latitude /= wb; cb.Longitude /= wb;
+					strokeArc(ca, cb, 48,
+						glm::vec4{ 0.95f, 0.60f, 0.30f, 0.35f + 0.45f * flow });
+				}
+			}
 			else if (!chainMode)
 			{
 				// HORIZONTAL: one great-circle arc per involved country.
@@ -7885,6 +8419,7 @@ namespace HistoricalMap {
 			LatLon Loc{ 0.0f, 0.0f };
 			bool   HasLoc = false;
 			int    EventIndex = -1;   // for cosine similarity between events
+			int    PersonRef  = -1;   // M119: index into m_People.All()
 			std::unordered_set<std::string> Tokens;
 		};
 
@@ -7953,6 +8488,44 @@ namespace HistoricalMap {
 						break;
 					}
 			}
+			else if (b.Kind == BasketKind::Per)   // M119: people compare too
+			{
+				it.Kind = T("person");
+				const auto& all = m_People.All();
+				for (int i = 0; i < (int)all.size(); ++i)
+					if (all[i].Name == b.Name)
+					{
+						const auto& p = all[i];
+						it.Y0 = p.BirthYear; it.Y1 = p.DeathYear;
+						it.HasYears = (p.BirthYear != 0 || p.DeathYear != 0);
+						it.Loc = p.BirthPlace;
+						it.HasLoc = (p.BirthPlace.Latitude != 0.0f || p.BirthPlace.Longitude != 0.0f);
+						it.PersonRef = i;
+						tokenize(p.Name + " " + p.AlternateName + " " + p.Description + " " + p.CivName, it.Tokens);
+						for (const auto& le : p.Timeline) tokenize(le.Text, it.Tokens);
+						break;
+					}
+			}
+			else if (b.Kind == BasketKind::Cnt)   // M119: present-day countries
+			{
+				it.Kind = T("country");
+				if (const Country* co = m_Countries.Find(b.Name))
+				{
+					it.Loc = co->Location; it.HasLoc = true;
+					tokenize(co->Name + " " + co->Capital + " " + co->Region + " " + co->Government, it.Tokens);
+					for (const auto& lg : co->Languages) tokenize(lg, it.Tokens);
+				}
+			}
+			else if (b.Kind == BasketKind::Web)   // M119: pinned web entities
+			{
+				it.Kind = T("web entity");
+				if (const SearchHit* h = FindPinnedHit(b.Name))
+				{
+					if (h->Year != INT_MIN) { it.Y0 = it.Y1 = h->Year; it.HasYears = true; }
+					if (h->HasCoords) { it.Loc = LatLon{ h->Lat, h->Lon }; it.HasLoc = true; }
+					tokenize(h->Title + " " + h->Snippet, it.Tokens);
+				}
+			}
 			else
 			{
 				it.Kind = T("city");
@@ -7983,6 +8556,28 @@ namespace HistoricalMap {
 			                std::cos(la1) * std::cos(la2) *
 			                std::sin(dlo * 0.5f) * std::sin(dlo * 0.5f);
 			return 2.0f * R * std::asin(std::min(1.0f, std::sqrt(h)));
+		};
+
+		// M123: document frequencies over the event corpus — rare, meaningful
+		// words ("tariff", "blockade") outrank filler when themes are ranked.
+		std::unordered_map<std::string, int> df;
+		for (const auto& e : m_Events.All())
+		{
+			std::unordered_set<std::string> toks;
+			tokenize(e.Name + " " + e.Description + " " + e.CivName, toks);
+			for (const auto& t : toks) df[t]++;
+		}
+		const float nDocs = (float)std::max<size_t>(m_Events.All().size(), 1);
+		auto idf = [&](const std::string& t) -> float
+		{
+			auto it = df.find(t);
+			return std::log(1.0f + nDocs / (float)((it == df.end() ? 0 : it->second) + 1));
+		};
+		// M123: name the geography instead of only counting kilometres.
+		auto placeName = [&](const LatLon& p) -> std::string
+		{
+			const City* nc = m_Cities.Nearest(p, 15.0f);
+			return nc ? nc->Name : std::string();
 		};
 
 		std::string out = "Comparison analysis (offline synthesis)\n";
@@ -8019,18 +8614,28 @@ namespace HistoricalMap {
 				if (km < 1500.0f)
 				{
 					out += "- Same region: only about " +
-					       std::to_string((int)km) + " km apart.\n";
+					       std::to_string((int)km) + " km apart";
+					const std::string pa = placeName(A.Loc), pb = placeName(B.Loc);   // M123
+					if (!pa.empty() && pa == pb)       out += " (both near " + pa + ")";
+					else if (!pa.empty() && !pb.empty()) out += " (" + pa + " / " + pb + ")";
+					out += ".\n";
 					++simCount;
 				}
 			}
-			// Shared themes — intersection of token sets, longest words first.
+			// Shared themes — intersection of token sets. M123: ranked by IDF,
+			// so rare meaningful words beat long common ones.
+			size_t sharedThemeCount = 0;
 			{
 				std::vector<std::string> shared;
 				for (const auto& t : A.Tokens)
 					if (B.Tokens.count(t)) shared.push_back(t);
+				sharedThemeCount = shared.size();
 				std::sort(shared.begin(), shared.end(),
-					[](const std::string& x, const std::string& y)
-					{ return x.size() != y.size() ? x.size() > y.size() : x < y; });
+					[&](const std::string& x, const std::string& y)
+					{
+						const float ix = idf(x), iy = idf(y);
+						return ix != iy ? ix > iy : x < y;
+					});
 				if (!shared.empty())
 				{
 					std::string joined;
@@ -8051,6 +8656,85 @@ namespace HistoricalMap {
 						++simCount;
 						break;
 					}
+			}
+
+			// M119: person-aware rules - person vs person and person vs event.
+			if (A.PersonRef >= 0 && B.PersonRef >= 0)
+			{
+				const auto& pa = m_People.All()[A.PersonRef];
+				const auto& pb = m_People.All()[B.PersonRef];
+				if (!pa.CivName.empty() && pa.CivName == pb.CivName)
+				{
+					out += "- Same civilization/affiliation: " + pa.CivName + ".\n";
+					++simCount;
+				}
+				int shared = 0; std::string firstShared;
+				for (const auto& e : m_Events.All())
+				{
+					const std::string blob = e.Name + " " + e.Description;
+					if (blob.find(pa.Name) != std::string::npos &&
+					    blob.find(pb.Name) != std::string::npos)
+					{
+						if (shared == 0) firstShared = e.Name;
+						++shared;
+					}
+				}
+				if (shared > 0)
+				{
+					out += "- Linked by " + std::to_string(shared) +
+					       " shared event(s), e.g. " + firstShared + ".\n";
+					++simCount;
+				}
+			}
+			{
+				auto personVsEvent = [&](const Item& P, const Item& E)
+				{
+					if (P.PersonRef < 0 || E.EventIndex < 0) return;
+					const auto& p  = m_People.All()[P.PersonRef];
+					const auto& ev = m_Events.All()[E.EventIndex];
+					if (p.BirthYear != 0 && ev.Year >= p.BirthYear && ev.Year <= p.DeathYear)
+					{
+						out += "- " + p.Name + " was alive when " + ev.Name +
+						       " happened (aged about " +
+						       std::to_string(ev.Year - p.BirthYear) + ").\n";
+						++simCount;
+					}
+					if ((ev.Name + " " + ev.Description).find(p.Name) != std::string::npos)
+					{
+						out += "- The event names " + p.Name + " directly.\n";
+						++simCount;
+					}
+					if (!p.CivName.empty() && p.CivName == ev.CivName)
+					{
+						out += "- Both belong to " + p.CivName + ".\n";
+						++simCount;
+					}
+				};
+				personVsEvent(A, B);
+				personVsEvent(B, A);
+			}
+			// M123: direct connections — events that mention BOTH subjects, for
+			// any pair of kinds (the Per×Per case is covered above).
+			if (!(A.PersonRef >= 0 && B.PersonRef >= 0) &&
+			    A.Name != B.Name && A.Name.size() >= 4 && B.Name.size() >= 4)
+			{
+				int link = 0; std::string first;
+				for (const auto& e : m_Events.All())
+				{
+					const std::string blob = e.Name + " " + e.Description;
+					if (blob.find(A.Name) != std::string::npos &&
+					    blob.find(B.Name) != std::string::npos)
+					{
+						if (link == 0) first = e.Name;
+						++link;
+					}
+				}
+				if (link > 0)
+				{
+					out += "- Directly connected: " + std::to_string(link) +
+					       " event(s) mention both, e.g. " + first + ".\n";
+					++simCount;
+				}
 			}
 			if (simCount == 0)
 				out += "- Little in common in the local database.\n";
@@ -8075,19 +8759,27 @@ namespace HistoricalMap {
 			{
 				const float km = distKm(A.Loc, B.Loc);
 				if (km >= 1500.0f)
+				{
 					out += "- Geographically distant: about " +
-					       std::to_string((int)km) + " km apart.\n";
+					       std::to_string((int)km) + " km apart";
+					const std::string pa = placeName(A.Loc), pb = placeName(B.Loc);   // M123
+					if (!pa.empty() && !pb.empty()) out += " (" + pa + " vs " + pb + ")";
+					out += ".\n";
+				}
 			}
-			// Distinctive themes on each side.
+			// Distinctive themes on each side. M123: ranked by IDF.
 			{
-				auto uniques = [](const Item& X, const Item& Y)
+				auto uniques = [&](const Item& X, const Item& Y)
 				{
 					std::vector<std::string> u;
 					for (const auto& t : X.Tokens)
 						if (!Y.Tokens.count(t)) u.push_back(t);
 					std::sort(u.begin(), u.end(),
-						[](const std::string& x, const std::string& y)
-						{ return x.size() != y.size() ? x.size() > y.size() : x < y; });
+						[&](const std::string& x, const std::string& y)
+						{
+							const float ix = idf(x), iy = idf(y);
+							return ix != iy ? ix > iy : x < y;
+						});
 					if (u.size() > 4) u.resize(4);
 					std::string joined;
 					for (size_t i = 0; i < u.size(); ++i) joined += (i ? ", " : "") + u[i];
@@ -8096,6 +8788,20 @@ namespace HistoricalMap {
 				const std::string ua = uniques(A, B), ub = uniques(B, A);
 				if (!ua.empty()) out += "- Distinctive to " + A.Name + ": " + ua + ".\n";
 				if (!ub.empty()) out += "- Distinctive to " + B.Name + ": " + ub + ".\n";
+			}
+
+			// M123: one-line verdict, so the report leads somewhere.
+			{
+				const size_t uniN = A.Tokens.size() + B.Tokens.size() - sharedThemeCount;
+				const float jac = uniN > 0 ? (float)sharedThemeCount / (float)uniN : 0.0f;
+				int score = (int)(50.0f * std::min(1.0f, jac * 3.0f));
+				if (std::string(A.Kind) == B.Kind) score += 15;
+				if (A.HasYears && B.HasYears &&
+				    std::min(A.Y1, B.Y1) - std::max(A.Y0, B.Y0) >= 0) score += 20;
+				if (A.HasLoc && B.HasLoc && distKm(A.Loc, B.Loc) < 1500.0f) score += 15;
+				score = std::min(score, 100);
+				out += "Verdict: overall similarity ~" + std::to_string(score) + "% (" +
+				       (score >= 60 ? "high" : score >= 30 ? "moderate" : "low") + ").\n";
 			}
 		}
 
@@ -8448,7 +9154,7 @@ namespace HistoricalMap {
 				AddNoteFromSelection(m_LinkSelPhrase);
 				done = true;
 			}
-			if (ImGui::Selectable(T("Ask AI")))
+			if (ImGui::Selectable(T("Local AI")))
 			{
 				OpenAskAI(m_LinkSelPhrase);
 				done = true;
@@ -8914,7 +9620,7 @@ namespace HistoricalMap {
 			if (ImGui::IsMouseClicked(0) && ImGui::IsWindowHovered())
 			{
 				if      (nd.Type == 0) NavigateTo(*civs[nd.Ref], m_Year);
-				else if (nd.Type == 1) m_SelectedPersonName = ppl[nd.Ref]->Name;
+				else if (nd.Type == 1) { PushNav(); m_SelectedPersonName = ppl[nd.Ref]->Name; }   // M117
 				else                   SelectEvent(nd.Ref);
 			}
 		}
@@ -8935,11 +9641,14 @@ namespace HistoricalMap {
 		return -1;
 	}
 
-	void HistoricalMapLayer::SelectEvent(int eventIndex)
+	void HistoricalMapLayer::SelectEvent(int eventIndex, bool pushHistory)
 	{
 		const auto& all = m_Events.All();
 		if (eventIndex < 0 || eventIndex >= (int)all.size()) return;
 		const HistoricalEvent& e = all[eventIndex];
+
+		if (pushHistory)
+			PushNav();   // M117: <- Back returns to what was selected before
 
 		// M116: selecting an event refreshes EVERY window. Stale peers — the
 		// previous person, city, country, web hit, or civilization — must all
@@ -8976,18 +9685,155 @@ namespace HistoricalMap {
 				}
 	}
 
+	// M117: snapshot whatever the Information window currently shows, in the
+	// same priority order the window itself uses (analysis > person > civ >
+	// web hit > event > country > city).
+	HistoricalMapLayer::NavEntry HistoricalMapLayer::CaptureNav() const
+	{
+		NavEntry e;
+		e.Year = m_Year;
+		if (m_AnalysisSelected && m_AnalysisResult.Ok)
+		{
+			e.Kind = NavEntry::Target::Analysis;
+			e.Name = m_AnalysisResult.Topic;
+		}
+		else if (!m_SelectedPersonName.empty())
+		{
+			e.Kind = NavEntry::Target::Person;
+			e.Name = m_SelectedPersonName;
+		}
+		else if (m_Selected.has_value())
+		{
+			e.Kind = NavEntry::Target::Civ;
+			e.Name = m_Selected->Civ.Name;
+		}
+		else if (!m_SelectedHitName.empty())
+		{
+			e.Kind = NavEntry::Target::Hit;
+			e.Name = m_SelectedHitName;
+		}
+		else if (m_SelectedEventIndex >= 0 &&
+		         m_SelectedEventIndex < (int)m_Events.All().size())
+		{
+			e.Kind       = NavEntry::Target::Event;
+			e.EventIndex = m_SelectedEventIndex;
+			e.Name       = m_Events.All()[m_SelectedEventIndex].Name;
+		}
+		else if (!m_SelectedCountryName.empty())
+		{
+			e.Kind = NavEntry::Target::Country;
+			e.Name = m_SelectedCountryName;
+			e.Aux  = m_SelectedCityName;
+		}
+		else if (!m_SelectedCityName.empty())
+		{
+			e.Kind = NavEntry::Target::City;
+			e.Name = m_SelectedCityName;
+		}
+		return e;   // Kind == None when nothing is selected
+	}
+
+	void HistoricalMapLayer::PushNav()
+	{
+		const NavEntry e = CaptureNav();
+		if (e.Kind == NavEntry::Target::None) return;
+		if (!m_NavHistory.empty())
+		{
+			const NavEntry& b = m_NavHistory.back();
+			if (b.Kind == e.Kind && b.Name == e.Name && b.EventIndex == e.EventIndex)
+				return;   // double-clicks etc. must not stack duplicates
+		}
+		m_NavHistory.push_back(e);
+		if (m_NavHistory.size() > 64)
+			m_NavHistory.erase(m_NavHistory.begin());   // keep the stack bounded
+	}
+
 	void HistoricalMapLayer::NavigateBack()
 	{
 		if (m_NavHistory.empty()) return;
 		const NavEntry e = m_NavHistory.back();
 		m_NavHistory.pop_back();
-		for (const auto& c : m_Regions.All())
+
+		// M117: every restore path passes pushHistory=false - Back must
+		// consume history, never grow it.
+		switch (e.Kind)
 		{
-			if (c.Name == e.CivName)
+			case NavEntry::Target::Civ:
+				for (const auto& c : m_Regions.All())
+					if (c.Name == e.Name)
+					{
+						NavigateTo(c, e.Year, /*pushHistory=*/false);
+						return;
+					}
+				return;
+
+			case NavEntry::Target::Person:
+				m_Selected.reset();
+				m_SelectedCityName.clear();
+				m_SelectedCountryName.clear();
+				m_SelectedHitName.clear();
+				m_SelectedEventIndex = -1;
+				m_AnalysisSelected   = false;
+				m_SelectedPersonName = e.Name;
+				m_Year = glm::clamp(e.Year, m_YearMin, m_YearMax);
+				CancelFetch();
+				CancelAIBriefing();
+				return;
+
+			case NavEntry::Target::Event:
 			{
-				NavigateTo(c, e.Year, /*pushHistory=*/false);
+				int idx = e.EventIndex;
+				const auto& all = m_Events.All();
+				if (idx < 0 || idx >= (int)all.size() || all[idx].Name != e.Name)
+					idx = FindEventIndex(e.Name, e.Year);   // the DB may have grown
+				if (idx >= 0)
+					SelectEvent(idx, /*pushHistory=*/false);
 				return;
 			}
+
+			case NavEntry::Target::City:
+			case NavEntry::Target::Country:
+				m_Selected.reset();
+				m_SelectedPersonName.clear();
+				m_SelectedHitName.clear();
+				m_SelectedEventIndex = -1;
+				m_AnalysisSelected   = false;
+				if (e.Kind == NavEntry::Target::Country)
+				{
+					m_SelectedCountryName = e.Name;
+					m_SelectedCityName    = e.Aux;
+				}
+				else
+				{
+					m_SelectedCountryName.clear();
+					m_SelectedCityName = e.Name;
+				}
+				m_Year = glm::clamp(e.Year, m_YearMin, m_YearMax);
+				CancelFetch();
+				CancelAIBriefing();
+				return;
+
+			case NavEntry::Target::Hit:
+				if (FindPinnedHit(e.Name))
+				{
+					m_Selected.reset();
+					m_SelectedPersonName.clear();
+					m_SelectedCityName.clear();
+					m_SelectedCountryName.clear();
+					m_SelectedEventIndex = -1;
+					m_AnalysisSelected   = false;
+					m_SelectedHitName = e.Name;
+					m_Year = glm::clamp(e.Year, m_YearMin, m_YearMax);
+				}
+				return;
+
+			case NavEntry::Target::Analysis:
+				if (m_AnalysisResult.Ok)
+					SelectAnalysis(/*pushHistory=*/false);
+				return;
+
+			default:
+				return;
 		}
 	}
 

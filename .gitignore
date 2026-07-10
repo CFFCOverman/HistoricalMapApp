@@ -57,3 +57,13 @@ Hazel/vendor/VulkanSDK
 #   Hazel/vendor/spdlog, GLFW, imgui, glm, yaml-cpp, ImGuizmo, Box2D,
 #   Hazel/vendor/msdf-atlas-gen
 # Do NOT add them to this ignore file — git tracks them as submodules.
+
+# ============================================================
+# Local AI runtime + models (M125/M126) — multi-GB, NEVER commit.
+# tools/setup_local_ai.ps1 downloads and installs everything into
+# "HistoricalMapApp/tools/AI models/"; only its README stays tracked.
+# ============================================================
+HistoricalMapApp/tools/AI models/*
+!HistoricalMapApp/tools/AI models/README.md
+HistoricalMapApp/assets/ai_cache/
+HistoricalMapApp/tools/__pycache__/

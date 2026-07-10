@@ -51,4 +51,16 @@ namespace HistoricalMap {
 	               const std::wstring& headers, const std::string& body,
 	               HttpResponse& out, HttpAbortSlot* abort = nullptr);
 
+	// M121: scheme/port-general variants. `secure=false` speaks plain HTTP —
+	// required for LOCAL model servers (Ollama on 127.0.0.1:11434, LM Studio
+	// on 1234, llama.cpp server on 8080), which do not serve TLS. The classic
+	// HttpsGet/HttpsPost above are now thin wrappers over these (443 + TLS).
+	bool HttpGetEx(const std::wstring& host, unsigned short port, bool secure,
+	               const std::wstring& path, HttpResponse& out,
+	               HttpAbortSlot* abort = nullptr);
+	bool HttpPostEx(const std::wstring& host, unsigned short port, bool secure,
+	                const std::wstring& path, const std::wstring& headers,
+	                const std::string& body, HttpResponse& out,
+	                HttpAbortSlot* abort = nullptr);
+
 } // namespace HistoricalMap

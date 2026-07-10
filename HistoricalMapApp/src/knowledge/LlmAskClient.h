@@ -23,6 +23,7 @@
 #include <functional>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace HistoricalMap {
 
@@ -61,6 +62,20 @@ namespace HistoricalMap {
 		LlmResult Complete(const std::string& systemPrompt,
 		                   const std::string& userMessage,
 		                   HttpAbortSlot* abort) const;
+
+		// M121: ask a LOCAL model server which models it has installed, so the
+		// Settings page can offer a picker instead of a blind text box. Tries
+		// Ollama's /api/tags first, then the OpenAI-compatible /v1/models.
+		// Async; `cb` runs on the main thread. Reuses the single worker slot
+		// (a new Ask or List cancels the previous call).
+		struct ModelList
+		{
+			bool        Ok = false;
+			std::vector<std::string> Models;
+			std::string Error;
+		};
+		using ModelsCallback = std::function<void(ModelList)>;
+		void ListModelsAsync(std::string endpoint, ModelsCallback cb);
 
 	private:
 		AiConfig            m_Cfg;

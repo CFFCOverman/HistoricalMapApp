@@ -75,6 +75,11 @@ namespace HistoricalMap {
 		std::vector<AnalysisChainNode> Chain;
 		bool        ChainDone = false;
 		std::string ChainError;
+
+		// M122: which side of the confrontation this country sits on, for the
+		// camps view (0 = neutral / undecided, 1 = camp A, 2 = camp B). Seeded
+		// automatically from strengths; the user can reassign per row.
+		int         Camp = 0;
 	};
 
 	struct AnalysisResult

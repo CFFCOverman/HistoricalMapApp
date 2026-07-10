@@ -9,24 +9,38 @@
 //        ("most similar events", comparison text-similarity scores).
 //     2. LocalAIEventClient — joins region/event/person tables into a
 //        chronological civilization briefing.
-//     3. AIService::Ask (this class) — free-form questions from anywhere:
-//        tokenizes the query, scores every event/person/civ/city against
-//        it, and composes an answer with clickable event jumps, plus
-//        similar-event suggestions seeded by the best match.
+//     3. AIService::Ask (this class) — free-form questions from anywhere.
+//
+// M120 — the "somewhat smarter" rewrite. What changed against the old
+// hit-counting version:
+//   * INTENT: the question is classified first (who / when / where /
+//     why-how / compare / list, English AND Chinese forms), and the answer
+//     is composed for that intent instead of one generic dump.
+//   * RETRIEVAL: entities are ranked with an IDF-weighted token score
+//     (rare words count more than common ones) plus a strong exact-name
+//     bonus, over events, people, civilizations and cities together.
+//   * CHINESE: queries like "谁是秦始皇" match AlternateName (秦始皇) and
+//     the localized display name (LD), and the whole answer switches to
+//     Chinese when the app language is Chinese or the query contains CJK.
+//   * COMPARE: "A vs B" / "对比 A 和 B" resolves both entities and answers
+//     with a similarities-and-differences block (years overlap, distance,
+//     shared events, text similarity).
+//   * CONTEXT: why/how questions attach what happened before and after
+//     the matched event in the same civilization — a cause/effect sketch.
+//   * HONESTY: every answer ends with a provenance line; when the local
+//     database has nothing, it says so and points at Search / Analyze.
 //   Strength: instant, private, works offline, improves with the data.
 //   Limit: it retrieves and arranges; it does not reason or generate
 //   prose beyond its templates.
 //
 // UPGRADING TO A REAL LLM LATER:
-//   Implement the same Ask() signature in a RemoteAIService that POSTs
-//   the query PLUS the retrieved context (matched events/persons — i.e.
-//   use this class as the retrieval half of a RAG pipeline) to an LLM
-//   endpoint over WinHTTP (see HttpsWikipediaClient for the transport
-//   pattern), and swap the instance in HistoricalMapLayer::OnAttach.
-//   The UI (Ask AI window, right-click menu) needs no changes.
+//   The layer already does this (RunAsk): when an API key is configured,
+//   this offline answer becomes the RAG context for the LLM call. The
+//   richer this answer, the better the grounded LLM answer.
 
 #include <string>
 #include <vector>
+#include <unordered_map>
 
 #include "RegionDatabase.h"
 #include "EventDatabase.h"
@@ -65,6 +79,13 @@ namespace HistoricalMap {
 		const PersonDatabase*  m_People     = nullptr;
 		const CityDatabase*    m_Cities     = nullptr;
 		const SimilarityIndex* m_Similarity = nullptr;
+
+		// M120: lazy document-frequency cache over the event corpus, so rare
+		// query words outrank common ones. Rebuilt when the event count
+		// changes (ingest/search can grow the database at runtime).
+		void RefreshDfCache() const;
+		mutable size_t m_DfStamp = (size_t)-1;
+		mutable std::unordered_map<std::string, int> m_Df;
 	};
 
 } // namespace HistoricalMap

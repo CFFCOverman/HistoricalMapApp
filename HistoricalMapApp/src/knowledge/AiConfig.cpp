@@ -67,6 +67,10 @@ namespace HistoricalMap {
 				if (root["model"])    cfg.Model    = root["model"].as<std::string>(cfg.Model);
 				if (root["provider"]) cfg.Provider = root["provider"].as<std::string>(cfg.Provider);
 				if (root["base_url"]) cfg.BaseUrl  = root["base_url"].as<std::string>("");
+				// M121: local model settings.
+				if (root["use_local"])      cfg.UseLocal      = root["use_local"].as<bool>(false);
+				if (root["local_endpoint"]) cfg.LocalEndpoint = root["local_endpoint"].as<std::string>(cfg.LocalEndpoint);
+				if (root["local_model"])    cfg.LocalModel    = root["local_model"].as<std::string>("");
 				if (cfg.GoogleApiKey.empty() && root["google_api_key"])
 					cfg.GoogleApiKey = root["google_api_key"].as<std::string>("");
 				if (cfg.GoogleCx.empty() && root["google_cx"])
@@ -120,6 +124,9 @@ namespace HistoricalMap {
 		out << "  \"api_key\": \""  << JsonEsc(cfg.ApiKey)   << "\",\n";
 		out << "  \"model\": \""    << JsonEsc(cfg.Model)    << "\",\n";
 		out << "  \"base_url\": \"" << JsonEsc(cfg.BaseUrl)  << "\",\n";
+		out << "  \"use_local\": " << (cfg.UseLocal ? "true" : "false") << ",\n";
+		out << "  \"local_endpoint\": \"" << JsonEsc(cfg.LocalEndpoint) << "\",\n";
+		out << "  \"local_model\": \""    << JsonEsc(cfg.LocalModel)    << "\",\n";
 		out << "  \"google_api_key\": \"" << JsonEsc(cfg.GoogleApiKey) << "\",\n";
 		out << "  \"google_cx\": \""      << JsonEsc(cfg.GoogleCx)     << "\"\n";
 		out << "}\n";
