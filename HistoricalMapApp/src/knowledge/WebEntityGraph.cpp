@@ -212,6 +212,8 @@ namespace HistoricalMap {
 			bool        HasCoords = false;
 			float       Lat = 0.0f, Lon = 0.0f;
 			int         Year = INT_MIN;
+			// M113: where a coordinate could come from when P625 is absent
+			std::string FallbackLocQid;
 			// salience inputs
 			int         Lead = 0, Body = 0;
 			bool        Participant = false;   // P710 on the topic
@@ -305,8 +307,29 @@ namespace HistoricalMap {
 		// M110: an unmapped P31 class whose date came from start-time / point-
 		// in-time is an OCCURRENCE — "trade war", "protest wave", "military
 		// operation"... — even though our P31 table has never heard of it.
-		if (e.Kind == HitKind::Article && eventishDate)
+		// M113: ...unless it has its own coordinate — cities carry P585 as a
+		// population-census qualifier, which this flat scan can't distinguish.
+		if (e.Kind == HitKind::Article && eventishDate && !e.HasCoords)
 			e.Kind = HitKind::Event;
+
+		// M113: no coordinate of its own → note where one could come from:
+		// a person's birthplace (P19); an event's location (P276), country
+		// (P17) or first participant (P710).
+		if (!e.HasCoords)
+		{
+			const char* props[4] = { "\"P19\"", "\"P276\"", "\"P17\"", "\"P710\"" };
+			const int first = (e.Kind == HitKind::Person) ? 0 : 1;
+			const int last  = (e.Kind == HitKind::Person) ? 0 : 3;
+			for (int pi = first; pi <= last && e.FallbackLocQid.empty(); ++pi)
+			{
+				const size_t p = block.find(props[pi]);
+				if (p == std::string::npos) continue;
+				std::string idv;
+				if (JsonStr(block, "id", block.find("\"datavalue\"", p), idv) != std::string::npos &&
+				    !idv.empty() && idv[0] == 'Q')
+					e.FallbackLocQid = idv;
+			}
+		}
 	}
 
 	// ---------------------------------------------------------- WebEntityGraph
@@ -510,6 +533,69 @@ namespace HistoricalMap {
 			}
 		}
 		if (m_Cancel.load()) { finish(); return; }
+
+		// ---- 4b. M113: borrow coordinates for coordless people / events ------
+		// A person stands at their birthplace, an abstract affair at its
+		// location / country / first participant. Most fallback targets were
+		// already fetched (they tend to be linked entities); only the misses
+		// cost extra requests, batched.
+		{
+			std::set<std::string> need;
+			for (const auto& [q, e] : ents)
+			{
+				if (e.HasCoords || e.FallbackLocQid.empty()) continue;
+				if (e.Kind != HitKind::Person && e.Kind != HitKind::Event &&
+				    e.Kind != HitKind::Policy) continue;
+				if (!ents.count(e.FallbackLocQid))
+					need.insert(e.FallbackLocQid);
+			}
+			std::unordered_map<std::string, std::pair<float, float>> extra;
+			std::vector<std::string> needV(need.begin(), need.end());
+			if (needV.size() > 50) needV.resize(50);
+			for (size_t i = 0; i < needV.size() && !m_Cancel.load(); i += 50)
+			{
+				std::string ids;
+				for (size_t k = i; k < needV.size() && k < i + 50; ++k)
+				{
+					if (!ids.empty()) ids += "|";
+					ids += needV[k];
+				}
+				const std::string path =
+					"/w/api.php?action=wbgetentities&ids=" + UrlEncode(ids) +
+					"&props=claims&format=json";
+				HttpResponse r;
+				if (!HttpsGet(L"www.wikidata.org", std::wstring(path.begin(), path.end()), r, &m_Http))
+					continue;
+				for (size_t k = i; k < needV.size() && k < i + 50; ++k)
+				{
+					const std::string block = EntityBlock(r.Body, needV[k]);
+					if (block.empty()) continue;
+					const size_t p625 = block.find("\"P625\"");
+					if (p625 == std::string::npos) continue;
+					double lat = 0.0, lon = 0.0;
+					if (JsonNum(block, "latitude", p625, lat) &&
+					    JsonNum(block, "longitude", p625, lon))
+						extra[needV[k]] = { (float)lat, (float)lon };
+				}
+			}
+			for (auto& [q, e] : ents)
+			{
+				if (e.HasCoords || e.FallbackLocQid.empty()) continue;
+				if (e.Kind != HitKind::Person && e.Kind != HitKind::Event &&
+				    e.Kind != HitKind::Policy) continue;
+				auto in = ents.find(e.FallbackLocQid);
+				if (in != ents.end() && in->second.HasCoords)
+				{
+					e.Lat = in->second.Lat; e.Lon = in->second.Lon; e.HasCoords = true;
+					continue;
+				}
+				auto ex = extra.find(e.FallbackLocQid);
+				if (ex != extra.end())
+				{
+					e.Lat = ex->second.first; e.Lon = ex->second.second; e.HasCoords = true;
+				}
+			}
+		}
 
 		// ---- 5. Salience: objective mention counts ---------------------------
 		for (auto& [q, e] : ents)

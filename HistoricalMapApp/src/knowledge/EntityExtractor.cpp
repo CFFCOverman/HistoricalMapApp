@@ -244,7 +244,13 @@ namespace HistoricalMap {
 
 	// Fetch one entity. Batching is possible but the response nests entities in
 	// a keyed object, and one-at-a-time keeps the parser honest and abortable.
-	static bool FetchEntity(const std::string& qid, HttpAbortSlot* http, SearchHit& out)
+	// `fallbackLoc` (optional): when the entity itself has no P625, receives
+	// the QID of a RELATED entity whose coordinate can stand in — a person's
+	// birthplace (P19), an event's location (P276), country (P17) or first
+	// participant (P710). Abstract affairs (a trade war) and people have no
+	// coordinate of their own; their geography lives one hop away (M113).
+	static bool FetchEntity(const std::string& qid, HttpAbortSlot* http, SearchHit& out,
+	                        std::string* fallbackLoc = nullptr)
 	{
 		const std::string path =
 			"/w/api.php?action=wbgetentities&ids=" + UrlEncode(qid) +
@@ -301,8 +307,33 @@ namespace HistoricalMap {
 		// a start time (P580) or point in time (P585) — places have P571,
 		// people P569. So an unmapped class whose date came from P580/P585 is
 		// an event, by the data's own shape.
-		if (out.Kind == HitKind::Article && eventishDate)
+		// M113: ...UNLESS the entity has its own coordinate. Cities carry P585
+		// as a population-census QUALIFIER, which this flat scan can't tell
+		// from a real claim — Busan was becoming an "event of 1992". A located
+		// thing with an unmapped class stays an Article; a located occurrence
+		// (a battle) is already mapped by P31.
+		if (out.Kind == HitKind::Article && eventishDate && !out.HasCoords)
 			out.Kind = HitKind::Event;
+
+		// M113: no coordinate of its own → note where one could come from.
+		if (!out.HasCoords && fallbackLoc)
+		{
+			fallbackLoc->clear();
+			// A person's geography is their birthplace; an event's is its
+			// location, then its country, then its first participant.
+			const char* props[4] = { "\"P19\"", "\"P276\"", "\"P17\"", "\"P710\"" };
+			const int   first = (out.Kind == HitKind::Person) ? 0 : 1;
+			const int   last  = (out.Kind == HitKind::Person) ? 0 : 3;
+			for (int pi = first; pi <= last && fallbackLoc->empty(); ++pi)
+			{
+				const size_t p = b.find(props[pi]);
+				if (p == std::string::npos) continue;
+				std::string idv;
+				if (JsonStr(b, "id", b.find("\"datavalue\"", p), idv) != std::string::npos &&
+				    !idv.empty() && idv[0] == 'Q')
+					*fallbackLoc = idv;
+			}
+		}
 
 		// A one-line description makes a decent snippet when we have nothing else.
 		std::string desc;
@@ -342,10 +373,26 @@ namespace HistoricalMap {
 
 			SearchHit facts;
 			facts.Kind = HitKind::Article;
-			if (!FetchEntity(qid, abort, facts))
+			std::string fbLoc;
+			if (!FetchEntity(qid, abort, facts, &fbLoc))
 			{
 				if (h.FromAi()) h.HasCoords = false;
 				continue;
+			}
+			// M113: borrow the related entity's coordinate — a person stands
+			// at their birthplace, an abstract affair at its location/country/
+			// first participant. One extra lookup, only when needed.
+			if (!facts.HasCoords && !fbLoc.empty() &&
+			    (facts.Kind == HitKind::Person || facts.Kind == HitKind::Event ||
+			     facts.Kind == HitKind::Policy))
+			{
+				SearchHit loc;
+				if (FetchEntity(fbLoc, abort, loc) && loc.HasCoords)
+				{
+					facts.Lat = loc.Lat;
+					facts.Lon = loc.Lon;
+					facts.HasCoords = true;
+				}
 			}
 
 			// Type from P31 beats every heuristic we have.
@@ -495,7 +542,21 @@ namespace HistoricalMap {
 			h.Title    = cand.Title;
 			h.Kind     = HitKind::Article;
 
-			if (!FetchEntity(qid, &m_Http, h)) continue;
+			std::string fbLoc;
+			if (!FetchEntity(qid, &m_Http, h, &fbLoc)) continue;
+			// M113: coordless person/event → borrow the related place's P625.
+			if (!h.HasCoords && !fbLoc.empty() &&
+			    (h.Kind == HitKind::Person || h.Kind == HitKind::Event ||
+			     h.Kind == HitKind::Policy))
+			{
+				SearchHit loc;
+				if (FetchEntity(fbLoc, &m_Http, loc) && loc.HasCoords)
+				{
+					h.Lat = loc.Lat;
+					h.Lon = loc.Lon;
+					h.HasCoords = true;
+				}
+			}
 			// Every fact on this hit came from Wikidata; nothing to re-ground.
 			h.Grounded = true;
 

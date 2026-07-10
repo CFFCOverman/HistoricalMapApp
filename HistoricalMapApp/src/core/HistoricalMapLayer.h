@@ -342,13 +342,12 @@ namespace HistoricalMap {
 		SaveOutcome  SaveHitsChecked(std::vector<SearchHit>& hits);
 		std::string  SaveOutcomeText(const SaveOutcome& o) const;
 
-		void DrawAnalysisTab();               // the Controls-window Analysis tab
 		void DrawAnalysisInfo();              // M108: result body, in Information
 
 		// M108 — the analysis result as the ACTIVE SELECTION: shown in the
-		// Information window like any civ / hit, not crammed into the tab.
+		// Information window like any civ / hit. (M112: the Analysis tab is
+		// gone; the Information window is the only result surface.)
 		bool m_AnalysisSelected = false;
-		bool m_FocusAnalysisTab = false;      // one-frame: switch to the tab
 		void SelectAnalysis();                // clears peers, selects the analysis
 
 		// M107 — the pure-data Web pipeline (wikilinks + Wikidata claims; see
@@ -356,6 +355,9 @@ namespace HistoricalMap {
 		// m_AnalysisResult and the same globe overlay.
 		Hazel::Scope<WebEntityGraph> m_WebGraph;
 		int  m_AnalysisSource = 0;            // 0 = Web data (no AI), 1 = AI judgement
+		// M111: every search IS an analysis — pressing Enter also builds the
+		// relationship graph around the query, automatically.
+		bool m_AutoAnalyze = true;
 		void RunWebAnalysis(const std::string& topic);
 		// Route a topic to the selected pipeline (Deepen buttons use this).
 		void RunAnalysisDispatch(const std::string& topic);

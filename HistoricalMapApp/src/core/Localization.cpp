@@ -372,6 +372,12 @@ namespace HistoricalMap {
 			{ "Topic: %s",          "题目：%s" },
 			{ "Type a topic into the search box above.", "在上方搜索框输入题目。" },
 			{ "no local matches - searching the web...", "本地无结果——正在搜索网络..." },
+
+			// --- M111: auto-analyze on search ---
+			{ "Auto-analyze",       "自动分析" },
+			{ "Pressing Enter also runs the relationship analysis on\nthe query: involved countries, people, related events,\ncausal chain - shown in the Information window and on\nthe globe.",
+			  "回车的同时自动对搜索词运行关系分析：牵涉国家、\n人物、相关事件、因果链——显示在信息窗口和地球仪上。" },
+			{ "Show analysis",      "显示分析结果" },
 		};
 		return kZh;
 	}

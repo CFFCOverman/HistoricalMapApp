@@ -51,6 +51,10 @@ namespace HistoricalMap {
 		// wants every searched result written to the ingest layer keeps that
 		// behaviour across runs without re-ticking it.
 		bool SearchAutoSave = false;
+
+		// M111: auto-run the relationship analysis on every search. On by
+		// default — pressing Enter builds the graph around the query.
+		bool AutoAnalyze = true;
 	};
 
 	// Returns true on success. Missing file is treated as "no saved session"

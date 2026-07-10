@@ -609,6 +609,7 @@ namespace HistoricalMap {
 			m_AnchorWindows = saved.AnchorWindows;
 			m_AutoEnrich    = saved.AutoEnrich;
 			m_SearchAutoSave = saved.SearchAutoSave;   // M105: sticky Save-to-disk
+			m_AutoAnalyze    = saved.AutoAnalyze;      // M111: sticky auto-analyze
 			ApplyDisplayMode(saved.DisplayMode);
 			HZ_INFO("Session restored from {}", kSessionPath);
 		}
@@ -640,6 +641,7 @@ namespace HistoricalMap {
 		s.AutoEnrich      = m_AutoEnrich;
 		s.DisplayMode     = m_DisplayMode;
 		s.SearchAutoSave  = m_SearchAutoSave;   // M105: sticky Save-to-disk
+		s.AutoAnalyze     = m_AutoAnalyze;      // M111: sticky auto-analyze
 		SaveSession(kSessionPath, s);
 
 		// Bump the token so any worker that hasn't dispatched its main-thread
@@ -1621,6 +1623,53 @@ namespace HistoricalMap {
 					: T("Set google_api_key and google_cx in assets/ai_config.json."));
 		}
 
+		// M111: every search doubles as an analysis. The graph builds itself
+		// around whatever you searched — no second click, no second box.
+		// M112: the Analysis tab is gone; its source choice, progress and Stop
+		// live here, and the result lives in the Information window.
+		ImGui::Checkbox(T("Auto-analyze"), &m_AutoAnalyze);
+		if (ImGui::IsItemHovered())
+			ImGui::SetTooltip(T("Pressing Enter also runs the relationship analysis on\nthe query: involved countries, people, related events,\ncausal chain - shown in the Information window and on\nthe globe."));
+		if (m_AutoAnalyze)
+		{
+			ImGui::SameLine();
+			ImGui::RadioButton(T("Web data (no AI)"), &m_AnalysisSource, 0);
+			if (ImGui::IsItemHovered())
+				ImGui::SetTooltip(T("Entities from the article's wikilinks; types, coordinates\nand dates from Wikidata; involvement strength from mention\ncounts; causal chain from P828/P1542. Works without a key."));
+			ImGui::SameLine();
+			ImGui::RadioButton(T("AI judgement"), &m_AnalysisSource, 1);
+			if (ImGui::IsItemHovered())
+				ImGui::SetTooltip(T("The model judges who matters and how strongly, and can\ntrace per-country chains. Every fact still comes from\nWikidata. Needs an API key."));
+		}
+		if (m_AnalysisBusy)
+		{
+			ImGui::TextDisabled(m_AnalysisSource == 1
+				? T("working... (article -> judgement -> Wikidata grounding)")
+				: T("working... (links -> Wikidata types/claims -> mention counts)"));
+			ImGui::SameLine();
+			if (ImGui::SmallButton(T("Stop##an")))
+			{
+				if (m_Analysis) m_Analysis->Stop();
+				if (m_WebGraph) m_WebGraph->Stop();
+				++m_AnalysisGen;          // orphan any already-queued callback
+				m_AnalysisBusy    = false;
+				m_ChainCountryIdx = -1;
+				m_ChainQueue.clear();
+				m_AnalysisStatus  = T("stopped");
+				m_AnnotateBusy = false;
+				m_AnnotateStatus.clear();
+			}
+		}
+		else if (m_AnalysisResult.Ok && !m_AnalysisSelected)
+		{
+			// The user clicked away from the analysis — one click brings the
+			// result back into the Information window.
+			if (ImGui::SmallButton(T("Show analysis##ctrl")))
+				SelectAnalysis();
+		}
+		if (!m_AnalysisStatus.empty())
+			ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.4f, 1.0f), "%s", m_AnalysisStatus.c_str());
+
 		const bool remoteOn = m_SearchWeb || m_SearchAi;
 		if (remoteOn)
 		{
@@ -1663,6 +1712,12 @@ namespace HistoricalMap {
 			}
 			ImGui::TextDisabled(T("Press Enter to query the Web / AI channels."));
 		}
+
+		// M111: Enter = search AND analyze. The two run on separate workers,
+		// so the result list, the auto-saved records, and the relationship
+		// graph all arrive from one keystroke.
+		if (submitted && m_AutoAnalyze && m_SearchBuffer[0] != '\0' && !m_AnalysisBusy)
+			RunAnalysisDispatch(m_SearchBuffer);
 
 		if (submitted && remoteOn)
 			RunRemoteSearch(m_SearchBuffer);
@@ -2190,16 +2245,8 @@ namespace HistoricalMap {
 				ImGui::EndTabItem();
 			}
 
-			// --- Analysis (M106): the current-affairs loop ------------------
-			// M108: an "Analyze" button elsewhere can pull this tab forward.
-			const ImGuiTabItemFlags anFlags =
-				m_FocusAnalysisTab ? ImGuiTabItemFlags_SetSelected : 0;
-			m_FocusAnalysisTab = false;
-			if (ImGui::BeginTabItem(T("Analysis"), nullptr, anFlags))
-			{
-				DrawAnalysisTab();
-				ImGui::EndTabItem();
-			}
+			// (M112: the Analysis tab is gone — analysis runs automatically on
+			// every search and shows its result in the Information window.)
 			ImGui::EndTabBar();
 		}
 
@@ -4976,107 +5023,6 @@ namespace HistoricalMap {
 			});
 	}
 
-	void HistoricalMapLayer::DrawAnalysisTab()
-	{
-		ImGui::TextWrapped(T("Pick one affair. Horizontal: every involved country, with "
-		                     "strength of involvement. Vertical: its historical "
-		                     "cause-and-effect. Facts always come from Wikipedia/Wikidata."));
-
-		// --- M107: pipeline choice ------------------------------------------
-		// Web data = the article's own links + Wikidata claims, no model, no
-		// key. AI = the model judges salience/roles (still grounded on data).
-		ImGui::RadioButton(T("Web data (no AI)"), &m_AnalysisSource, 0);
-		if (ImGui::IsItemHovered())
-			ImGui::SetTooltip(T("Entities from the article's wikilinks; types, coordinates\n"
-			                    "and dates from Wikidata; involvement strength from mention\n"
-			                    "counts; causal chain from P828/P1542. Works without a key."));
-		ImGui::SameLine();
-		ImGui::RadioButton(T("AI judgement"), &m_AnalysisSource, 1);
-		if (ImGui::IsItemHovered())
-			ImGui::SetTooltip(T("The model judges who matters and how strongly, and can\n"
-			                    "trace per-country chains. Every fact still comes from\n"
-			                    "Wikidata. Needs an API key."));
-
-		// --- M109: ONE search box ------------------------------------------
-		// The affair comes from the Controls search bar at the top of this
-		// window (or from a Deepen / Analyze button elsewhere). The tab's own
-		// input is gone — two boxes doing the same job was one too many.
-		const std::string topic = m_SearchBuffer[0] != '\0'
-			? std::string(m_SearchBuffer)
-			: std::string(m_AnalysisTopicBuf);
-		if (!topic.empty())
-			ImGui::TextWrapped(T("Topic: %s"), topic.c_str());
-		else
-			ImGui::TextDisabled(T("Type a topic into the search box above."));
-		if (m_AnalysisBusy)
-		{
-			if (ImGui::SmallButton(T("Stop##an")))
-			{
-				if (m_Analysis) m_Analysis->Stop();
-				if (m_WebGraph) m_WebGraph->Stop();
-				++m_AnalysisGen;          // orphan any already-queued callback
-				m_AnalysisBusy    = false;
-				m_ChainCountryIdx = -1;
-				m_ChainQueue.clear();
-				m_AnalysisStatus  = T("stopped");
-				// Stopping m_WebGraph also killed any Reader annotation.
-				m_AnnotateBusy = false;
-				m_AnnotateStatus.clear();
-			}
-		}
-		else if (!topic.empty() && ImGui::SmallButton(T("Analyze##an")))
-		{
-			RunAnalysisDispatch(topic);
-		}
-
-		// Seed from the selected event — one click from a red current-affairs
-		// marker (M74) to a full analysis of it.
-		if (!m_AnalysisBusy &&
-		    m_SelectedEventIndex >= 0 && m_SelectedEventIndex < (int)m_Events.All().size())
-		{
-			const auto& ev = m_Events.All()[m_SelectedEventIndex];
-			const std::string lbl = std::string(T("Analyze selected: ")) + LD(ev.Name) + "##ansel";
-			if (ImGui::SmallButton(lbl.c_str()))
-			{
-				RunAnalysisDispatch(ev.Name);
-			}
-		}
-
-		if (m_AnalysisBusy)
-			ImGui::TextDisabled(m_AnalysisSource == 1
-				? T("working... (article -> judgement -> Wikidata grounding)")
-				: T("working... (links -> Wikidata types/claims -> mention counts)"));
-		if (!m_AnalysisStatus.empty())
-			ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.4f, 1.0f), "%s", m_AnalysisStatus.c_str());
-
-		AnalysisResult& R = m_AnalysisResult;
-		if (!R.Ok)
-		{
-			ImGui::TextDisabled(T("(no analysis yet)"));
-			return;
-		}
-
-		// M108: the result body now renders in the INFORMATION window — the
-		// same surface a civilization or a web hit uses. The tab keeps the
-		// controls; the reading happens where reading always happens.
-		ImGui::Separator();
-		ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.40f, 1.0f), "%s", R.Topic.c_str());
-		if (!R.Provider.empty())
-			ImGui::TextDisabled(T("source: %s"), R.Provider.c_str());
-		if (m_AnalysisSelected)
-			ImGui::TextDisabled(T("(details in the Information window)"));
-		else if (ImGui::SmallButton(T("Show in Information window##an")))
-			SelectAnalysis();
-
-		ImGui::Checkbox(T("Show on globe"), &m_ShowAnalysisViz);
-		if (m_ShowAnalysisViz && m_AnalysisChainSel != -1)
-		{
-			ImGui::SameLine();
-			if (ImGui::SmallButton(T("Show all arcs##an")))
-				m_AnalysisChainSel = -1;
-		}
-	}
-
 	// M108: the analysis result, rendered inside the Information window.
 	void HistoricalMapLayer::DrawAnalysisInfo()
 	{
@@ -5642,7 +5588,6 @@ namespace HistoricalMap {
 		if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze##web")))
 		{
 			// M108: promote this entity to a full affair analysis.
-			m_FocusAnalysisTab = true;
 			RunAnalysisDispatch(h.Title);
 		}
 		if (!h.Url.empty())
@@ -5785,7 +5730,6 @@ namespace HistoricalMap {
 				// result to the analysis pipeline (whichever source is picked).
 				if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze")))
 				{
-					m_FocusAnalysisTab = true;
 					RunAnalysisDispatch(h.Title);
 				}
 				ImGui::SameLine();
