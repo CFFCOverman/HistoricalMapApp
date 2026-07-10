@@ -55,6 +55,7 @@ namespace HistoricalMap {
 		out.AnchorWindows   = asBool(root["anchorWindows"], out.AnchorWindows);
 		out.AutoEnrich      = asBool(root["autoEnrich"], out.AutoEnrich);
 		out.DisplayMode     = asInt(root["displayMode"], out.DisplayMode);
+		out.SearchAutoSave  = asBool(root["searchAutoSave"], out.SearchAutoSave);
 		if (root["favorites"] && root["favorites"].IsSequence())
 		{
 			out.Favorites.clear();
@@ -82,6 +83,7 @@ namespace HistoricalMap {
 		e << YAML::Key << "anchorWindows" << YAML::Value << in.AnchorWindows;
 		e << YAML::Key << "autoEnrich"   << YAML::Value << in.AutoEnrich;
 		e << YAML::Key << "displayMode"  << YAML::Value << in.DisplayMode;
+		e << YAML::Key << "searchAutoSave" << YAML::Value << in.SearchAutoSave;
 		e << YAML::Key << "favorites"    << YAML::Value << YAML::BeginSeq;
 		for (const auto& f : in.Favorites) e << f;
 		e << YAML::EndSeq;

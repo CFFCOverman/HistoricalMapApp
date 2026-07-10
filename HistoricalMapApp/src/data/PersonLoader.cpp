@@ -18,6 +18,25 @@ namespace HistoricalMap {
 		if (!p || !p[key]) return fb;
 		try { return p[key].as<int>(); } catch (...) { return fb; }
 	}
+	static bool PropBool(const YAML::Node& p, const char* key, bool fb)
+	{
+		if (!p || !p[key]) return fb;
+		try { return p[key].as<bool>(); } catch (...) { return fb; }
+	}
+	// M102: read the ingest-layer stamp. Curated files carry none of these keys,
+	// so they parse as Ingested=false → read-only in the app.
+	static Provenance PropProvenance(const YAML::Node& p)
+	{
+		Provenance pr;
+		pr.Ingested  = PropBool  (p, "ingest",   false);
+		pr.Verified  = PropBool  (p, "verified", false);
+		pr.Source    = PropString(p, "source");
+		pr.SourceUrl = PropString(p, "sourceUrl");
+		pr.FetchedAt = PropString(p, "fetchedAt");
+		pr.Owner     = PropString(p, "owner");            // M105
+		pr.Locked    = PropBool  (p, "locked",   false);  // M105
+		return pr;
+	}
 	static std::vector<std::string> PropStringArray(const YAML::Node& p, const char* key)
 	{
 		std::vector<std::string> out;
@@ -53,6 +72,7 @@ namespace HistoricalMap {
 
 			HistoricalPerson pr;
 			const YAML::Node p = feat["properties"];
+			pr.Prov          = PropProvenance(p);
 			pr.Name          = PropString(p, "name");
 			pr.AlternateName = PropString(p, "altName");
 			pr.BirthYear     = PropInt   (p, "birthYear", 0);
@@ -64,6 +84,14 @@ namespace HistoricalMap {
 
 			pr.BirthPlace.Longitude = coords[0].as<float>();
 			pr.BirthPlace.Latitude  = coords[1].as<float>();
+
+			// M108: ingested people (search / analysis saves) carry only a
+			// birth year — Wikidata had no P570, or the person is alive. With
+			// DeathYear stuck at 0, AliveAt() was false for every CE year, so
+			// saved people never appeared in the People tab or on the globe.
+			// Unknown death → assume a century of life.
+			if (pr.Prov.Ingested && pr.DeathYear == 0 && pr.BirthYear != 0)
+				pr.DeathYear = pr.BirthYear + 100;
 
 			if (p["deathPlace"] && p["deathPlace"].IsSequence() && p["deathPlace"].size() >= 2)
 			{

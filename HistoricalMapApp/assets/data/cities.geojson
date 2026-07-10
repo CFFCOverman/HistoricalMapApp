@@ -1,36 +1,1574 @@
 {
-  "type": "FeatureCollection",
-  "_note": "Historical + modern city hubs. Coordinates are [lon, lat]. keywords are used by the global search + comparison cross-links.",
-  "features": [
-    { "type": "Feature", "properties": { "name": "Rome",           "foundedYear": -753, "description": "Capital of the Roman Kingdom, Republic, Empire, and later the Papal States.", "keywords": ["Roman Empire","Republic","Papal States","Italy","Latin"] }, "geometry": { "type": "Point", "coordinates": [12.5, 41.9] } },
-    { "type": "Feature", "properties": { "name": "Constantinople", "foundedYear": 330,  "description": "Founded by Constantine as the new Roman capital; later capital of the Byzantine and then the Ottoman Empire.", "keywords": ["Byzantine Empire","Ottoman Empire","Roman Empire","Turkey","Bosporus"] }, "geometry": { "type": "Point", "coordinates": [28.95, 41.0] } },
-    { "type": "Feature", "properties": { "name": "Athens",         "foundedYear": -3000, "description": "Cradle of democracy, philosophy, and Western drama.", "keywords": ["Greece","democracy","Achaemenid Persia","Macedonian Empire","philosophy"] }, "geometry": { "type": "Point", "coordinates": [23.7, 37.98] } },
-    { "type": "Feature", "properties": { "name": "Alexandria",     "foundedYear": -331, "description": "Founded by Alexander the Great; center of Hellenistic learning and the Great Library.", "keywords": ["Macedonian Empire","Roman Empire","Byzantine Empire","Ptolemaic","library","Egypt"] }, "geometry": { "type": "Point", "coordinates": [29.9, 31.2] } },
-    { "type": "Feature", "properties": { "name": "Cairo",          "foundedYear": 969,  "description": "Fatimid foundation; capital of Egypt under many dynasties.", "keywords": ["Fatimid","Ottoman Empire","Egypt","Nile"] }, "geometry": { "type": "Point", "coordinates": [31.24, 30.05] } },
-    { "type": "Feature", "properties": { "name": "Baghdad",        "foundedYear": 762,  "description": "Abbasid capital; centre of the Islamic Golden Age; sacked by the Mongols in 1258.", "keywords": ["Abbasid","Mongol Empire","Islamic Golden Age","Tigris","caliphate"] }, "geometry": { "type": "Point", "coordinates": [44.36, 33.33] } },
-    { "type": "Feature", "properties": { "name": "Damascus",       "foundedYear": -3000,"description": "Umayyad capital; one of the oldest continuously inhabited cities.", "keywords": ["Umayyad","Ottoman Empire","Roman Empire","Levant"] }, "geometry": { "type": "Point", "coordinates": [36.3, 33.5] } },
-    { "type": "Feature", "properties": { "name": "Jerusalem",      "foundedYear": -2000,"description": "Holy city of Judaism, Christianity, and Islam.", "keywords": ["Roman Empire","Byzantine Empire","Ottoman Empire","Crusades","religion"] }, "geometry": { "type": "Point", "coordinates": [35.23, 31.78] } },
-    { "type": "Feature", "properties": { "name": "Persepolis",     "foundedYear": -515, "description": "Ceremonial capital of the Achaemenid Empire; destroyed by Alexander the Great.", "keywords": ["Achaemenid Persia","Macedonian Empire","Iran"] }, "geometry": { "type": "Point", "coordinates": [52.89, 29.94] } },
-    { "type": "Feature", "properties": { "name": "Delhi",          "foundedYear": -1000,"description": "Capital of many Indian empires including the Delhi Sultanate, Mughal, and British India.", "keywords": ["Maurya Empire","Delhi Sultanate","Mughal","British Empire","India"] }, "geometry": { "type": "Point", "coordinates": [77.2, 28.6] } },
-    { "type": "Feature", "properties": { "name": "Pataliputra",    "foundedYear": -490, "description": "Capital of the Maurya and Gupta empires (modern Patna).", "keywords": ["Maurya Empire","Gupta","India","Ganges"] }, "geometry": { "type": "Point", "coordinates": [85.14, 25.61] } },
-    { "type": "Feature", "properties": { "name": "Xi'an (Chang'an)","foundedYear": -1100,"description": "Capital of the Tang and Han dynasties; eastern terminus of the Silk Road.", "keywords": ["Han Dynasty","Tang Dynasty","Silk Road","China"] }, "geometry": { "type": "Point", "coordinates": [108.9, 34.34] } },
-    { "type": "Feature", "properties": { "name": "Beijing",        "foundedYear": -1046,"description": "Capital of the Yuan, Ming, Qing, and modern China.", "keywords": ["Mongol Empire","Ming","Qing Dynasty","China"] }, "geometry": { "type": "Point", "coordinates": [116.4, 39.9] } },
-    { "type": "Feature", "properties": { "name": "Karakorum",      "foundedYear": 1220, "description": "Capital of the Mongol Empire under Genghis and Ögedei Khan.", "keywords": ["Mongol Empire","Steppe","Genghis Khan"] }, "geometry": { "type": "Point", "coordinates": [102.85, 47.19] } },
-    { "type": "Feature", "properties": { "name": "Moscow",         "foundedYear": 1147, "description": "Center of the Grand Duchy of Moscow, then the Russian Empire, then the USSR and Russia.", "keywords": ["Russian Empire","Mongol Empire","USSR"] }, "geometry": { "type": "Point", "coordinates": [37.6, 55.75] } },
-    { "type": "Feature", "properties": { "name": "St. Petersburg", "foundedYear": 1703, "description": "Peter the Great's window to the West; imperial capital 1712-1918.", "keywords": ["Russian Empire","Peter the Great","Baltic"] }, "geometry": { "type": "Point", "coordinates": [30.3, 59.9] } },
-    { "type": "Feature", "properties": { "name": "London",         "foundedYear": 47,   "description": "Roman Londinium; capital of England, Great Britain, the British Empire.", "keywords": ["Roman Empire","British Empire","Thames","Parliament"] }, "geometry": { "type": "Point", "coordinates": [-0.13, 51.5] } },
-    { "type": "Feature", "properties": { "name": "Paris",          "foundedYear": -250, "description": "Roman Lutetia; capital of the Frankish kingdoms and modern France.", "keywords": ["Roman Empire","Frankish","France","revolution"] }, "geometry": { "type": "Point", "coordinates": [2.35, 48.86] } },
-    { "type": "Feature", "properties": { "name": "Vienna",         "foundedYear": 15,   "description": "Habsburg imperial capital; twice besieged unsuccessfully by the Ottomans.", "keywords": ["Ottoman Empire","Habsburg","Austria"] }, "geometry": { "type": "Point", "coordinates": [16.37, 48.21] } },
-    { "type": "Feature", "properties": { "name": "Carthage",       "foundedYear": -814, "description": "Phoenician colony; rival of Rome in the Punic Wars.", "keywords": ["Roman Empire","Phoenician","Punic Wars","Tunisia"] }, "geometry": { "type": "Point", "coordinates": [10.32, 36.85] } },
-    { "type": "Feature", "properties": { "name": "Sparta",         "foundedYear": -900, "description": "Doric Greek city-state; dominant military power of classical Greece.", "keywords": ["Greece","Persian Wars","Achaemenid Persia"] }, "geometry": { "type": "Point", "coordinates": [22.43, 37.08] } },
-    { "type": "Feature", "properties": { "name": "Babylon",        "foundedYear": -1894,"description": "Ancient Mesopotamian capital of Hammurabi and Nebuchadnezzar; Alexander died here.", "keywords": ["Achaemenid Persia","Macedonian Empire","Mesopotamia"] }, "geometry": { "type": "Point", "coordinates": [44.42, 32.54] } },
-    { "type": "Feature", "properties": { "name": "Timbuktu",       "foundedYear": 1100, "description": "Malian center of learning and trans-Saharan trade in salt, gold and manuscripts.", "keywords": ["Mali","Songhai","trade","Sahara"] }, "geometry": { "type": "Point", "coordinates": [-3.0, 16.77] } },
-    { "type": "Feature", "properties": { "name": "Cusco",          "foundedYear": 1100, "description": "Capital of the Inca Empire in the Andes.", "keywords": ["Inca","Peru","Andes"] }, "geometry": { "type": "Point", "coordinates": [-71.98, -13.53] } },
-    { "type": "Feature", "properties": { "name": "Tenochtitlan",   "foundedYear": 1325, "description": "Aztec capital on Lake Texcoco; site of modern Mexico City.", "keywords": ["Aztec","Spanish conquest","Mexico"] }, "geometry": { "type": "Point", "coordinates": [-99.13, 19.43] } },
-    { "type": "Feature", "properties": { "name": "Washington DC",  "foundedYear": 1790, "description": "Capital of the United States.", "keywords": ["United States","democracy","federal"] }, "geometry": { "type": "Point", "coordinates": [-77.04, 38.9] } },
-    { "type": "Feature", "properties": { "name": "New York",       "foundedYear": 1624, "description": "Dutch New Amsterdam then English colony; largest US city.", "keywords": ["United States","trade","immigration","Dutch"] }, "geometry": { "type": "Point", "coordinates": [-74.0, 40.71] } },
-    { "type": "Feature", "properties": { "name": "Tokyo (Edo)",    "foundedYear": 1457, "description": "Edo period seat of the Tokugawa shogunate; modern capital of Japan.", "keywords": ["Japan","Tokugawa","Meiji"] }, "geometry": { "type": "Point", "coordinates": [139.69, 35.69] } },
-    { "type": "Feature", "properties": { "name": "Kyoto",          "foundedYear": 794,  "description": "Imperial capital of Japan for over a thousand years.", "keywords": ["Japan","Heian","imperial"] }, "geometry": { "type": "Point", "coordinates": [135.77, 35.01] } },
-    { "type": "Feature", "properties": { "name": "Sydney",         "foundedYear": 1788, "description": "First British colonial capital of Australia.", "keywords": ["British Empire","Australia","penal colony"] }, "geometry": { "type": "Point", "coordinates": [151.21, -33.87] } }
-  ]
+ "type": "FeatureCollection",
+ "_note": "Historical + modern city hubs. Coordinates are [lon, lat]. keywords are used by the global search + comparison cross-links.",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Rome",
+    "foundedYear": -753,
+    "description": "Capital of the Roman Kingdom, Republic, Empire, and later the Papal States.",
+    "keywords": [
+     "Roman Empire",
+     "Republic",
+     "Papal States",
+     "Italy",
+     "Latin"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.5,
+     41.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Constantinople",
+    "foundedYear": 330,
+    "description": "Founded by Constantine as the new Roman capital; later capital of the Byzantine and then the Ottoman Empire.",
+    "keywords": [
+     "Byzantine Empire",
+     "Ottoman Empire",
+     "Roman Empire",
+     "Turkey",
+     "Bosporus"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.95,
+     41.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Athens",
+    "foundedYear": -3000,
+    "description": "Cradle of democracy, philosophy, and Western drama.",
+    "keywords": [
+     "Greece",
+     "democracy",
+     "Achaemenid Persia",
+     "Macedonian Empire",
+     "philosophy"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7,
+     37.98
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Alexandria",
+    "foundedYear": -331,
+    "description": "Founded by Alexander the Great; center of Hellenistic learning and the Great Library.",
+    "keywords": [
+     "Macedonian Empire",
+     "Roman Empire",
+     "Byzantine Empire",
+     "Ptolemaic",
+     "library",
+     "Egypt"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     29.9,
+     31.2
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Cairo",
+    "foundedYear": 969,
+    "description": "Fatimid foundation; capital of Egypt under many dynasties.",
+    "keywords": [
+     "Fatimid",
+     "Ottoman Empire",
+     "Egypt",
+     "Nile"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     31.24,
+     30.05
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Baghdad",
+    "foundedYear": 762,
+    "description": "Abbasid capital; centre of the Islamic Golden Age; sacked by the Mongols in 1258.",
+    "keywords": [
+     "Abbasid",
+     "Mongol Empire",
+     "Islamic Golden Age",
+     "Tigris",
+     "caliphate"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.36,
+     33.33
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Damascus",
+    "foundedYear": -3000,
+    "description": "Umayyad capital; one of the oldest continuously inhabited cities.",
+    "keywords": [
+     "Umayyad",
+     "Ottoman Empire",
+     "Roman Empire",
+     "Levant"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     36.3,
+     33.5
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Jerusalem",
+    "foundedYear": -2000,
+    "description": "Holy city of Judaism, Christianity, and Islam.",
+    "keywords": [
+     "Roman Empire",
+     "Byzantine Empire",
+     "Ottoman Empire",
+     "Crusades",
+     "religion"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     35.23,
+     31.78
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Persepolis",
+    "foundedYear": -515,
+    "description": "Ceremonial capital of the Achaemenid Empire; destroyed by Alexander the Great.",
+    "keywords": [
+     "Achaemenid Persia",
+     "Macedonian Empire",
+     "Iran"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     52.89,
+     29.94
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Delhi",
+    "foundedYear": -1000,
+    "description": "Capital of many Indian empires including the Delhi Sultanate, Mughal, and British India.",
+    "keywords": [
+     "Maurya Empire",
+     "Delhi Sultanate",
+     "Mughal",
+     "British Empire",
+     "India"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.2,
+     28.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Pataliputra",
+    "foundedYear": -490,
+    "description": "Capital of the Maurya and Gupta empires (modern Patna).",
+    "keywords": [
+     "Maurya Empire",
+     "Gupta",
+     "India",
+     "Ganges"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     85.14,
+     25.61
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Xi'an (Chang'an)",
+    "foundedYear": -1100,
+    "description": "Capital of the Tang and Han dynasties; eastern terminus of the Silk Road.",
+    "keywords": [
+     "Han Dynasty",
+     "Tang Dynasty",
+     "Silk Road",
+     "China"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     108.9,
+     34.34
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Beijing",
+    "foundedYear": -1046,
+    "description": "Capital of the Yuan, Ming, Qing, and modern China.",
+    "keywords": [
+     "Mongol Empire",
+     "Ming",
+     "Qing Dynasty",
+     "China"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     116.4,
+     39.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Karakorum",
+    "foundedYear": 1220,
+    "description": "Capital of the Mongol Empire under Genghis and Ögedei Khan.",
+    "keywords": [
+     "Mongol Empire",
+     "Steppe",
+     "Genghis Khan"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     102.85,
+     47.19
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Moscow",
+    "foundedYear": 1147,
+    "description": "Center of the Grand Duchy of Moscow, then the Russian Empire, then the USSR and Russia.",
+    "keywords": [
+     "Russian Empire",
+     "Mongol Empire",
+     "USSR"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     37.6,
+     55.75
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "St. Petersburg",
+    "foundedYear": 1703,
+    "description": "Peter the Great's window to the West; imperial capital 1712-1918.",
+    "keywords": [
+     "Russian Empire",
+     "Peter the Great",
+     "Baltic"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     30.3,
+     59.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "London",
+    "foundedYear": 47,
+    "description": "Roman Londinium; capital of England, Great Britain, the British Empire.",
+    "keywords": [
+     "Roman Empire",
+     "British Empire",
+     "Thames",
+     "Parliament"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.13,
+     51.5
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Paris",
+    "foundedYear": -250,
+    "description": "Roman Lutetia; capital of the Frankish kingdoms and modern France.",
+    "keywords": [
+     "Roman Empire",
+     "Frankish",
+     "France",
+     "revolution"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     2.35,
+     48.86
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Vienna",
+    "foundedYear": 15,
+    "description": "Habsburg imperial capital; twice besieged unsuccessfully by the Ottomans.",
+    "keywords": [
+     "Ottoman Empire",
+     "Habsburg",
+     "Austria"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     16.37,
+     48.21
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Carthage",
+    "foundedYear": -814,
+    "description": "Phoenician colony; rival of Rome in the Punic Wars.",
+    "keywords": [
+     "Roman Empire",
+     "Phoenician",
+     "Punic Wars",
+     "Tunisia"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     10.32,
+     36.85
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sparta",
+    "foundedYear": -900,
+    "description": "Doric Greek city-state; dominant military power of classical Greece.",
+    "keywords": [
+     "Greece",
+     "Persian Wars",
+     "Achaemenid Persia"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     22.43,
+     37.08
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Babylon",
+    "foundedYear": -1894,
+    "description": "Ancient Mesopotamian capital of Hammurabi and Nebuchadnezzar; Alexander died here.",
+    "keywords": [
+     "Achaemenid Persia",
+     "Macedonian Empire",
+     "Mesopotamia"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.42,
+     32.54
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Timbuktu",
+    "foundedYear": 1100,
+    "description": "Malian center of learning and trans-Saharan trade in salt, gold and manuscripts.",
+    "keywords": [
+     "Mali",
+     "Songhai",
+     "trade",
+     "Sahara"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.0,
+     16.77
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Cusco",
+    "foundedYear": 1100,
+    "description": "Capital of the Inca Empire in the Andes.",
+    "keywords": [
+     "Inca",
+     "Peru",
+     "Andes"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.98,
+     -13.53
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Tenochtitlan",
+    "foundedYear": 1325,
+    "description": "Aztec capital on Lake Texcoco; site of modern Mexico City.",
+    "keywords": [
+     "Aztec",
+     "Spanish conquest",
+     "Mexico"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -99.13,
+     19.43
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Washington DC",
+    "foundedYear": 1790,
+    "description": "Capital of the United States.",
+    "keywords": [
+     "United States",
+     "democracy",
+     "federal"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -77.04,
+     38.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "New York",
+    "foundedYear": 1624,
+    "description": "Dutch New Amsterdam then English colony; largest US city.",
+    "keywords": [
+     "United States",
+     "trade",
+     "immigration",
+     "Dutch"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -74.0,
+     40.71
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Tokyo (Edo)",
+    "foundedYear": 1457,
+    "description": "Edo period seat of the Tokugawa shogunate; modern capital of Japan.",
+    "keywords": [
+     "Japan",
+     "Tokugawa",
+     "Meiji"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.69,
+     35.69
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Kyoto",
+    "foundedYear": 794,
+    "description": "Imperial capital of Japan for over a thousand years.",
+    "keywords": [
+     "Japan",
+     "Heian",
+     "imperial"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     135.77,
+     35.01
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sydney",
+    "foundedYear": 1788,
+    "description": "First British colonial capital of Australia.",
+    "keywords": [
+     "British Empire",
+     "Australia",
+     "penal colony"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     151.21,
+     -33.87
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Memphis",
+    "foundedYear": -3100,
+    "description": "Ancient capital of Egypt near modern Cairo.",
+    "keywords": [
+     "Ancient Egypt",
+     "Nile"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     31.25,
+     29.85
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Thebes (Egypt)",
+    "foundedYear": -2000,
+    "description": "Great religious capital of ancient Egypt (Luxor/Karnak).",
+    "keywords": [
+     "Ancient Egypt"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.61,
+     25.72
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ur",
+    "foundedYear": -3800,
+    "description": "Major Sumerian city-state in Mesopotamia.",
+    "keywords": [
+     "Babylonia",
+     "Sumer",
+     "Mesopotamia"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     46.1,
+     30.96
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Nineveh",
+    "foundedYear": -2000,
+    "description": "Capital of the Assyrian Empire on the Tigris.",
+    "keywords": [
+     "Assyria",
+     "Mesopotamia"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     43.15,
+     36.36
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ctesiphon",
+    "foundedYear": -120,
+    "description": "Winter capital of the Parthian and Sasanian empires.",
+    "keywords": [
+     "Sasanian Empire",
+     "Parthian"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.58,
+     33.09
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Samarra",
+    "foundedYear": 836,
+    "description": "Abbasid capital on the Tigris, famed for its spiral minaret.",
+    "keywords": [
+     "Abbasid Caliphate"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     43.87,
+     34.2
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ctesiphon-Seleucia",
+    "foundedYear": -305,
+    "description": "Hellenistic then Persian metropolis on the Tigris.",
+    "keywords": [
+     "Sasanian Empire",
+     "Macedonian Empire"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.52,
+     33.1
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Aachen",
+    "foundedYear": 800,
+    "description": "Charlemagne's capital and coronation city.",
+    "keywords": [
+     "Frankish Empire",
+     "Holy Roman Empire"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     6.08,
+     50.78
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Tours",
+    "foundedYear": 400,
+    "description": "Frankish city; site of the 732 battle that checked Umayyad expansion.",
+    "keywords": [
+     "Frankish Empire"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     0.69,
+     47.39
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ujjain",
+    "foundedYear": -600,
+    "description": "Ancient Indian capital and center of learning.",
+    "keywords": [
+     "Gupta Empire",
+     "Maurya Empire"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     75.78,
+     23.18
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Vaishali",
+    "foundedYear": -600,
+    "description": "One of the world's earliest republics; important in Gupta India.",
+    "keywords": [
+     "Gupta Empire"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     85.13,
+     25.99
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Machu Picchu",
+    "foundedYear": 1450,
+    "description": "Inca royal estate high in the Andes.",
+    "keywords": [
+     "Inca Empire",
+     "Andes"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -72.55,
+     -13.16
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ollantaytambo",
+    "foundedYear": 1440,
+    "description": "Inca town and fortress in the Sacred Valley.",
+    "keywords": [
+     "Inca Empire"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -72.26,
+     -13.26
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Nanjing",
+    "foundedYear": -495,
+    "description": "Southern capital of many Chinese dynasties, incl. the early Ming.",
+    "keywords": [
+     "Ming Dynasty",
+     "China"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     118.8,
+     32.06
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Kaifeng",
+    "foundedYear": -364,
+    "description": "Northern Song capital; among the largest cities of its era.",
+    "keywords": [
+     "Song Dynasty",
+     "China"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.31,
+     34.8
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Hangzhou",
+    "foundedYear": -222,
+    "description": "Capital of the Southern Song, praised by Marco Polo.",
+    "keywords": [
+     "Song Dynasty",
+     "China"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     120.15,
+     30.27
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Agra",
+    "foundedYear": 1504,
+    "description": "Mughal capital; site of the Taj Mahal.",
+    "keywords": [
+     "Mughal Empire",
+     "India"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     78.02,
+     27.18
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Fatehpur Sikri",
+    "foundedYear": 1571,
+    "description": "Akbar's short-lived Mughal capital.",
+    "keywords": [
+     "Mughal Empire"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.66,
+     27.09
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Lahore",
+    "foundedYear": 1000,
+    "description": "Great Mughal cultural capital in the Punjab.",
+    "keywords": [
+     "Mughal Empire",
+     "Delhi Sultanate"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     74.34,
+     31.55
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Texcoco",
+    "foundedYear": 1200,
+    "description": "Ally city of the Aztec Triple Alliance.",
+    "keywords": [
+     "Aztec Empire"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -98.88,
+     19.51
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Tlatelolco",
+    "foundedYear": 1337,
+    "description": "Aztec twin-city and great marketplace.",
+    "keywords": [
+     "Aztec Empire"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -99.14,
+     19.45
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Toledo",
+    "foundedYear": -190,
+    "description": "Former capital of Spain; center of three cultures.",
+    "keywords": [
+     "Spanish Empire",
+     "Visigoths"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -4.03,
+     39.86
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Seville",
+    "foundedYear": -206,
+    "description": "Gateway to the Spanish Empire's American trade.",
+    "keywords": [
+     "Spanish Empire"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -5.99,
+     37.39
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Cordoba",
+    "foundedYear": -206,
+    "description": "Capital of the Umayyad Caliphate of Cordoba.",
+    "keywords": [
+     "Umayyad",
+     "Al-Andalus"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -4.78,
+     37.89
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Granada",
+    "foundedYear": 1013,
+    "description": "Last Muslim capital in Iberia, seat of the Nasrids.",
+    "keywords": [
+     "Al-Andalus",
+     "Spanish Empire"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.6,
+     37.18
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Nara",
+    "foundedYear": 710,
+    "description": "First permanent capital of imperial Japan.",
+    "keywords": [
+     "Japan",
+     "Nara period"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     135.8,
+     34.69
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Kamakura",
+    "foundedYear": 1180,
+    "description": "Seat of Japan's first shogunate.",
+    "keywords": [
+     "Japan",
+     "Kamakura shogunate"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     139.55,
+     35.32
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Gyeongju",
+    "foundedYear": -57,
+    "description": "Capital of the Korean kingdom of Silla.",
+    "keywords": [
+     "Silla",
+     "Korea"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     129.22,
+     35.86
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ayutthaya",
+    "foundedYear": 1351,
+    "description": "Capital of the Siamese kingdom of Ayutthaya.",
+    "keywords": [
+     "Ayutthaya",
+     "Thailand"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.58,
+     14.35
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Pagan (Bagan)",
+    "foundedYear": 849,
+    "description": "Capital of the first Burmese empire; thousands of temples.",
+    "keywords": [
+     "Pagan Kingdom",
+     "Myanmar"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     94.86,
+     21.17
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Vijayanagara",
+    "foundedYear": 1336,
+    "description": "Capital of the great South Indian Vijayanagara Empire.",
+    "keywords": [
+     "Vijayanagara",
+     "India"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     76.46,
+     15.34
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Thanjavur",
+    "foundedYear": 850,
+    "description": "Chola dynasty capital in South India.",
+    "keywords": [
+     "Chola",
+     "India"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     79.14,
+     10.79
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Samarkand",
+    "foundedYear": -700,
+    "description": "Silk Road jewel; Timur's imperial capital.",
+    "keywords": [
+     "Timurid Empire",
+     "Mongol Empire",
+     "Silk Road"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     66.96,
+     39.65
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Bukhara",
+    "foundedYear": -500,
+    "description": "Central Asian center of Islamic scholarship.",
+    "keywords": [
+     "Samanid",
+     "Silk Road"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     64.42,
+     39.77
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Merv",
+    "foundedYear": -300,
+    "description": "One of the largest cities of the medieval world, on the Silk Road.",
+    "keywords": [
+     "Sasanian Empire",
+     "Silk Road"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     62.19,
+     37.66
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Nicaea",
+    "foundedYear": -316,
+    "description": "Site of the first ecumenical council; later Byzantine capital.",
+    "keywords": [
+     "Byzantine Empire",
+     "Roman Empire"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     29.72,
+     40.43
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Antioch",
+    "foundedYear": -300,
+    "description": "Great Roman and early Christian metropolis.",
+    "keywords": [
+     "Roman Empire",
+     "Byzantine Empire",
+     "Macedonian Empire"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     36.16,
+     36.2
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ravenna",
+    "foundedYear": -49,
+    "description": "Late Roman and Byzantine capital in Italy.",
+    "keywords": [
+     "Roman Empire",
+     "Byzantine Empire"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.2,
+     44.42
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Palmyra",
+    "foundedYear": -200,
+    "description": "Caravan city that briefly rivaled Rome under Zenobia.",
+    "keywords": [
+     "Roman Empire"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     38.27,
+     34.55
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Great Zimbabwe",
+    "foundedYear": 1100,
+    "description": "Stone-built capital of a southern African kingdom.",
+    "keywords": [
+     "Zimbabwe",
+     "Africa"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     30.93,
+     -20.27
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Gao",
+    "foundedYear": 700,
+    "description": "Capital of the Songhai Empire on the Niger.",
+    "keywords": [
+     "Songhai",
+     "Mali"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.05,
+     16.27
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Djenne",
+    "foundedYear": 250,
+    "description": "Ancient trading city famed for its great mud mosque.",
+    "keywords": [
+     "Mali Empire",
+     "Songhai"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -4.55,
+     13.91
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Aksum",
+    "foundedYear": -100,
+    "description": "Capital of the Aksumite Empire in Ethiopia.",
+    "keywords": [
+     "Aksum",
+     "Ethiopia"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     38.72,
+     14.13
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Meroe",
+    "foundedYear": -800,
+    "description": "Capital of the Kushite kingdom, land of pyramids.",
+    "keywords": [
+     "Kush",
+     "Nubia"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     33.75,
+     16.94
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Angkor",
+    "foundedYear": 802,
+    "description": "Capital of the Khmer Empire; site of Angkor Wat.",
+    "keywords": [
+     "Khmer Empire",
+     "Cambodia"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     103.87,
+     13.41
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Tikal",
+    "foundedYear": -400,
+    "description": "Great Maya city-state in the Peten jungle.",
+    "keywords": [
+     "Maya",
+     "Mesoamerica"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -89.62,
+     17.22
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Chichen Itza",
+    "foundedYear": 600,
+    "description": "Major Maya-Toltec city in the Yucatan.",
+    "keywords": [
+     "Maya",
+     "Toltec"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -88.57,
+     20.68
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Cahokia",
+    "foundedYear": 1050,
+    "description": "Largest pre-Columbian city north of Mexico.",
+    "keywords": [
+     "Mississippian",
+     "North America"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -90.06,
+     38.66
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Novgorod",
+    "foundedYear": 859,
+    "description": "Cradle of the Rus; great medieval trading republic.",
+    "keywords": [
+     "Kievan Rus",
+     "Russian Empire"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     31.28,
+     58.52
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Kiev",
+    "foundedYear": 482,
+    "description": "Capital of Kievan Rus, mother of Rus cities.",
+    "keywords": [
+     "Kievan Rus",
+     "Russian Empire"
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     30.52,
+     50.45
+    ]
+   }
+  }
+ ]
 }

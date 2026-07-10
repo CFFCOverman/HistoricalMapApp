@@ -32,6 +32,23 @@ namespace HistoricalMap {
 		const std::vector<Country>& All() const { return m_Countries; }
 		bool Empty() const { return m_Countries.empty(); }
 
+		// Nearest country centroid to a lat/lon within a radius (equirectangular
+		// degrees). Used to resolve a globe click to a present-day country even
+		// when no historical polity covers that year.
+		const Country* Nearest(const LatLon& p, float maxRadiusDeg = 15.0f) const
+		{
+			const Country* best = nullptr;
+			float bestD2 = maxRadiusDeg * maxRadiusDeg;
+			for (const auto& c : m_Countries)
+			{
+				const float dLat = c.Location.Latitude  - p.Latitude;
+				const float dLon = c.Location.Longitude - p.Longitude;
+				const float d2 = dLat * dLat + dLon * dLon;
+				if (d2 < bestD2) { bestD2 = d2; best = &c; }
+			}
+			return best;
+		}
+
 		// Case-insensitive lookup by name (exact, then loose contains). Returns
 		// nullptr if nothing matches. Used to attach facts to a selected polity.
 		const Country* Find(const std::string& name) const

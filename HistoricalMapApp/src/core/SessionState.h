@@ -46,6 +46,11 @@ namespace HistoricalMap {
 		// M70: window display mode. 0 = borderless fullscreen, 1 = maximized
 		// (with title bar), 2 = small window.
 		int DisplayMode = 0;
+
+		// M105: the search bar's "Save to disk" tick. Persisted so a user who
+		// wants every searched result written to the ingest layer keeps that
+		// behaviour across runs without re-ticking it.
+		bool SearchAutoSave = false;
 	};
 
 	// Returns true on success. Missing file is treated as "no saved session"

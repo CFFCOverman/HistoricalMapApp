@@ -18,6 +18,25 @@ namespace HistoricalMap {
 		if (!p || !p[key]) return fallback;
 		try { return p[key].as<int>(); } catch (...) { return fallback; }
 	}
+	static bool PropBool(const YAML::Node& p, const char* key, bool fb)
+	{
+		if (!p || !p[key]) return fb;
+		try { return p[key].as<bool>(); } catch (...) { return fb; }
+	}
+	// M102: read the ingest-layer stamp. Curated files carry none of these keys,
+	// so they parse as Ingested=false → read-only in the app.
+	static Provenance PropProvenance(const YAML::Node& p)
+	{
+		Provenance pr;
+		pr.Ingested  = PropBool  (p, "ingest",   false);
+		pr.Verified  = PropBool  (p, "verified", false);
+		pr.Source    = PropString(p, "source");
+		pr.SourceUrl = PropString(p, "sourceUrl");
+		pr.FetchedAt = PropString(p, "fetchedAt");
+		pr.Owner     = PropString(p, "owner");            // M105
+		pr.Locked    = PropBool  (p, "locked",   false);  // M105
+		return pr;
+	}
 
 	bool EventLoader::LoadGeoJsonFile(const std::string& path, EventDatabase& outDb)
 	{
@@ -52,6 +71,7 @@ namespace HistoricalMap {
 
 			const YAML::Node props = feat["properties"];
 			HistoricalEvent e;
+			e.Prov        = PropProvenance(props);
 			e.Name        = PropString(props, "name");
 			e.Description = PropString(props, "description");
 			e.CivName     = PropString(props, "civ");

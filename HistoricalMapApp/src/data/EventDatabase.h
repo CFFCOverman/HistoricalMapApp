@@ -18,11 +18,13 @@
 #include <algorithm>
 
 #include "MapProjection.h"
+#include "Provenance.h"
 
 namespace HistoricalMap {
 
 	struct HistoricalEvent
 	{
+		Provenance  Prov;        // M102: curated / ingested / verified
 		std::string Name;
 		std::string Description;
 		std::string CivName;     // empty == not tied to a specific civ
@@ -59,6 +61,21 @@ namespace HistoricalMap {
 				if (!dup) { m_Events.push_back(e); ++added; }
 			}
 			return added;
+		}
+
+		// M102: in-app edit surface for ingested records (verify / remove).
+		HistoricalEvent* FindMutable(const std::string& name)
+		{
+			for (auto& e : m_Events)
+				if (e.Name == name) return &e;
+			return nullptr;
+		}
+
+		bool RemoveByName(const std::string& name)
+		{
+			for (size_t i = 0; i < m_Events.size(); ++i)
+				if (m_Events[i].Name == name) { m_Events.erase(m_Events.begin() + (long)i); return true; }
+			return false;
 		}
 
 		// M74: drop all current-affairs items (before merging a fresh batch, so

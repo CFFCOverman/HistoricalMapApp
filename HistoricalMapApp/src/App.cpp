@@ -93,10 +93,10 @@ public:
 				stbi_image_free(images[i].pixels);
 		}
 
-		// Paint the window parchment-coloured immediately so its first presented
-		// pixels aren't the default white — kills the startup white flash before
-		// the loading screen takes over.
-		Hazel::RenderCommand::SetClearColor(glm::vec4{ 0.803f, 0.721f, 0.521f, 1.0f });
+		// Paint the window the loading screen's dark ground immediately so its
+		// first presented pixels aren't white (kills the startup flash) and match
+		// the teal-on-dark splash — no parchment/yellow flash before it appears.
+		Hazel::RenderCommand::SetClearColor(glm::vec4{ 0.039f, 0.071f, 0.106f, 1.0f });
 		Hazel::RenderCommand::Clear();
 		GetWindow().OnUpdate();   // swap buffers now
 

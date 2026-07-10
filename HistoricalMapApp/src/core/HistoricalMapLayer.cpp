@@ -1,6 +1,7 @@
 #include "HistoricalMapLayer.h"
 
 #include <imgui.h>
+#include <imgui_internal.h>   // PushItemFlag — see UiBeginDisabled below
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <Hazel/Renderer/Renderer2D.h>
@@ -14,6 +15,7 @@
 #include <filesystem>
 #include <fstream>
 #include <cstring>
+#include <cctype>
 #include <cmath>
 #include <algorithm>
 #include <unordered_set>
@@ -22,6 +24,7 @@
 #include "EventLoader.h"
 #include "CityLoader.h"
 #include "CountryLoader.h"
+#include "AdminLoader.h"
 #include "PersonLoader.h"
 #include "StubWikipediaClient.h"
 #include "HttpsWikipediaClient.h"
@@ -49,6 +52,26 @@ namespace {
 }
 
 namespace HistoricalMap {
+
+	// ImGui::BeginDisabled/EndDisabled only arrived in ImGui 1.80, and Hazel
+	// vendors "1.79 WIP". Rather than hide controls the user can't use (which
+	// leaves them wondering where the option went), rebuild the pair on top of
+	// the internal item-flag API that 1.79 does have: the flag kills the
+	// interaction, the alpha push greys it out. Both are stack-based, so these
+	// nest exactly like the real thing.
+	//
+	// If Hazel's ImGui is ever bumped past 1.80 these can be deleted and the
+	// call sites renamed back to ImGui::BeginDisabled / ImGui::EndDisabled.
+	static void UiBeginDisabled()
+	{
+		ImGui::PushItemFlag(ImGuiItemFlags_Disabled, true);
+		ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * 0.5f);
+	}
+	static void UiEndDisabled()
+	{
+		ImGui::PopStyleVar();
+		ImGui::PopItemFlag();
+	}
 
 	// Stable per-civilization colour. We want successive civs in the panel /
 	// on the map to be distinguishable, so we hash the name into a hue and
@@ -419,6 +442,10 @@ namespace HistoricalMap {
 		if (!CountryLoader::LoadGeoJsonFile("assets/data/countries.geojson", m_Countries))
 			HZ_WARN("HistoricalMapLayer: no country facts loaded.");
 
+		// M90: first-level admin divisions (provinces/states) for the mid-zoom tier.
+		if (!AdminLoader::LoadGeoJsonFile("assets/data/admin1.geojson", m_Admin1))
+			HZ_WARN("HistoricalMapLayer: no admin1 divisions loaded.");
+
 		// Load tectonic plates.
 		if (!PlateLoader::LoadGeoJsonFile("assets/data/plates.geojson", m_Plates))
 			HZ_WARN("HistoricalMapLayer: no tectonic plates loaded.");
@@ -507,7 +534,34 @@ namespace HistoricalMap {
 				HZ_INFO("Ask AI: LLM enabled (model {}).", aicfg.Model);
 			else
 				HZ_INFO("Ask AI: no API key - using offline synthesis.");
+
+			// M100: the live-search channel shares the same credentials — the LLM
+			// key drives the AI channel, the optional Google key widens the Web
+			// channel. Wikipedia needs neither, so Web always works.
+			m_SearchHub = Hazel::CreateScope<SearchHub>(aicfg);
+
+			// M103: article -> entities. Needs the LLM for salience only; every
+			// coordinate and date it produces comes from Wikidata.
+			m_Extractor = Hazel::CreateScope<EntityExtractor>(aicfg);
+
+			// M106: the current-affairs analysis loop. Judgement from the LLM,
+			// facts from Wikipedia/Wikidata, results into the ingest layer.
+			m_Analysis = Hazel::CreateScope<EventAnalysis>(aicfg);
+
+			// M107: the pure-data Web pipeline. No credentials involved — it
+			// only exists in this block for tidiness alongside its siblings.
+			m_WebGraph = Hazel::CreateScope<WebEntityGraph>();
+			// Default the Analysis tab to whichever pipeline can actually run.
+			m_AnalysisSource = aicfg.Ok() ? m_AnalysisSource : 0;
 		}
+
+		// M100: merge previously-ingested search results. These live in their own
+		// files, so a bad scrape can be reverted by deleting the ingest layer
+		// without ever touching the curated datasets. Loaded LAST so curated
+		// records always win a name collision.
+		m_IngestCount = SearchIngest::Count();
+		if (m_IngestCount > 0)
+			SearchIngest::LoadAll(m_Cities, m_Events, m_People);
 
 		// Frame the entire world. World quad spans 360x180; with a 2:1 aspect
 		// controller, a zoom of 90 (= half-height in world units) shows
@@ -554,6 +608,7 @@ namespace HistoricalMap {
 			SetLanguage(saved.LanguageIdx == 1 ? Language::Chinese : Language::English);
 			m_AnchorWindows = saved.AnchorWindows;
 			m_AutoEnrich    = saved.AutoEnrich;
+			m_SearchAutoSave = saved.SearchAutoSave;   // M105: sticky Save-to-disk
 			ApplyDisplayMode(saved.DisplayMode);
 			HZ_INFO("Session restored from {}", kSessionPath);
 		}
@@ -584,6 +639,7 @@ namespace HistoricalMap {
 		s.AnchorWindows   = m_AnchorWindows;
 		s.AutoEnrich      = m_AutoEnrich;
 		s.DisplayMode     = m_DisplayMode;
+		s.SearchAutoSave  = m_SearchAutoSave;   // M105: sticky Save-to-disk
 		SaveSession(kSessionPath, s);
 
 		// Bump the token so any worker that hasn't dispatched its main-thread
@@ -603,6 +659,10 @@ namespace HistoricalMap {
 		m_Bootstrap.Stop();
 		StopCurrentEvents();
 		if (m_LlmAsk) m_LlmAsk->Stop();
+		if (m_SearchHub) m_SearchHub->Stop();   // M100: abort any in-flight query
+		if (m_Extractor) m_Extractor->Stop();   // M103: abort extraction
+		if (m_Analysis)  m_Analysis->Stop();    // M106: abort analysis
+		if (m_WebGraph)  m_WebGraph->Stop();    // M107: abort web pipeline
 	}
 
 	void HistoricalMapLayer::OnUpdate(Hazel::Timestep ts)
@@ -610,12 +670,12 @@ namespace HistoricalMap {
 		HZ_PROFILE_FUNCTION();
 
 		// Deferred init (M69): paint a loading frame first, then load on the next
-		// frame. Until then, just clear to a parchment tone (never white) and let
-		// OnImGuiRender draw the loading splash on top.
+		// frame. Until then, clear to the loading screen's dark ground (never
+		// white / never the old parchment) and let OnImGuiRender draw the splash.
 		if (!m_Initialized)
 		{
 			Hazel::Renderer2D::ResetStats();
-			Hazel::RenderCommand::SetClearColor(glm::vec4{ 0.803f, 0.721f, 0.521f, 1.0f });
+			Hazel::RenderCommand::SetClearColor(glm::vec4{ 0.039f, 0.071f, 0.106f, 1.0f });
 			Hazel::RenderCommand::Clear();
 			// Let a couple of clean frames present first (the very first ImGui
 			// frame can have incomplete layout), then do the heavy load.
@@ -897,6 +957,15 @@ namespace HistoricalMap {
 			return;
 		}
 
+		// LOD label tiers (globe): continents/oceans (far) → countries → cities.
+		if (m_GlobeMode)
+			DrawGeoLabels();
+		// Resident modern-country labels (teal) BELOW the warm city labels.
+		if (m_GlobeMode && m_ShowCountryLabels)
+			DrawCountryLabels();
+		// Province/state labels (mid-zoom tier, between countries and cities).
+		if (m_GlobeMode && m_ShowAdminLabels)
+			DrawAdminLabels();
 		// City name labels floating on the globe (projected world→screen).
 		if (m_GlobeMode && m_ShowCityLabels)
 			DrawGlobeLabels();
@@ -1495,16 +1564,146 @@ namespace HistoricalMap {
 			ImGui::Separator();
 		}
 
-		// Global search.
+		// Global search. Enter fires the remote channels; typing only refilters
+		// the local data (which is instant and free).
 		ImGui::PushItemWidth(-90.0f);
-		if (ImGui::InputTextWithHint("##search", T("search civilizations / events / cities..."),
-		                             m_SearchBuffer, sizeof(m_SearchBuffer)))
-		{
-			// no-op — matches recomputed below
-		}
+		const bool submitted = ImGui::InputTextWithHint("##search",
+			T("search civilizations / events / cities..."),
+			m_SearchBuffer, sizeof(m_SearchBuffer), ImGuiInputTextFlags_EnterReturnsTrue);
 		ImGui::PopItemWidth();
 		ImGui::SameLine();
-		if (ImGui::SmallButton(T("Clear##sr"))) m_SearchBuffer[0] = '\0';
+		if (ImGui::SmallButton(T("Clear##sr")))
+		{
+			m_SearchBuffer[0] = '\0';
+			m_RemoteHits.clear();
+			m_SearchStatus.clear();
+			m_SearchLastQuery.clear();
+		}
+
+		// --- M100: channel selection ----------------------------------------
+		// Three sources, independently toggleable. Local = the curated .geojson
+		// on disk; Web = Wikipedia (+ Google if configured); AI = the LLM.
+		ImGui::Checkbox(T("Local"), &m_SearchLocal);
+		if (ImGui::IsItemHovered())
+			ImGui::SetTooltip(T("Curated on-disk data. Instant, offline, hand-checked."));
+		ImGui::SameLine();
+		ImGui::Checkbox(T("Web"), &m_SearchWeb);
+		if (ImGui::IsItemHovered())
+			ImGui::SetTooltip(T("Live Wikipedia lookup: real extracts and real coordinates."));
+		ImGui::SameLine();
+
+		// M102: the AI box is always clickable. Ticking it without a key opens
+		// the key prompt rather than silently doing nothing — a disabled box the
+		// user can't act on is a dead end.
+		const bool aiReady = m_SearchHub && m_SearchHub->AiAvailable();
+		if (ImGui::Checkbox(T("AI"), &m_SearchAi) && m_SearchAi && !aiReady)
+		{
+			m_SearchAi          = false;   // stays off until a key actually works
+			m_AiKeyModalBuf[0]  = '\0';
+			m_ShowAiKeyModal    = true;
+		}
+		if (ImGui::IsItemHovered())
+			ImGui::SetTooltip(aiReady
+				? T("Ask the model for entities. Fluent, but it can invent coordinates.")
+				: T("No API key yet - tick this to add one."));
+
+		// Google is an optional widening of the Web channel, not its own channel.
+		if (m_SearchWeb)
+		{
+			const bool googleReady = m_SearchHub && m_SearchHub->GoogleAvailable();
+			ImGui::SameLine();
+			if (!googleReady) UiBeginDisabled();
+			ImGui::Checkbox(T("+Google"), &m_SearchUseGoogle);
+			if (!googleReady) UiEndDisabled();
+			if (ImGui::IsItemHovered())
+				ImGui::SetTooltip(googleReady
+					? T("Also query Google. Adds reading links; no coordinates.")
+					: T("Set google_api_key and google_cx in assets/ai_config.json."));
+		}
+
+		const bool remoteOn = m_SearchWeb || m_SearchAi;
+		if (remoteOn)
+		{
+			// M105: ticking the box acts RETROACTIVELY — whatever has already
+			// been searched is written to disk right now, not only future
+			// queries. Ungrounded rows go through the Wikidata funnel first
+			// (which saves when it lands); grounded ones save immediately.
+			// The tick itself is persisted in session.yaml.
+			if (ImGui::Checkbox(T("Save to disk"), &m_SearchAutoSave) &&
+			    m_SearchAutoSave && !m_RemoteHits.empty())
+			{
+				bool needGround = false;
+				for (const auto& h : m_RemoteHits)
+					if (!h.Grounded && !h.Persistable()) { needGround = true; break; }
+				if (needGround && m_Extractor && !m_GroundBusy)
+					GroundRemoteHits(true);
+				else
+					SaveRemoteHits();
+			}
+			if (ImGui::IsItemHovered())
+				ImGui::SetTooltip(T("Write every placeable result into the ingest layer\n"
+				                    "(assets/data/ingest_*.geojson) - including results\n"
+				                    "already on screen, from now on automatically.\n"
+				                    "Your curated files are never modified; each record\n"
+				                    "is tagged with its source, owner, and marked unverified."));
+			ImGui::SameLine();
+			if (m_SearchBusy)
+			{
+				ImGui::TextDisabled(T("searching..."));
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("Stop##sr")) && m_SearchHub)
+				{
+					m_SearchHub->Stop();
+					m_SearchBusy = false;
+				}
+			}
+			else if (ImGui::SmallButton(T("Search##remote")))
+			{
+				RunRemoteSearch(m_SearchBuffer);
+			}
+			ImGui::TextDisabled(T("Press Enter to query the Web / AI channels."));
+		}
+
+		if (submitted && remoteOn)
+			RunRemoteSearch(m_SearchBuffer);
+		else if (submitted && m_SearchBuffer[0] != '\0')
+		{
+			// M109: Enter on a query the LOCAL data can't answer should not be
+			// a dead end. If nothing local matches, turn the Web channel on
+			// (visibly — the checkbox ticks) and fire the query; with Save to
+			// disk on, the results ground and land in the databases without
+			// another click.
+			std::string ql = m_SearchBuffer;
+			for (auto& ch : ql) ch = (char)std::tolower((unsigned char)ch);
+			auto contains = [&](const std::string& hay)
+			{
+				std::string hl = hay;
+				for (auto& ch : hl) ch = (char)std::tolower((unsigned char)ch);
+				return hl.find(ql) != std::string::npos;
+			};
+			bool anyLocal = false;
+			for (const auto& c : m_Regions.All())
+				if (contains(c.Name)) { anyLocal = true; break; }
+			if (!anyLocal)
+				for (const auto& e : m_Events.All())
+					if (contains(e.Name)) { anyLocal = true; break; }
+			if (!anyLocal)
+				for (const auto& c : m_Cities.All())
+					if (contains(c.Name)) { anyLocal = true; break; }
+			if (!anyLocal)
+				for (const auto& p : m_People.All())
+					if (contains(p.Name) || contains(p.AlternateName)) { anyLocal = true; break; }
+
+			if (!anyLocal)
+			{
+				m_SearchWeb = true;   // sticky + visible in the checkbox
+				m_SearchStatus = T("no local matches - searching the web...");
+				RunRemoteSearch(m_SearchBuffer);
+			}
+		}
+
+		if (!m_SearchStatus.empty())
+			ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.4f, 1.0f), "%s", m_SearchStatus.c_str());
 
 		// Compute matches (case-insensitive substring across many fields).
 		const std::string q = [&]()
@@ -1521,9 +1720,9 @@ namespace HistoricalMap {
 			return h.find(q) != std::string::npos;
 		};
 
-		if (!q.empty())
+		if (!q.empty() && m_SearchLocal)
 		{
-			ImGui::Text(T("Matches:"));
+			ImGui::Text(T("Matches (local):"));
 			if (ImGui::BeginChild("##matches", ImVec2(0.0f, 130.0f), true))
 			{
 				int shown = 0;
@@ -1565,9 +1764,17 @@ namespace HistoricalMap {
 						std::snprintf(lbl, sizeof(lbl), "%s  [city]##m%d", LD(city.Name).c_str(), shown);
 						if (ImGui::Selectable(lbl))
 						{
+							m_Selected.reset(); m_SelectedPersonName.clear(); m_SelectedEventIndex = -1;
+							m_SelectedHitName.clear();
+							m_AnalysisSelected = false;   // M108
 							m_SelectedCityName = city.Name;
 							m_LastClickLatLon  = city.Location;
 							m_HasLastClick     = true;
+							m_SelectedCountryName.clear();
+							if (!city.Country.empty() && m_Countries.Find(city.Country))
+								m_SelectedCountryName = city.Country;
+							else if (const Country* co = m_Countries.Nearest(city.Location, 16.0f))
+								m_SelectedCountryName = co->Name;
 							// Fly camera in.
 							m_OrbitCamera.SetTargetYaw(city.Location.Longitude);
 							m_OrbitCamera.SetTargetPitch(glm::clamp(city.Location.Latitude, -75.0f, 75.0f));
@@ -1590,6 +1797,10 @@ namespace HistoricalMap {
 							shown);
 						if (ImGui::Selectable(lbl))
 						{
+							m_Selected.reset(); m_SelectedCityName.clear();
+							m_SelectedCountryName.clear(); m_SelectedEventIndex = -1;
+							m_SelectedHitName.clear();
+							m_AnalysisSelected = false;   // M108
 							m_SelectedPersonName = pr.Name;
 							m_Year = (pr.BirthYear + pr.DeathYear) / 2;
 							m_OrbitCamera.SetTargetYaw(pr.BirthPlace.Longitude);
@@ -1604,6 +1815,10 @@ namespace HistoricalMap {
 			ImGui::EndChild();
 		}
 
+		// Remote channels render below the local ones, clearly separated so you
+		// always know which source you're looking at.
+		DrawRemoteResults();
+
 		ImGui::Separator();
 
 		ImGui::Text(T("Year"));
@@ -1612,6 +1827,12 @@ namespace HistoricalMap {
 		if (ImGui::SmallButton("-100")) m_Year = std::max(m_YearMin, m_Year - 100);
 		ImGui::SameLine();
 		if (ImGui::SmallButton("+100")) m_Year = std::min(m_YearMax, m_Year + 100);
+
+		// Scrubbing back past the selected city's founding must release it (M99),
+		// otherwise the Info window keeps describing a city that doesn't exist yet.
+		if (const City* sel = m_Cities.Find(m_SelectedCityName))
+			if (!sel->ExistsAt(m_Year))
+				m_SelectedCityName.clear();
 
 		// Timeline ribbon — every event as a tick; drag to scrub time.
 		DrawTimelineRibbon();
@@ -1665,6 +1886,10 @@ namespace HistoricalMap {
 				}
 			}
 			ImGui::Checkbox(T("City labels"), &m_ShowCityLabels);
+			ImGui::SameLine();
+			ImGui::Checkbox(T("Country labels"), &m_ShowCountryLabels);
+			ImGui::SameLine();
+			ImGui::Checkbox(T("Province labels"), &m_ShowAdminLabels);
 			if (m_CloudTexture)
 			{
 				ImGui::SameLine();
@@ -1705,34 +1930,278 @@ namespace HistoricalMap {
 		// clicked it on the map). Useful when the polygon is too small or
 		// off-screen to hit by mouse.
 		const auto active = m_Regions.ActiveAt(m_Year);
-		ImGui::Text(T("Active civilizations: %zu"), active.size());
-		if (ImGui::BeginChild("##active", ImVec2(0.0f, 160.0f), true))
+		if (ImGui::BeginTabBar("##cvtabs"))
 		{
-			for (const auto& a : active)
+			// --- Civilizations at the current year -------------------------
+			if (ImGui::BeginTabItem(T("Civilizations")))
 			{
-				const Civilization& c = *a.Civ;
-				const RegionSnapshot& s = *a.Snap;
-				const bool isSel = m_Selected.has_value() && m_Selected->Civ.Name == c.Name;
-				// Color swatch matches the map outline.
-				const glm::vec3 col = ColorForCiv(c.Name);
-				ImGui::ColorButton(("##bullet_" + c.Name).c_str(),
-					ImVec4(col.r, col.g, col.b, 1.0f),
-					ImGuiColorEditFlags_NoTooltip | ImGuiColorEditFlags_NoBorder,
-					ImVec2(10, 10));
-				ImGui::SameLine();
-				char label[160];
-				std::snprintf(label, sizeof(label), "%s  (%s)##sel_%s",
-					LD(c.Name).c_str(), FormatYearRange(s.StartYear, s.EndYear).c_str(), c.Name.c_str());
-				if (ImGui::Selectable(label, isSel))
+				ImGui::Text(T("Active: %zu"), active.size());
+				if (ImGui::BeginChild("##active", ImVec2(0.0f, 150.0f), true))
 				{
-					NavigateTo(c, m_Year);
-					(void)s;                      // snapshot is implicit in m_Year
-					CancelFetch();
-			CancelAIBriefing();
+					for (const auto& a : active)
+					{
+						const Civilization& c = *a.Civ;
+						const RegionSnapshot& s = *a.Snap;
+						const bool isSel = m_Selected.has_value() && m_Selected->Civ.Name == c.Name;
+						const glm::vec3 col = ColorForCiv(c.Name);
+						ImGui::ColorButton(("##bullet_" + c.Name).c_str(),
+							ImVec4(col.r, col.g, col.b, 1.0f),
+							ImGuiColorEditFlags_NoTooltip | ImGuiColorEditFlags_NoBorder,
+							ImVec2(10, 10));
+						ImGui::SameLine();
+						char label[160];
+						std::snprintf(label, sizeof(label), "%s  (%s)##sel_%s",
+							LD(c.Name).c_str(), FormatYearRange(s.StartYear, s.EndYear).c_str(), c.Name.c_str());
+						if (ImGui::Selectable(label, isSel))
+						{
+							NavigateTo(c, m_Year);
+							(void)s;
+							CancelFetch();
+							CancelAIBriefing();
+						}
+					}
 				}
+				ImGui::EndChild();
+				ImGui::EndTabItem();
 			}
+
+			// --- Cities present at the current year ------------------------
+			if (ImGui::BeginTabItem(T("Cities")))
+			{
+				// When a civilization is selected, list the cities that belong to
+				// it AT THE CURRENT YEAR — a dynamic snapshot, so dragging the
+				// timeline refreshes the list (M98). A city counts if the civ's
+				// polygon contains it, OR its country name matches the civ, OR a
+				// city keyword names the civ. Clear drops the filter → all cities.
+				const Civilization*   selCiv  = m_Selected.has_value() ? &m_Selected->Civ : nullptr;
+				const RegionSnapshot* selSnap = selCiv ? selCiv->SnapshotAt(m_Year) : nullptr;
+				if (selCiv)
+				{
+					ImGui::TextWrapped(T("In %s"), LD(selCiv->Name).c_str());
+					ImGui::SameLine();
+					if (ImGui::SmallButton(T("Clear##cityfilter")))
+					{
+						m_Selected.reset();
+						selCiv  = nullptr;   // M105: the LookupResult they pointed
+						selSnap = nullptr;   // into died with m_Selected — don't dangle
+						CancelFetch();
+						CancelAIBriefing();
+					}
+					if (selCiv && !selSnap)
+						ImGui::TextDisabled(T("(not present at year %d)"), m_Year);
+				}
+
+				auto cityInCiv = [&](const City& c) -> bool {
+					if (!selCiv) return true;
+					if (!selSnap) return false;   // polity absent this year → no cities
+					if (selSnap->ContainsPoint(c.Location)) return true;
+					if (!c.Country.empty() && c.Country == selCiv->Name) return true;
+					for (const auto& kw : c.Keywords)
+						if (kw == selCiv->Name) return true;
+					return false;
+				};
+
+				// The year gate is UNCONDITIONAL (M99). Previously it only ran inside
+				// cityInCiv, so with no civilization selected every city passed and
+				// dragging the timeline changed nothing.
+				std::vector<const City*> here;
+				int notYetFounded = 0;
+				for (const auto& c : m_Cities.All())
+				{
+					if (!c.ExistsAt(m_Year)) { ++notYetFounded; continue; }
+					if (cityInCiv(c)) here.push_back(&c);
+				}
+				std::sort(here.begin(), here.end(),
+					[](const City* a, const City* b){ return a->Population > b->Population; });
+
+				ImGui::Text(T("Cities: %zu"), here.size());
+				ImGui::SameLine();
+				ImGui::TextDisabled(T("(year %d)"), m_Year);
+				if (notYetFounded > 0)
+					ImGui::TextDisabled(T("%d not founded yet at this year"), notYetFounded);
+				if (!selCiv)
+					ImGui::TextDisabled(T("(select a civilization to also filter by polity)"));
+				if (ImGui::BeginChild("##citylist", ImVec2(0.0f, 150.0f), true))
+				{
+					for (const City* c : here)
+					{
+						const bool isSel = (m_SelectedCityName == c->Name);
+						std::string label = LD(c->Name);
+						if (!c->Country.empty()) label += "  -  " + LD(c->Country);
+						if (c->Capital) label += "  *";
+						label += "##cty_" + c->Name;
+						if (ImGui::Selectable(label.c_str(), isSel))
+						{
+							// Keep the civilization filter active (you're browsing
+							// its cities); just point the detail windows at this
+							// city and clear the other point selections.
+							m_SelectedPersonName.clear();
+							m_SelectedEventIndex = -1;
+							m_SelectedHitName.clear();
+							m_AnalysisSelected = false;   // M108
+							m_SelectedCityName  = c->Name;
+							m_LastClickLatLon   = c->Location;
+							m_HasLastClick      = true;
+							m_PlaceAtClick      = false;
+							m_SelectedCountryName.clear();
+							if (!c->Country.empty() && m_Countries.Find(c->Country))
+								m_SelectedCountryName = c->Country;
+							else if (const Country* co = m_Countries.Nearest(c->Location, 16.0f))
+								m_SelectedCountryName = co->Name;
+							// Rotate the globe to center on the city.
+							m_OrbitCamera.SetTargetYaw(c->Location.Longitude);
+							m_OrbitCamera.SetTargetPitch(glm::clamp(c->Location.Latitude, -75.0f, 75.0f));
+							m_OrbitCamera.SetTargetDistance(150.0f);
+						}
+					}
+				}
+				ImGui::EndChild();
+				ImGui::EndTabItem();
+			}
+
+			// --- People alive at the current year (M105) --------------------
+			if (ImGui::BeginTabItem(T("People")))
+			{
+				const Civilization* selCiv = m_Selected.has_value() ? &m_Selected->Civ : nullptr;
+				if (selCiv)
+				{
+					ImGui::TextWrapped(T("In %s"), LD(selCiv->Name).c_str());
+					ImGui::SameLine();
+					if (ImGui::SmallButton(T("Clear##pplfilter")))
+					{
+						m_Selected.reset();
+						selCiv = nullptr;   // the LookupResult it pointed into is gone
+						CancelFetch();
+						CancelAIBriefing();
+					}
+				}
+
+				std::vector<const HistoricalPerson*> alive;
+				for (const auto& pr : m_People.All())
+				{
+					if (!pr.AliveAt(m_Year)) continue;
+					if (selCiv && !pr.CivName.empty() && pr.CivName != selCiv->Name) continue;
+					alive.push_back(&pr);
+				}
+				std::sort(alive.begin(), alive.end(),
+					[](const HistoricalPerson* a, const HistoricalPerson* b)
+					{ return a->BirthYear < b->BirthYear; });
+
+				ImGui::Text(T("Alive: %zu"), alive.size());
+				ImGui::SameLine();
+				ImGui::TextDisabled(T("(year %d)"), m_Year);
+				if (!selCiv)
+					ImGui::TextDisabled(T("(select a civilization to also filter by polity)"));
+				if (ImGui::BeginChild("##ppllist", ImVec2(0.0f, 150.0f), true))
+				{
+					for (const HistoricalPerson* pr : alive)
+					{
+						const bool isSel = (m_SelectedPersonName == pr->Name);
+						std::string lbl = pr->Name + "  (" + FormatYear(pr->BirthYear) +
+						                  " -- " + FormatYear(pr->DeathYear) + ")";
+						// M108: saved search/analysis results are marked, so a
+						// freshly grounded person is findable at a glance.
+						if (pr->Prov.Ingested) lbl += std::string("  ") + T("[new]");
+						lbl += "##ppl_" + pr->Name;
+						if (ImGui::Selectable(lbl.c_str(), isSel))
+						{
+							// Keep the civilization filter; point the biography
+							// window at this person and clear other selections.
+							m_SelectedCityName.clear();
+							m_SelectedEventIndex = -1;
+							m_SelectedHitName.clear();
+							m_AnalysisSelected = false;   // M108
+							m_SelectedPersonName = pr->Name;
+							m_LastClickLatLon    = pr->BirthPlace;
+							m_HasLastClick       = true;
+							m_PlaceAtClick       = false;
+							m_OrbitCamera.SetTargetYaw(pr->BirthPlace.Longitude);
+							m_OrbitCamera.SetTargetPitch(glm::clamp(pr->BirthPlace.Latitude, -75.0f, 75.0f));
+							m_OrbitCamera.SetTargetDistance(150.0f);
+						}
+					}
+					if (alive.empty()) ImGui::TextDisabled(T("(nobody in the databases is alive this year)"));
+				}
+				ImGui::EndChild();
+				ImGui::EndTabItem();
+			}
+
+			// --- Events near the current year (M105) ------------------------
+			if (ImGui::BeginTabItem(T("Events")))
+			{
+				const Civilization* selCiv = m_Selected.has_value() ? &m_Selected->Civ : nullptr;
+				if (selCiv)
+				{
+					ImGui::TextWrapped(T("In %s"), LD(selCiv->Name).c_str());
+					ImGui::SameLine();
+					if (ImGui::SmallButton(T("Clear##evtfilter")))
+					{
+						m_Selected.reset();
+						selCiv = nullptr;   // the LookupResult it pointed into is gone
+						CancelFetch();
+						CancelAIBriefing();
+					}
+				}
+
+				ImGui::PushItemWidth(-80.0f);
+				ImGui::SliderInt("##evttol", &m_ChronicleTol, 10, 500, T("+/- %d years"));
+				ImGui::PopItemWidth();
+
+				struct EvRef { int Index; const HistoricalEvent* Ev; };
+				std::vector<EvRef> nearEv;
+				const auto& all = m_Events.All();
+				for (int i = 0; i < (int)all.size(); ++i)
+				{
+					const auto& e = all[i];
+					if (std::abs(e.Year - m_Year) > m_ChronicleTol) continue;
+					if (selCiv && !e.CivName.empty() && e.CivName != selCiv->Name) continue;
+					nearEv.push_back({ i, &e });
+				}
+				std::sort(nearEv.begin(), nearEv.end(),
+					[&](const EvRef& a, const EvRef& b)
+					{
+						const int da = std::abs(a.Ev->Year - m_Year);
+						const int db = std::abs(b.Ev->Year - m_Year);
+						return da != db ? da < db : a.Ev->Year < b.Ev->Year;
+					});
+
+				ImGui::Text(T("Events: %zu"), nearEv.size());
+				ImGui::SameLine();
+				ImGui::TextDisabled(T("(year %d)"), m_Year);
+				if (ImGui::BeginChild("##evtlist", ImVec2(0.0f, 150.0f), true))
+				{
+					int shown = 0;
+					for (const EvRef& r : nearEv)
+					{
+						if (shown++ > 120) break;   // keep the frame cheap
+						const bool isSel = (m_SelectedEventIndex == r.Index);
+						std::string lbl = LD(r.Ev->Name) + "  (" + FormatYear(r.Ev->Year) + ")";
+						if (!r.Ev->Kind.empty()) lbl += "  [" + r.Ev->Kind + "]";
+						if (r.Ev->Current)       lbl += "  [live]";
+						// M108: saved search/analysis results are marked.
+						if (r.Ev->Prov.Ingested) lbl += std::string("  ") + T("[new]");
+						lbl += "##evt_" + std::to_string(r.Index);
+						if (ImGui::Selectable(lbl.c_str(), isSel))
+							SelectEvent(r.Index);
+					}
+					if (nearEv.empty()) ImGui::TextDisabled(T("(no events in this window - widen the year range)"));
+				}
+				ImGui::EndChild();
+				ImGui::EndTabItem();
+			}
+
+			// --- Analysis (M106): the current-affairs loop ------------------
+			// M108: an "Analyze" button elsewhere can pull this tab forward.
+			const ImGuiTabItemFlags anFlags =
+				m_FocusAnalysisTab ? ImGuiTabItemFlags_SetSelected : 0;
+			m_FocusAnalysisTab = false;
+			if (ImGui::BeginTabItem(T("Analysis"), nullptr, anFlags))
+			{
+				DrawAnalysisTab();
+				ImGui::EndTabItem();
+			}
+			ImGui::EndTabBar();
 		}
-		ImGui::EndChild();
 
 		if (m_HasLastClick)
 		{
@@ -1762,7 +2231,14 @@ namespace HistoricalMap {
 		ImGui::TextDisabled(T("(history: %zu)"), m_NavHistory.size());
 		ImGui::Separator();
 
-		if (m_Selected.has_value())
+		if (m_AnalysisSelected && m_AnalysisResult.Ok)
+		{
+			// M108: the current-affairs analysis is the active selection — its
+			// full result (countries, chains, people, related) renders here,
+			// where every other entity renders.
+			DrawAnalysisInfo();
+		}
+		else if (m_Selected.has_value())
 		{
 			const Civilization&   civ  = m_Selected->Civ;
 			const RegionSnapshot& snap = m_Selected->Snapshot;
@@ -2078,14 +2554,87 @@ namespace HistoricalMap {
 					break;
 			}
 		}
-		else if (m_HasLastClick)
+		else if (const SearchHit* wh = FindPinnedHit(m_SelectedHitName))
 		{
-			ImGui::TextWrapped(T("No civilization in the database matches this point at year %d."), m_Year);
+			// M101: a web/AI entity that has no local counterpart. It sits at the
+			// same level as a civilization in the fallback chain — it IS the
+			// highest available abstraction for this subject.
+			DrawWebHitInfo(*wh);
+		}
+		else if (!m_SelectedCountryName.empty() || !m_SelectedCityName.empty() || m_HasLastClick)
+		{
+			// M96/M97: no historical polity here — walk UP the abstraction
+			// hierarchy and show the highest available layer inline instead of an
+			// empty panel: civilization -> country -> city. (Only when there is a
+			// higher layer does the city stay in its own compact popup.)
+			const Country* co = m_Countries.Find(m_SelectedCountryName);
+			const City* fcity = nullptr;
+			for (const auto& c : m_Cities.All())
+				if (c.Name == m_SelectedCityName) { fcity = &c; break; }
+
+			if (co)
+			{
+				ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.35f, 0.86f, 0.80f, 1.0f));
+				ImGui::TextWrapped("%s", LD(co->Name).c_str());
+				ImGui::PopStyleColor();
+				ImGui::TextDisabled(T("Present-day country (no historical polity at year %d)"), m_Year);
+				DrawCountryFacts(*co);
+				ImGui::Separator();
+				if (ImGui::SmallButton(T("Open Wikipedia##fco")))
+					OpenUrl(WikipediaSearchUrl(co->Name));
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("Ask AI##fco")))
+					OpenAskAI(co->Name);
+				ImGui::SameLine();
+				bool inB = false;
+				for (const auto& b : m_Basket)
+					if (b.Kind == BasketKind::Cnt && b.Name == co->Name) { inB = true; break; }
+				if (inB) ImGui::TextDisabled(T("(in comparison)"));
+				else if (ImGui::SmallButton(T("Compare##fco")))
+					m_Basket.push_back({ BasketKind::Cnt, co->Name });
+			}
+			else if (fcity)
+			{
+				// City is the highest available layer — show it here in full.
+				ImGui::TextDisabled(T("Place (no country/polity data here)"));
+				ImGui::TextWrapped("%s", LD(fcity->Name).c_str());
+				if (fcity->FoundedYear != 0)
+					ImGui::TextDisabled(T("Founded %s"), FormatYear(fcity->FoundedYear).c_str());
+				if (!fcity->Description.empty())
+					DrawLinkedText(LD(fcity->Description), "fctydesc");
+				ImGui::Separator();
+				if (ImGui::SmallButton(T("Read here##fcty")))       OpenReader(fcity->Name);
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("Ask AI##fcty")))          OpenAskAI(fcity->Name);
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("Open Wikipedia##fcty")))  OpenUrl(WikipediaSearchUrl(fcity->Name));
+				if (ImGui::SmallButton(T("Street View##fcty")))
+					OpenUrl(StreetViewUrl(fcity->Location.Latitude, fcity->Location.Longitude));
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("Google Maps##fcty")))
+					OpenUrl(GoogleMapsUrl(fcity->Location.Latitude, fcity->Location.Longitude));
+				ImGui::SameLine();
+				bool inB = false;
+				for (const auto& b : m_Basket)
+					if (b.Kind == BasketKind::Cty && b.Name == fcity->Name) { inB = true; break; }
+				if (inB) ImGui::TextDisabled(T("(in comparison)"));
+				else if (ImGui::SmallButton(T("Compare##fcty")))
+					m_Basket.push_back({ BasketKind::Cty, fcity->Name });
+
+				// M102: if this city came from the ingest layer, let the user
+				// bless or drop it right here.
+				DrawProvenance(fcity->Prov, IngestFile::Cities, fcity->Name, "fcty");
+			}
+			else
+			{
+				ImGui::TextWrapped(T("No civilization, country or city matches this point at year %d."), m_Year);
+				ImGui::TextDisabled(T("(ocean or unclaimed territory)"));
+			}
 		}
 		else
 		{
-			ImGui::TextDisabled(T("Click a civilization on the map (or in the Active list)"));
-			ImGui::TextDisabled(T("to see its details."));
+			ImGui::TextDisabled(T("Click anywhere on the map to inspect it:"));
+			ImGui::TextDisabled(T("civilization -> country -> city, whichever applies."));
 		}
 
 		ImGui::End();   // end Information
@@ -2107,7 +2656,8 @@ namespace HistoricalMap {
 			if (m_Basket.empty())
 			{
 				ImGui::TextDisabled(T("Basket empty. Click 'Add to comparison' on a"));
-				ImGui::TextDisabled(T("civilization / event / city to add it here."));
+				ImGui::TextDisabled(T("civilization / country / city / person / event,"));
+				ImGui::TextDisabled(T("or on any web / AI search result."));
 			}
 			else
 			{
@@ -2137,14 +2687,24 @@ namespace HistoricalMap {
 				ImGui::Text(T("Type")); ImGui::NextColumn();
 				for (const auto& b : m_Basket)
 				{
-					const char* k = "?";
+					std::string k = "?";
 					switch (b.Kind)
 					{
 						case BasketKind::Civ: k = T("civilization"); break;
-						case BasketKind::Evt:        k = T("event");        break;
-						case BasketKind::Cty:         k = T("city");         break;
+						case BasketKind::Evt: k = T("event");        break;
+						case BasketKind::Cty: k = T("city");         break;
+						case BasketKind::Cnt: k = T("country");      break;
+						case BasketKind::Per: k = T("person");       break;
+						case BasketKind::Web:
+							// Show the classified kind AND the channel, e.g.
+							// "policy (wikipedia)" — provenance travels with it.
+							if (const SearchHit* h = FindPinnedHit(b.Name))
+								k = std::string(HitKindName(h->Kind)) + " (" + h->Provider + ")";
+							else
+								k = T("web");
+							break;
 					}
-					ImGui::Text("%s", k); ImGui::NextColumn();
+					ImGui::Text("%s", k.c_str()); ImGui::NextColumn();
 				}
 				ImGui::Separator();
 
@@ -2171,7 +2731,7 @@ namespace HistoricalMap {
 								break;
 							}
 					}
-					else
+					else if (b.Kind == BasketKind::Cty)
 					{
 						for (const auto& c : m_Cities.All())
 							if (c.Name == b.Name)
@@ -2182,6 +2742,23 @@ namespace HistoricalMap {
 									ImGui::TextWrapped(T("ancient / unknown"));
 								break;
 							}
+					}
+					else if (b.Kind == BasketKind::Cnt)
+						ImGui::TextWrapped(T("present day"));
+					else if (b.Kind == BasketKind::Per)
+					{
+						for (const auto& pr : m_People.All())
+							if (pr.Name == b.Name)
+							{
+								ImGui::TextWrapped("%s", FormatYearRange(pr.BirthYear, pr.DeathYear).c_str());
+								break;
+							}
+					}
+					else if (b.Kind == BasketKind::Web)
+					{
+						const SearchHit* h = FindPinnedHit(b.Name);
+						if (h && h->Year != INT_MIN) ImGui::TextWrapped("%s", FormatYear(h->Year).c_str());
+						else                         ImGui::TextDisabled(T("unknown"));
 					}
 					ImGui::NextColumn();
 				}
@@ -2202,10 +2779,34 @@ namespace HistoricalMap {
 						for (const auto& e : m_Events.All())
 							if (e.Name == b.Name) { desc = e.Description; break; }
 					}
-					else
+					else if (b.Kind == BasketKind::Cty)
 					{
 						for (const auto& c : m_Cities.All())
 							if (c.Name == b.Name) { desc = c.Description; break; }
+					}
+					else if (b.Kind == BasketKind::Cnt)
+					{
+						for (const auto& co : m_Countries.All())
+							if (co.Name == b.Name)
+							{
+								desc = co.Region + " - " + co.Government + " - " + co.Currency;
+								break;
+							}
+					}
+					else if (b.Kind == BasketKind::Per)
+					{
+						for (const auto& pr : m_People.All())
+							if (pr.Name == b.Name) { desc = pr.Description; break; }
+					}
+					else if (b.Kind == BasketKind::Web)
+					{
+						// Never run a web snippet through LD() — it is already in
+						// the source language and has no translation entry.
+						const SearchHit* h = FindPinnedHit(b.Name);
+						if (h) ImGui::TextWrapped("%s", h->Snippet.c_str());
+						else   ImGui::TextDisabled("--");
+						ImGui::NextColumn();
+						continue;
 					}
 					ImGui::TextWrapped("%s", LD(desc).c_str());
 					ImGui::NextColumn();
@@ -2226,6 +2827,27 @@ namespace HistoricalMap {
 					{
 						for (const auto& c : m_Cities.All())
 							if (c.Name == b.Name) { kws = c.Keywords; break; }
+					}
+					else if (b.Kind == BasketKind::Cnt)
+					{
+						for (const auto& co : m_Countries.All())
+							if (co.Name == b.Name) { kws = co.Languages; break; }
+					}
+					else if (b.Kind == BasketKind::Per)
+					{
+						for (const auto& pr : m_People.All())
+							if (pr.Name == b.Name) { kws = pr.Keywords; break; }
+					}
+					else if (b.Kind == BasketKind::Web)
+					{
+						// For a web hit the useful "keywords" are its provenance:
+						// which channel produced it, and whether it's on disk yet.
+						if (const SearchHit* h = FindPinnedHit(b.Name))
+						{
+							kws.push_back(std::string(T("source: ")) + h->Provider);
+							if (h->HasCoords) kws.push_back(T("located"));
+							kws.push_back(h->Saved ? T("saved") : T("unverified"));
+						}
 					}
 					if (kws.empty()) ImGui::TextDisabled("--");
 					else
@@ -2290,9 +2912,14 @@ namespace HistoricalMap {
 		}
 
 		// ============================================================
-		//  City info window (M21) — shown when a city is selected.
+		//  City info window (M21) — the city is the lowest abstraction, so it
+		//  only gets its own popup when a HIGHER layer (civilization or country)
+		//  is also selected. When the city is the top layer, it shows inline in
+		//  the Information panel instead (M97).
 		// ============================================================
-		if (!m_SelectedCityName.empty())
+		const bool cityHasUpper = m_Selected.has_value() ||
+		                          (m_Countries.Find(m_SelectedCountryName) != nullptr);
+		if (!m_SelectedCityName.empty() && cityHasUpper)
 		{
 			const City* city = nullptr;
 			for (const auto& c : m_Cities.All())
@@ -2353,6 +2980,10 @@ namespace HistoricalMap {
 				ImGui::End();
 			}
 		}
+
+		// (M96) The standalone "Country" popup was folded into the main
+		// Information panel — country facts now show there as the fallback layer
+		// when no historical polity is selected, so there's one place to look.
 
 		// ============================================================
 		//  Event window (M28) — event details + "most similar events".
@@ -2448,6 +3079,9 @@ namespace HistoricalMap {
 					m_Basket.push_back({ BasketKind::Evt, ev.Name });
 			}
 
+			// M102: ingested events (incl. policies) are editable here.
+			DrawProvenance(ev.Prov, IngestFile::Events, ev.Name, "ev");
+
 			// Most similar events across the whole globe + timeline.
 			ImGui::Separator();
 			ImGui::Text(T("Most similar events:"));
@@ -2502,6 +3136,65 @@ namespace HistoricalMap {
 			ImGui::SameLine();
 			if (ImGui::SmallButton(T("Open in browser##rd")))
 				OpenUrl(WikipediaSearchUrl(m_ReaderQuery));
+
+			// M103: read an article, then pull its entities onto the globe.
+			// Only meaningful once the text has actually arrived.
+			if (m_ReaderState == FetchState::Loaded && !m_ReaderResult.Text.empty())
+			{
+				ImGui::SameLine();
+				if (m_ExtractBusy)
+				{
+					ImGui::TextDisabled(T("extracting..."));
+					ImGui::SameLine();
+					if (ImGui::SmallButton(T("Stop##ex")) && m_Extractor)
+					{
+						m_Extractor->Stop();
+						m_ExtractBusy = false;
+					}
+				}
+				else if (ImGui::SmallButton(T("Extract entities##rd")))
+				{
+					ExtractFromReader();
+				}
+				if (ImGui::IsItemHovered())
+					ImGui::SetTooltip(T("Find the people, countries, policies and events\n"
+					                    "in this article. The model picks them; Wikidata\n"
+					                    "supplies every coordinate and date."));
+
+				// M107: annotate the article from DATA alone — its wikilinks and
+				// Wikidata claims. Entities light up in the text, colour-coded,
+				// click to navigate. No API key needed.
+				ImGui::SameLine();
+				if (m_AnnotateBusy)
+				{
+					ImGui::TextDisabled(T("annotating..."));
+					ImGui::SameLine();
+					if (ImGui::SmallButton(T("Stop##ann")) && m_WebGraph)
+					{
+						m_WebGraph->Stop();
+						m_AnnotateBusy = false;
+						m_AnnotateStatus.clear();
+					}
+				}
+				else if (m_AnnotatedTitle == m_ReaderResult.Title && !m_ReaderEntities.empty())
+				{
+					ImGui::TextDisabled(T("(%zu entities lit)"), m_ReaderEntities.size());
+				}
+				else if (ImGui::SmallButton(T("Annotate##rd")))
+				{
+					AnnotateReader();
+				}
+				if (ImGui::IsItemHovered())
+					ImGui::SetTooltip(T("Colour every entity this article links to, using\n"
+					                    "Wikipedia's own links + Wikidata types. Person =\n"
+					                    "purple, country = teal, event = gold, policy =\n"
+					                    "orange, city = cyan. Click one to navigate. No AI."));
+			}
+			if (!m_ExtractStatus.empty())
+				ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.95f, 1.0f), "%s", m_ExtractStatus.c_str());
+			if (!m_AnnotateStatus.empty())
+				ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.95f, 1.0f), "%s", m_AnnotateStatus.c_str());
+
 			ImGui::Separator();
 
 			switch (m_ReaderState)
@@ -2803,6 +3496,18 @@ namespace HistoricalMap {
 				ImGui::SameLine();
 				if (ImGui::SmallButton(T("Street View birthplace")))
 					OpenUrl(StreetViewUrl(p->BirthPlace.Latitude, p->BirthPlace.Longitude));
+				// M97: persons can go in the comparison basket too.
+				{
+					bool inB = false;
+					for (const auto& b : m_Basket)
+						if (b.Kind == BasketKind::Per && b.Name == p->Name) { inB = true; break; }
+					if (inB) ImGui::TextDisabled(T("In comparison basket"));
+					else if (ImGui::SmallButton(T("Add to comparison##bio")))
+						m_Basket.push_back({ BasketKind::Per, p->Name });
+				}
+
+				// M102: ingested people are editable here.
+				DrawProvenance(p->Prov, IngestFile::Persons, p->Name, "bio");
 
 				// Full timeline — each row is clickable and jumps the year slider.
 				ImGui::Separator();
@@ -2954,6 +3659,12 @@ namespace HistoricalMap {
 			ImGui::End();
 		}
 
+		// M102: the AI-key prompt, and the deferred ingest deletion. Both must
+		// run after every window has drawn — the modal so it layers on top, the
+		// removal so it never erases a record another window still references.
+		DrawAiKeyModal();
+		ApplyPendingRemove();
+
 		// Click-point placement is a one-frame directive (M51).
 		m_PlaceAtClick = false;
 
@@ -3031,9 +3742,12 @@ namespace HistoricalMap {
 				else                          m_ShowReader = false;
 			}
 			else if (m_ShowAskAI)                    m_ShowAskAI = false;
+			else if (m_AnalysisSelected)             m_AnalysisSelected = false;   // M108
 			else if (m_SelectedEventIndex >= 0)      m_SelectedEventIndex = -1;
+			else if (!m_SelectedHitName.empty())     m_SelectedHitName.clear();
 			else if (!m_SelectedPersonName.empty())  m_SelectedPersonName.clear();
 			else if (!m_SelectedCityName.empty())    m_SelectedCityName.clear();
+			else if (!m_SelectedCountryName.empty()) m_SelectedCountryName.clear();
 			else if (m_ShowNotes)                    m_ShowNotes = false;
 			else if (m_ShowChronicle)                m_ShowChronicle = false;
 			else if (m_ShowComparison)               m_ShowComparison = false;
@@ -3115,6 +3829,12 @@ namespace HistoricalMap {
 		// auto-play keeps advancing the year under the user and it looks like
 		// the click "jumped" the timeline. Stop playback on any inspect-click.
 		m_Playing = false;
+		// M97: a fresh click refreshes EVERY info window (except the Reader), so
+		// nothing stale lingers. Clear the event/biography popups here; the
+		// civ/city/country/person selections are recomputed just below.
+		m_SelectedEventIndex = -1;
+		m_SelectedHitName.clear();   // M101: drop any web entity too
+		m_AnalysisSelected = false;   // M108: analysis yields the window
 		m_Selected     = m_Regions.Lookup(m_LastClickLatLon, m_Year);
 		// Spatial popup (M51): remember where on screen the user clicked so
 		// the info windows can cascade from that exact point.
@@ -3122,10 +3842,19 @@ namespace HistoricalMap {
 		m_ClickScreenY = Hazel::Input::GetMouseY();
 		m_PlaceAtClick = true;
 		// Nearest city within 6° of the click (a "pin snap").
-		if (const City* c = m_Cities.Nearest(m_LastClickLatLon, 6.0f))
-			m_SelectedCityName = c->Name;
-		else
-			m_SelectedCityName.clear();
+		const City* nearCity = m_Cities.NearestAt(m_LastClickLatLon, m_Year, 6.0f);
+		m_SelectedCityName = nearCity ? nearCity->Name : std::string();
+		// Present-day country (M98 fix): PREFER the clicked city's own country
+		// field — exact and correct. Country *centroids* are too coarse for
+		// nearest-match (e.g. Beijing sits closer to North Korea's centroid than
+		// to China's interior centroid). Only fall back to nearest-centroid when
+		// no city was hit.
+		m_SelectedCountryName.clear();
+		if (nearCity && !nearCity->Country.empty() &&
+		    m_Countries.Find(nearCity->Country))
+			m_SelectedCountryName = nearCity->Country;
+		else if (const Country* co = m_Countries.Nearest(m_LastClickLatLon, 16.0f))
+			m_SelectedCountryName = co->Name;
 		// Nearest person within 4° whose lifetime includes the current year.
 		m_SelectedPersonName.clear();
 		if (const HistoricalPerson* pr = m_People.Nearest(m_LastClickLatLon, 4.0f))
@@ -3482,6 +4211,1633 @@ namespace HistoricalMap {
 		if (ec) { std::filesystem::remove(path, ec); std::filesystem::rename(tmp, path, ec); }
 	}
 
+	// ======================= M100: the live-search channel ===================
+
+	void HistoricalMapLayer::RunRemoteSearch(const std::string& query)
+	{
+		if (!m_SearchHub || query.empty()) return;
+
+		int channels = 0;
+		if (m_SearchWeb) channels |= Channel_Web;
+		if (m_SearchAi)  channels |= Channel_Ai;
+		if (channels == 0) return;
+
+		m_SearchBusy      = true;
+		m_SearchStatus.clear();
+		m_RemoteHits.clear();
+		m_SearchLastQuery = query;
+
+		const bool autoSave = m_SearchAutoSave;
+		const bool google   = m_SearchUseGoogle;
+
+		m_SearchHub->QueryAsync(query, channels, google,
+			[this, autoSave](SearchResults r)
+			{
+				m_SearchBusy = false;
+				m_RemoteHits = std::move(r.Hits);
+
+				// Surface each channel's failure independently — Wikipedia being
+				// down should not read as "the AI failed".
+				std::string status;
+				if (!r.WebError.empty()) status += r.WebError;
+				if (!r.AiError.empty())
+				{
+					if (!status.empty()) status += "  |  ";
+					status += r.AiError;
+				}
+				m_SearchStatus = status;
+
+				if (m_RemoteHits.empty()) return;
+
+				// M104: any AI row must be grounded before it can be stored — its
+				// coordinates are the model's invention until Wikidata confirms
+				// them. Web rows carry real coordinates, so they can go straight
+				// to disk; we still ground them when we're grounding anyway,
+				// because P31 gives a better type than our regex ever will.
+				// M109: web rows need grounding BEFORE an auto-save too. The
+				// regex classifier is conservative — anything it can't read
+				// stays Article, and Article is not persistable, so "Save to
+				// disk" was silently saving nothing. Wikidata P31 gives every
+				// row its real type (and P625 real coordinates) first.
+				bool hasAi = false;
+				for (const auto& h : m_RemoteHits) if (h.FromAi()) { hasAi = true; break; }
+
+				if (hasAi || autoSave)
+					GroundRemoteHits(autoSave);   // saves inside, once grounded
+			});
+	}
+
+	// M104: one place that writes remote hits to disk and merges them live.
+	void HistoricalMapLayer::SaveRemoteHits()
+	{
+		// M108: through the dedup / conflict gate — known-consistent records
+		// are marked, conflicting ones refused and reported.
+		const SaveOutcome o = SaveHitsChecked(m_RemoteHits);
+		if (!o.Any()) return;
+		if (!m_SearchStatus.empty()) m_SearchStatus += "  |  ";
+		m_SearchStatus += SaveOutcomeText(o);
+	}
+
+	// M104: the shared processing funnel. Whatever the channel — Wikipedia,
+	// Google or the model — the rows get their type, coordinates and date from
+	// Wikidata before they are allowed anywhere near the databases.
+	void HistoricalMapLayer::GroundRemoteHits(bool thenSave)
+	{
+		if (!m_Extractor || m_RemoteHits.empty() || m_GroundBusy) return;
+
+		m_GroundBusy = true;
+		m_SearchStatus = T("grounding against Wikidata...");
+
+		// Grounding rewrites a hit's title to Wikidata's canonical one, so the
+		// pinned copies and the Info-window selection can no longer be found by
+		// name afterwards. Snapshot the old titles and remap by INDEX — the
+		// grounder preserves order and length.
+		std::vector<std::string> oldTitles;
+		oldTitles.reserve(m_RemoteHits.size());
+		for (const auto& h : m_RemoteHits) oldTitles.push_back(h.Title);
+
+		m_Extractor->GroundAsync(m_RemoteHits,
+			[this, thenSave, oldTitles](std::vector<SearchHit> hits)
+			{
+				m_GroundBusy = false;
+
+				// Remap pinned hits + the current selection onto the new titles.
+				for (size_t i = 0; i < hits.size() && i < oldTitles.size(); ++i)
+				{
+					const std::string& oldT = oldTitles[i];
+					const std::string& newT = hits[i].Title;
+					for (auto& p : m_PinnedHits)
+						if (p.Title == oldT) p = hits[i];
+					for (auto& b : m_Basket)
+						if (b.Kind == BasketKind::Web && b.Name == oldT) b.Name = newT;
+					if (m_SelectedHitName == oldT) m_SelectedHitName = newT;
+				}
+
+				m_RemoteHits = std::move(hits);
+
+				int grounded = 0, placeable = 0, dropped = 0;
+				for (const auto& h : m_RemoteHits)
+				{
+					if (h.Grounded)     ++grounded;
+					if (h.Persistable()) ++placeable;
+					// An AI row that lost its coordinates told us something useful:
+					// the model named a place that isn't in Wikidata.
+					if (h.FromAi() && !h.HasCoords) ++dropped;
+				}
+
+				char msg[224];
+				std::snprintf(msg, sizeof(msg),
+					T("grounded %d/%zu, %d placeable"),
+					grounded, m_RemoteHits.size(), placeable);
+				m_SearchStatus = msg;
+				if (dropped > 0)
+				{
+					m_SearchStatus += "  |  " + std::to_string(dropped) +
+					                  T(" AI row(s) had no real coordinates - discarded");
+				}
+
+				// (pinned hits + basket + selection were remapped above, by index)
+				// M105: also honour a Save-to-disk tick that happened while this
+				// grounding pass was already in flight.
+				if (thenSave || m_SearchAutoSave) SaveRemoteHits();
+			});
+	}
+
+	const SearchHit* HistoricalMapLayer::FindPinnedHit(const std::string& name) const
+	{
+		if (name.empty()) return nullptr;
+		for (const auto& h : m_PinnedHits)
+			if (h.Title == name) return &h;
+		return nullptr;
+	}
+
+	void HistoricalMapLayer::PinHit(const SearchHit& h)
+	{
+		for (auto& p : m_PinnedHits)
+			if (p.Title == h.Title) { p = h; return; }   // refresh in place
+		m_PinnedHits.push_back(h);
+	}
+
+	void HistoricalMapLayer::NavigateToHit(const SearchHit& h)
+	{
+		// Point every info window at this hit. A remote hit that names a real
+		// local entity hands off to the curated record — the on-disk data is
+		// richer and hand-checked, so it always wins. Otherwise the hit itself
+		// becomes the subject of the Information window.
+		m_Selected.reset();
+		m_SelectedPersonName.clear();
+		m_SelectedCityName.clear();
+		m_SelectedCountryName.clear();
+		m_SelectedHitName.clear();
+		m_SelectedEventIndex = -1;
+		m_AnalysisSelected   = false;   // M108: clicking a node shows the node
+
+		bool resolvedLocally = false;
+
+		if (h.Kind == HitKind::City && m_Cities.Find(h.Title))
+		{
+			m_SelectedCityName = h.Title;
+			resolvedLocally = true;
+		}
+		else if (h.Kind == HitKind::Country && m_Countries.Find(h.Title))
+		{
+			m_SelectedCountryName = h.Title;
+			resolvedLocally = true;
+		}
+		else if (h.Kind == HitKind::Person)
+		{
+			for (const auto& p : m_People.All())
+				if (p.Name == h.Title) { m_SelectedPersonName = p.Name; resolvedLocally = true; break; }
+		}
+		else if (h.Kind == HitKind::Event || h.Kind == HitKind::Policy)
+		{
+			const int idx = FindEventIndex(h.Title, h.Year == INT_MIN ? 0 : h.Year);
+			if (idx >= 0) { SelectEvent(idx); resolvedLocally = true; }
+		}
+		else if (h.Kind == HitKind::Region)
+		{
+			for (const auto& c : m_Regions.All())
+				if (c.Name == h.Title) { NavigateTo(c, m_Year); resolvedLocally = true; break; }
+		}
+
+		if (!resolvedLocally)
+		{
+			// Keep a copy: the next query wipes m_RemoteHits out from under us.
+			PinHit(h);
+			m_SelectedHitName = h.Title;
+		}
+
+		if (h.Year != INT_MIN)
+			m_Year = glm::clamp(h.Year, m_YearMin, m_YearMax);
+
+		if (h.HasCoords)
+		{
+			m_LastClickLatLon = LatLon{ h.Lat, h.Lon };
+			m_HasLastClick    = true;
+			m_PlaceAtClick    = false;
+			m_OrbitCamera.SetTargetYaw(h.Lon);
+			m_OrbitCamera.SetTargetPitch(glm::clamp(h.Lat, -75.0f, 75.0f));
+			m_OrbitCamera.SetTargetDistance(150.0f);
+		}
+	}
+
+	// ============ M102: provenance badge + per-record edit permission ========
+	//
+	// Curated records draw nothing here and expose no controls: the app has no
+	// code path that can modify assets/data/*.geojson. Ingested records get a
+	// coloured stamp and two actions — bless it, or drop it. Both rewrite only
+	// the ingest file the record came from.
+	// Rebuild the LLM-backed clients after the key changes. All three hold a copy
+	// of AiConfig taken at construction, so a new key means new objects. Stop()
+	// the old ones first — they may have a request in flight.
+	void HistoricalMapLayer::ReloadAiClients()
+	{
+		if (m_LlmAsk)    m_LlmAsk->Stop();
+		if (m_SearchHub) m_SearchHub->Stop();
+		if (m_Extractor) m_Extractor->Stop();
+		if (m_Analysis)  m_Analysis->Stop();
+
+		AiConfig cfg = LoadAiConfig();
+		m_LlmAsk    = Hazel::CreateScope<LlmAskClient>(cfg);
+		m_SearchHub = Hazel::CreateScope<SearchHub>(cfg);
+		m_Extractor = Hazel::CreateScope<EntityExtractor>(cfg);
+		m_Analysis  = Hazel::CreateScope<EventAnalysis>(cfg);
+		HZ_INFO("AI clients reloaded (configured: {}).", cfg.Ok());
+	}
+
+	// M103: hand the article now open in the Reader to the extractor. Results
+	// join the normal remote-hit list, so they inherit Read / Compare / Save and
+	// land in the ingest layer as unverified — exactly like a search result.
+	void HistoricalMapLayer::ExtractFromReader()
+	{
+		if (!m_Extractor || m_ReaderState != FetchState::Loaded || m_ReaderResult.Text.empty())
+			return;
+		if (!m_Extractor->Available())
+		{
+			m_AiKeyModalBuf[0] = '\0';
+			m_ShowAiKeyModal   = true;   // same prompt as the AI search channel
+			return;
+		}
+
+		m_ExtractBusy = true;
+		m_ExtractStatus.clear();
+		const bool autoSave = m_SearchAutoSave;
+
+		m_Extractor->ExtractAsync(m_ReaderResult.Title, m_ReaderResult.Text,
+			[this, autoSave](ExtractResult r)
+			{
+				m_ExtractBusy = false;
+				if (!r.Ok)
+				{
+					m_ExtractStatus = r.Error;
+					return;
+				}
+
+				// Show them where the user already looks for remote results.
+				m_RemoteHits = std::move(r.Hits);
+				m_SearchLastQuery = r.Article;
+
+				int placeable = 0;
+				for (const auto& h : m_RemoteHits) if (h.Persistable()) ++placeable;
+
+				char msg[192];
+				std::snprintf(msg, sizeof(msg),
+					T("%zu entities from '%s' (%d placeable)"),
+					m_RemoteHits.size(), r.Article.c_str(), placeable);
+				m_ExtractStatus = msg;
+
+				if (autoSave && placeable > 0)
+				{
+					const SaveOutcome o = SaveHitsChecked(m_RemoteHits);   // M108
+					if (o.Any())
+						m_ExtractStatus += "  |  " + SaveOutcomeText(o);
+				}
+			});
+	}
+
+	// ======================= M106: the analysis loop =========================
+	//
+	// One affair in, two structures out: the countries involved now (with the
+	// model's judgement of role + strength) and, per country, the historical
+	// cause-and-effect chain that led it in. Every node has been through the
+	// M104 Wikidata funnel, so every node can be saved, compared, read — and
+	// fed back in as the next topic. That feedback is the loop: with Save to
+	// disk ticked, each analysis grows the on-disk knowledge graph that the
+	// local channel of the NEXT search/analysis draws on.
+
+	void HistoricalMapLayer::RunAnalysis(const std::string& topic)
+	{
+		if (!m_Analysis || topic.empty() || m_AnalysisBusy) return;
+		if (!m_Analysis->Available())
+		{
+			m_AiKeyModalBuf[0] = '\0';
+			m_ShowAiKeyModal   = true;   // same prompt as the AI search channel
+			return;
+		}
+
+		// Snapshot the country locations on the MAIN thread — the worker never
+		// touches the live databases.
+		std::vector<std::pair<std::string, LatLon>> hints;
+		hints.reserve(m_Countries.All().size());
+		for (const auto& c : m_Countries.All())
+			hints.emplace_back(c.Name, c.Location);
+
+		const uint64_t gen = ++m_AnalysisGen;   // stale callbacks no-op
+		m_AnalysisBusy     = true;
+		m_AnalysisStatus   = T("fetching the article, then judging involvement...");
+		m_ChainQueue.clear();
+		m_ChainCountryIdx  = -1;
+		m_AnalysisChainSel = -1;
+
+		m_Analysis->AnalyzeAsync(topic, std::move(hints),
+			[this, gen](AnalysisResult r)
+			{
+				if (gen != m_AnalysisGen) return;   // a newer analysis superseded us
+				m_AnalysisBusy = false;
+				if (!r.Ok)
+				{
+					m_AnalysisStatus = r.Error;
+					return;
+				}
+				m_AnalysisResult = std::move(r);
+
+				char msg[192];
+				std::snprintf(msg, sizeof(msg), T("%zu countries, %zu people, %zu related"),
+					m_AnalysisResult.Countries.size(),
+					m_AnalysisResult.People.size(),
+					m_AnalysisResult.Related.size());
+				m_AnalysisStatus = msg;
+				SelectAnalysis();   // M108: results open in the Information window
+
+				// Fly to the affair; pull back far enough to see the arcs.
+				if (m_AnalysisResult.HasEpicenter)
+				{
+					m_OrbitCamera.SetTargetYaw(m_AnalysisResult.Epicenter.Longitude);
+					m_OrbitCamera.SetTargetPitch(glm::clamp(m_AnalysisResult.Epicenter.Latitude, -75.0f, 75.0f));
+					m_OrbitCamera.SetTargetDistance(260.0f);
+				}
+				if (m_AnalysisResult.Year != INT_MIN)
+					m_Year = glm::clamp(m_AnalysisResult.Year, m_YearMin, m_YearMax);
+
+				// The loop, first turn: persist the horizontal pass immediately
+				// when Save to disk is on.
+				if (m_SearchAutoSave)
+				{
+					SaveOutcome o = SaveHitsChecked(m_AnalysisResult.People);   // M108
+					const SaveOutcome o2 = SaveHitsChecked(m_AnalysisResult.Related);
+					o.Written += o2.Written; o.Existed += o2.Existed; o.Conflicts += o2.Conflicts;
+					if (o.Any())
+						m_AnalysisStatus += "  |  " + SaveOutcomeText(o);
+				}
+			});
+	}
+
+	void HistoricalMapLayer::RunChainFor(int countryIdx)
+	{
+		if (!m_Analysis || m_AnalysisBusy || !m_AnalysisResult.Ok) return;
+		if (countryIdx < 0 || countryIdx >= (int)m_AnalysisResult.Countries.size()) return;
+		// Per-country chains are a judgement call — the knowledge graph has no
+		// "country X's path into affair Y" edge — so they need the LLM even
+		// when the analysis itself came from the data pipeline (M107).
+		if (!m_Analysis->Available())
+		{
+			m_AiKeyModalBuf[0] = '\0';
+			m_ShowAiKeyModal   = true;
+			m_ChainQueue.clear();
+			return;
+		}
+
+		const uint64_t gen = m_AnalysisGen;   // chains belong to THIS analysis
+		m_AnalysisBusy     = true;
+		m_ChainCountryIdx  = countryIdx;
+		m_AnalysisStatus   = std::string(T("tracing history: ")) +
+		                     m_AnalysisResult.Countries[countryIdx].Name;
+
+		m_Analysis->ChainAsync(m_AnalysisResult.Topic,
+			m_AnalysisResult.Countries[countryIdx].Name,
+			m_AnalysisResult.Summary,
+			[this, gen](ChainResult r)
+			{
+				if (gen != m_AnalysisGen) return;   // analysis changed under us
+				m_AnalysisBusy = false;
+				const int idx  = m_ChainCountryIdx;
+				m_ChainCountryIdx = -1;
+				if (idx < 0 || idx >= (int)m_AnalysisResult.Countries.size()) return;
+
+				AnalysisCountry& c = m_AnalysisResult.Countries[idx];
+				c.ChainDone  = true;
+				c.ChainError = r.Ok ? std::string() : r.Error;
+				if (r.Ok)
+				{
+					c.Chain = std::move(r.Nodes);
+					m_AnalysisChainSel = idx;   // show the fresh chain on the globe
+
+					char msg[160];
+					std::snprintf(msg, sizeof(msg), T("%s: %zu chain node(s)"),
+						c.Name.c_str(), c.Chain.size());
+					m_AnalysisStatus = msg;
+
+					// The loop, second turn: chain nodes are grounded hits too.
+					if (m_SearchAutoSave)
+					{
+						std::vector<SearchHit> hits;
+						hits.reserve(c.Chain.size());
+						for (const auto& n : c.Chain) hits.push_back(n.Hit);
+						const SaveOutcome o = SaveHitsChecked(hits);   // M108
+						for (size_t i = 0; i < hits.size() && i < c.Chain.size(); ++i)
+							c.Chain[i].Hit.Saved = hits[i].Saved;
+						if (o.Any())
+							m_AnalysisStatus += "  |  " + SaveOutcomeText(o);
+					}
+				}
+				else
+				{
+					m_AnalysisStatus = r.Error;
+				}
+
+				PumpChainQueue();   // "Trace all" continues with the next country
+			});
+	}
+
+	void HistoricalMapLayer::PumpChainQueue()
+	{
+		while (!m_ChainQueue.empty())
+		{
+			const int next = m_ChainQueue.front();
+			m_ChainQueue.erase(m_ChainQueue.begin());
+			if (next < 0 || next >= (int)m_AnalysisResult.Countries.size()) continue;
+			if (m_AnalysisResult.Countries[next].ChainDone) continue;
+			RunChainFor(next);
+			return;   // one at a time; the callback pumps again
+		}
+	}
+
+	// ================= M108: dedup / conflict gate before every save =========
+
+	// Is this hit already in the live databases (curated or ingested), and if
+	// so, does it AGREE with what we have? Name is the identity key (same rule
+	// the ingest layer and the loaders use); agreement is judged on year
+	// (±2 — sources disagree about exact dates) and position (±0.75°).
+	HistoricalMapLayer::DedupVerdict HistoricalMapLayer::CheckExisting(const SearchHit& h) const
+	{
+		auto nearDeg = [](float a, float b) { return std::fabs(a - b) <= 0.75f; };
+
+		switch (h.Kind)
+		{
+			case HitKind::City:
+				for (const auto& c : m_Cities.All())
+				{
+					if (c.Name != h.Title) continue;
+					const bool posOk = !h.HasCoords ||
+						(nearDeg(c.Location.Latitude, h.Lat) && nearDeg(c.Location.Longitude, h.Lon));
+					return posOk ? DedupVerdict::Exists : DedupVerdict::Conflict;
+				}
+				return DedupVerdict::New;
+
+			case HitKind::Event:
+			case HitKind::Policy:
+				for (const auto& e : m_Events.All())
+				{
+					if (e.Name != h.Title) continue;
+					const bool yearOk = (h.Year == INT_MIN) || (e.Year == 0) ||
+						std::abs(e.Year - h.Year) <= 2;
+					const bool posOk = !h.HasCoords ||
+						(nearDeg(e.Location.Latitude, h.Lat) && nearDeg(e.Location.Longitude, h.Lon));
+					return (yearOk && posOk) ? DedupVerdict::Exists : DedupVerdict::Conflict;
+				}
+				return DedupVerdict::New;
+
+			case HitKind::Person:
+				for (const auto& p : m_People.All())
+				{
+					if (p.Name != h.Title) continue;
+					const bool yearOk = (h.Year == INT_MIN) || (p.BirthYear == 0) ||
+						std::abs(p.BirthYear - h.Year) <= 2;
+					return yearOk ? DedupVerdict::Exists : DedupVerdict::Conflict;
+				}
+				return DedupVerdict::New;
+
+			default:
+				return DedupVerdict::New;
+		}
+	}
+
+	// The one funnel every persist goes through now. Fresh records are
+	// written (owner-stamped) and hot-merged; known-consistent ones are just
+	// marked Saved; conflicting ones are LEFT ALONE — existing data wins, and
+	// the caller reports the count so the refusal never looks like a bug.
+	HistoricalMapLayer::SaveOutcome HistoricalMapLayer::SaveHitsChecked(std::vector<SearchHit>& hits)
+	{
+		SaveOutcome o;
+		std::vector<SearchHit> fresh;
+		for (auto& h : hits)
+		{
+			if (!h.Persistable() || h.Saved) continue;
+			switch (CheckExisting(h))
+			{
+				case DedupVerdict::New:      fresh.push_back(h); break;
+				case DedupVerdict::Exists:   h.Saved = true; ++o.Existed; break;
+				case DedupVerdict::Conflict: ++o.Conflicts;
+					HZ_WARN("Save refused: '{}' conflicts with existing data (kept existing).", h.Title);
+					break;
+			}
+		}
+		if (!fresh.empty())
+		{
+			o.Written = SearchIngest::Save(fresh, m_ProfileName);
+			if (o.Written > 0)
+			{
+				SearchIngest::LoadAll(m_Cities, m_Events, m_People);
+				m_IngestCount = SearchIngest::Count();
+				// Mark the ones we just wrote (idempotent by name, so all of
+				// `fresh` is now on disk whether written now or found there).
+				for (auto& h : hits)
+					for (const auto& f : fresh)
+						if (h.Title == f.Title) { h.Saved = true; break; }
+			}
+		}
+		return o;
+	}
+
+	std::string HistoricalMapLayer::SaveOutcomeText(const SaveOutcome& o) const
+	{
+		std::string s;
+		if (o.Written > 0)
+			s += std::to_string(o.Written) + T(" saved (unverified)");
+		if (o.Existed > 0)
+		{
+			if (!s.empty()) s += ", ";
+			s += std::to_string(o.Existed) + T(" already known");
+		}
+		if (o.Conflicts > 0)
+		{
+			if (!s.empty()) s += ", ";
+			s += std::to_string(o.Conflicts) + T(" conflict(s) - existing data kept");
+		}
+		return s;
+	}
+
+	// ================== M107: the pure-data Web pipeline ======================
+
+	void HistoricalMapLayer::RunAnalysisDispatch(const std::string& topic)
+	{
+		if (topic.empty()) return;
+		// M109: remember the topic — the tab displays it even after the
+		// search box moves on to another query.
+		std::snprintf(m_AnalysisTopicBuf, sizeof(m_AnalysisTopicBuf), "%s", topic.c_str());
+		if (m_AnalysisSource == 1) RunAnalysis(topic);
+		else                       RunWebAnalysis(topic);
+	}
+
+	void HistoricalMapLayer::RunWebAnalysis(const std::string& topic)
+	{
+		if (!m_WebGraph || topic.empty() || m_AnalysisBusy) return;
+		// m_WebGraph is ONE worker. Starting an analysis would silently cancel
+		// a Reader annotation in flight and strand its busy flag — clear that
+		// state explicitly instead.
+		if (m_AnnotateBusy)
+		{
+			m_AnnotateBusy = false;
+			m_AnnotateStatus.clear();
+		}
+
+		// Main-thread snapshot of country locations (same rule as RunAnalysis).
+		std::vector<std::pair<std::string, LatLon>> hints;
+		hints.reserve(m_Countries.All().size());
+		for (const auto& c : m_Countries.All())
+			hints.emplace_back(c.Name, c.Location);
+
+		const uint64_t gen = ++m_AnalysisGen;
+		m_AnalysisBusy     = true;
+		m_AnalysisStatus   = T("reading the article's links + Wikidata claims...");
+		m_ChainQueue.clear();
+		m_ChainCountryIdx  = -1;
+		m_AnalysisChainSel = -1;
+
+		m_WebGraph->AnalyzeAsync(topic, std::move(hints),
+			[this, gen](AnalysisResult r)
+			{
+				if (gen != m_AnalysisGen) return;
+				m_AnalysisBusy = false;
+				if (!r.Ok)
+				{
+					m_AnalysisStatus = r.Error;
+					return;
+				}
+				m_AnalysisResult = std::move(r);
+
+				char msg[224];
+				std::snprintf(msg, sizeof(msg),
+					T("%zu countries, %zu people, %zu related (data only, no AI)"),
+					m_AnalysisResult.Countries.size(),
+					m_AnalysisResult.People.size(),
+					m_AnalysisResult.Related.size());
+				m_AnalysisStatus = msg;
+				SelectAnalysis();   // M108: results open in the Information window
+
+				if (m_AnalysisResult.HasEpicenter)
+				{
+					m_OrbitCamera.SetTargetYaw(m_AnalysisResult.Epicenter.Longitude);
+					m_OrbitCamera.SetTargetPitch(glm::clamp(m_AnalysisResult.Epicenter.Latitude, -75.0f, 75.0f));
+					m_OrbitCamera.SetTargetDistance(260.0f);
+				}
+				if (m_AnalysisResult.Year != INT_MIN)
+					m_Year = glm::clamp(m_AnalysisResult.Year, m_YearMin, m_YearMax);
+
+				// The knowledge graph gave us a causal chain? Show it at once —
+				// it is the headline feature of the data pipeline.
+				if (!m_AnalysisResult.TopicChain.empty() ||
+				    !m_AnalysisResult.TopicEffects.empty())
+					m_AnalysisChainSel = -2;
+
+				// Everything is already grounded, so the loop closes here too.
+				if (m_SearchAutoSave)
+				{
+					SaveOutcome o = SaveHitsChecked(m_AnalysisResult.People);   // M108
+					const SaveOutcome o2 = SaveHitsChecked(m_AnalysisResult.Related);
+					o.Written += o2.Written; o.Existed += o2.Existed; o.Conflicts += o2.Conflicts;
+					std::vector<SearchHit> chainHits;
+					for (const auto& c : m_AnalysisResult.TopicChain)   chainHits.push_back(c.Hit);
+					for (const auto& c : m_AnalysisResult.TopicEffects) chainHits.push_back(c.Hit);
+					if (!chainHits.empty())
+					{
+						const SaveOutcome o3 = SaveHitsChecked(chainHits);
+						o.Written += o3.Written; o.Existed += o3.Existed; o.Conflicts += o3.Conflicts;
+						size_t k = 0;
+						for (auto& c : m_AnalysisResult.TopicChain)   c.Hit.Saved = chainHits[k++].Saved;
+						for (auto& c : m_AnalysisResult.TopicEffects) c.Hit.Saved = chainHits[k++].Saved;
+					}
+					if (o.Any())
+						m_AnalysisStatus += "  |  " + SaveOutcomeText(o);
+				}
+			});
+	}
+
+	// M108: make the analysis the ACTIVE SELECTION — the Information window
+	// shows it, exactly like a clicked civilization or web hit.
+	void HistoricalMapLayer::SelectAnalysis()
+	{
+		if (!m_AnalysisResult.Ok) return;
+		m_Selected.reset();
+		m_SelectedPersonName.clear();
+		m_SelectedCityName.clear();
+		m_SelectedCountryName.clear();
+		m_SelectedHitName.clear();
+		m_SelectedEventIndex = -1;
+		m_AnalysisSelected   = true;
+	}
+
+	// ---- Reader annotation (M107): the same pipeline, aimed at the article
+	// the user is reading; the result becomes a colour index for DrawLinkedText.
+
+	void HistoricalMapLayer::ClearReaderEntities()
+	{
+		m_ReaderEntities.clear();
+		m_ReaderEntityIndex.clear();
+		m_AnnotatedTitle.clear();
+		m_AnnotateStatus.clear();
+	}
+
+	void HistoricalMapLayer::BuildReaderEntityIndex(const AnalysisResult& r)
+	{
+		m_ReaderEntities.clear();
+		m_ReaderEntityIndex.clear();
+
+		auto tokenize = [](const std::string& s)
+		{
+			std::vector<std::string> out;
+			std::string cur;
+			for (unsigned char c : s)
+			{
+				if (std::isalnum(c)) cur += (char)std::tolower(c);
+				else if ((c & 0x80) != 0) cur += (char)c;   // keep CJK bytes
+				else if (!cur.empty()) { out.push_back(cur); cur.clear(); }
+			}
+			if (!cur.empty()) out.push_back(cur);
+			return out;
+		};
+		auto add = [&](const SearchHit& h)
+		{
+			if (h.Title.empty()) return;
+			ReaderEntity e;
+			e.Hit    = h;
+			e.Tokens = tokenize(h.Title);
+			if (e.Tokens.empty()) return;
+			m_ReaderEntities.push_back(std::move(e));
+		};
+
+		for (const auto& h : r.People)  add(h);
+		for (const auto& h : r.Related) add(h);
+		for (const auto& n : r.TopicChain)   add(n.Hit);
+		for (const auto& n : r.TopicEffects) add(n.Hit);
+		for (const auto& c : r.Countries)
+		{
+			SearchHit h;
+			h.Channel  = Channel_Web;
+			h.Provider = "wikipedia+wikidata";
+			h.Grounded = true;
+			h.Kind     = HitKind::Country;
+			h.Title    = c.Name;
+			h.Snippet  = c.Role;
+			if (c.HasLocation) { h.Lat = c.Location.Latitude; h.Lon = c.Location.Longitude; h.HasCoords = true; }
+			add(h);
+		}
+
+		// Index by first token; longer phrases first so the greedy match in
+		// DrawLinkedText prefers "United States trade war" over "United States".
+		for (int i = 0; i < (int)m_ReaderEntities.size(); ++i)
+			m_ReaderEntityIndex[m_ReaderEntities[i].Tokens.front()].push_back(i);
+		for (auto& [tok, v] : m_ReaderEntityIndex)
+			std::sort(v.begin(), v.end(), [&](int a, int b)
+				{ return m_ReaderEntities[a].Tokens.size() > m_ReaderEntities[b].Tokens.size(); });
+
+		m_AnnotatedTitle = r.Topic;
+	}
+
+	void HistoricalMapLayer::AnnotateReader()
+	{
+		if (!m_WebGraph || m_AnnotateBusy || m_AnalysisBusy) return;
+		if (m_ReaderState != FetchState::Loaded || m_ReaderResult.Title.empty()) return;
+
+		std::vector<std::pair<std::string, LatLon>> hints;
+		hints.reserve(m_Countries.All().size());
+		for (const auto& c : m_Countries.All())
+			hints.emplace_back(c.Name, c.Location);
+
+		m_AnnotateBusy   = true;
+		m_AnnotateStatus = T("annotating from Wikipedia links + Wikidata...");
+		const std::string wanted = m_ReaderResult.Title;
+
+		m_WebGraph->AnalyzeAsync(wanted, std::move(hints),
+			[this, wanted](AnalysisResult r)
+			{
+				m_AnnotateBusy = false;
+				if (!r.Ok)
+				{
+					m_AnnotateStatus = r.Error;
+					return;
+				}
+				// The user may have navigated on; annotating the wrong body
+				// would colour phrases that don't exist in the visible text.
+				if (m_ReaderResult.Title != wanted &&
+				    m_ReaderResult.Title != r.Topic)
+				{
+					m_AnnotateStatus.clear();
+					return;
+				}
+				BuildReaderEntityIndex(r);
+				// Key the "already annotated" check on the title the READER
+				// shows — r.Topic may be the canonical/redirected title.
+				m_AnnotatedTitle = m_ReaderResult.Title;
+				char msg[128];
+				std::snprintf(msg, sizeof(msg), T("%zu entities recognized - click any coloured phrase"),
+					m_ReaderEntities.size());
+				m_AnnotateStatus = msg;
+			});
+	}
+
+	void HistoricalMapLayer::DrawAnalysisTab()
+	{
+		ImGui::TextWrapped(T("Pick one affair. Horizontal: every involved country, with "
+		                     "strength of involvement. Vertical: its historical "
+		                     "cause-and-effect. Facts always come from Wikipedia/Wikidata."));
+
+		// --- M107: pipeline choice ------------------------------------------
+		// Web data = the article's own links + Wikidata claims, no model, no
+		// key. AI = the model judges salience/roles (still grounded on data).
+		ImGui::RadioButton(T("Web data (no AI)"), &m_AnalysisSource, 0);
+		if (ImGui::IsItemHovered())
+			ImGui::SetTooltip(T("Entities from the article's wikilinks; types, coordinates\n"
+			                    "and dates from Wikidata; involvement strength from mention\n"
+			                    "counts; causal chain from P828/P1542. Works without a key."));
+		ImGui::SameLine();
+		ImGui::RadioButton(T("AI judgement"), &m_AnalysisSource, 1);
+		if (ImGui::IsItemHovered())
+			ImGui::SetTooltip(T("The model judges who matters and how strongly, and can\n"
+			                    "trace per-country chains. Every fact still comes from\n"
+			                    "Wikidata. Needs an API key."));
+
+		// --- M109: ONE search box ------------------------------------------
+		// The affair comes from the Controls search bar at the top of this
+		// window (or from a Deepen / Analyze button elsewhere). The tab's own
+		// input is gone — two boxes doing the same job was one too many.
+		const std::string topic = m_SearchBuffer[0] != '\0'
+			? std::string(m_SearchBuffer)
+			: std::string(m_AnalysisTopicBuf);
+		if (!topic.empty())
+			ImGui::TextWrapped(T("Topic: %s"), topic.c_str());
+		else
+			ImGui::TextDisabled(T("Type a topic into the search box above."));
+		if (m_AnalysisBusy)
+		{
+			if (ImGui::SmallButton(T("Stop##an")))
+			{
+				if (m_Analysis) m_Analysis->Stop();
+				if (m_WebGraph) m_WebGraph->Stop();
+				++m_AnalysisGen;          // orphan any already-queued callback
+				m_AnalysisBusy    = false;
+				m_ChainCountryIdx = -1;
+				m_ChainQueue.clear();
+				m_AnalysisStatus  = T("stopped");
+				// Stopping m_WebGraph also killed any Reader annotation.
+				m_AnnotateBusy = false;
+				m_AnnotateStatus.clear();
+			}
+		}
+		else if (!topic.empty() && ImGui::SmallButton(T("Analyze##an")))
+		{
+			RunAnalysisDispatch(topic);
+		}
+
+		// Seed from the selected event — one click from a red current-affairs
+		// marker (M74) to a full analysis of it.
+		if (!m_AnalysisBusy &&
+		    m_SelectedEventIndex >= 0 && m_SelectedEventIndex < (int)m_Events.All().size())
+		{
+			const auto& ev = m_Events.All()[m_SelectedEventIndex];
+			const std::string lbl = std::string(T("Analyze selected: ")) + LD(ev.Name) + "##ansel";
+			if (ImGui::SmallButton(lbl.c_str()))
+			{
+				RunAnalysisDispatch(ev.Name);
+			}
+		}
+
+		if (m_AnalysisBusy)
+			ImGui::TextDisabled(m_AnalysisSource == 1
+				? T("working... (article -> judgement -> Wikidata grounding)")
+				: T("working... (links -> Wikidata types/claims -> mention counts)"));
+		if (!m_AnalysisStatus.empty())
+			ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.4f, 1.0f), "%s", m_AnalysisStatus.c_str());
+
+		AnalysisResult& R = m_AnalysisResult;
+		if (!R.Ok)
+		{
+			ImGui::TextDisabled(T("(no analysis yet)"));
+			return;
+		}
+
+		// M108: the result body now renders in the INFORMATION window — the
+		// same surface a civilization or a web hit uses. The tab keeps the
+		// controls; the reading happens where reading always happens.
+		ImGui::Separator();
+		ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.40f, 1.0f), "%s", R.Topic.c_str());
+		if (!R.Provider.empty())
+			ImGui::TextDisabled(T("source: %s"), R.Provider.c_str());
+		if (m_AnalysisSelected)
+			ImGui::TextDisabled(T("(details in the Information window)"));
+		else if (ImGui::SmallButton(T("Show in Information window##an")))
+			SelectAnalysis();
+
+		ImGui::Checkbox(T("Show on globe"), &m_ShowAnalysisViz);
+		if (m_ShowAnalysisViz && m_AnalysisChainSel != -1)
+		{
+			ImGui::SameLine();
+			if (ImGui::SmallButton(T("Show all arcs##an")))
+				m_AnalysisChainSel = -1;
+		}
+	}
+
+	// M108: the analysis result, rendered inside the Information window.
+	void HistoricalMapLayer::DrawAnalysisInfo()
+	{
+		AnalysisResult& R = m_AnalysisResult;
+		if (!R.Ok) return;
+
+		// --- the affair ---------------------------------------------------
+		ImGui::Separator();
+		ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.40f, 1.0f), "%s", R.Topic.c_str());
+		if (R.Year != INT_MIN)
+		{
+			ImGui::SameLine();
+			ImGui::TextDisabled("(%s)", FormatYear(R.Year).c_str());
+		}
+		// Provenance of the whole analysis — the user must never guess.
+		if (!R.Provider.empty())
+			ImGui::TextDisabled(T("source: %s"), R.Provider.c_str());
+		if (!R.Summary.empty())
+			DrawLinkedText(R.Summary, "ansum");
+
+		ImGui::Checkbox(T("Show on globe"), &m_ShowAnalysisViz);
+		if (m_ShowAnalysisViz && m_AnalysisChainSel != -1)
+		{
+			ImGui::SameLine();
+			if (ImGui::SmallButton(T("Show all arcs##an")))
+				m_AnalysisChainSel = -1;
+		}
+
+		// --- M107: the affair's own causal chain, from the knowledge graph ---
+		if (!R.TopicChain.empty() || !R.TopicEffects.empty())
+		{
+			ImGui::Separator();
+			ImGui::Text(T("Causes & effects (Wikidata)"));
+			ImGui::SameLine();
+			if (m_AnalysisChainSel == -2)
+				ImGui::TextDisabled(T("(chain on globe)"));
+			else if (ImGui::SmallButton(T("Show chain on globe##antc")))
+				m_AnalysisChainSel = -2;
+
+			auto chainList = [&](const char* head, std::vector<AnalysisChainNode>& nodes, const char* idTag)
+			{
+				if (nodes.empty()) return;
+				ImGui::TextDisabled("%s", head);
+				ImGui::Indent(14.0f);
+				for (int k = 0; k < (int)nodes.size(); ++k)
+				{
+					AnalysisChainNode& n = nodes[k];
+					ImGui::PushID(idTag);
+					ImGui::PushID(k);
+
+					std::string lbl = n.Hit.Title;
+					if (n.Hit.Year != INT_MIN) lbl += "  (" + FormatYear(n.Hit.Year) + ")";
+					if (!n.Hit.HasCoords)      lbl += "  " + std::string(T("(no location)"));
+					if (n.Hit.Saved)           lbl += "  [saved]";
+					lbl += "##tcn";
+					if (ImGui::Selectable(lbl.c_str()))
+						NavigateToHit(n.Hit);
+					if (ImGui::IsItemHovered() && !n.Link.empty())
+						ImGui::SetTooltip("%s", n.Link.c_str());
+
+					if (!m_AnalysisBusy)
+					{
+						ImGui::SameLine();
+						if (ImGui::SmallButton(T("Deepen##tcn")))
+						{
+							RunAnalysisDispatch(n.Hit.Title);
+						}
+					}
+					if (!m_SearchAutoSave && n.Hit.Persistable() && !n.Hit.Saved)
+					{
+						ImGui::SameLine();
+						if (ImGui::SmallButton(T("Save##tcn")))
+						{
+							std::vector<SearchHit> one{ n.Hit };
+							SaveHitsChecked(one);   // M108
+							n.Hit.Saved = one[0].Saved;
+						}
+					}
+					ImGui::PopID();
+					ImGui::PopID();
+				}
+				ImGui::Unindent(14.0f);
+			};
+			chainList(T("Leading up to it:"),  R.TopicChain,   "antcc");
+			chainList(T("Flowing out of it:"), R.TopicEffects, "antce");
+		}
+		else if (R.Provider == "wikipedia+wikidata")
+		{
+			ImGui::TextDisabled(T("(the knowledge graph has no cause/effect claims here -\n"
+			                      "switch to AI judgement to trace chains per country)"));
+		}
+
+		// --- horizontal: countries -----------------------------------------
+		ImGui::Separator();
+		ImGui::Text(T("Countries (%zu)"), R.Countries.size());
+		bool anyUntraced = false;
+		for (const auto& c : R.Countries) if (!c.ChainDone) { anyUntraced = true; break; }
+		if (anyUntraced && !m_AnalysisBusy)
+		{
+			ImGui::SameLine();
+			if (ImGui::SmallButton(T("Trace all histories##an")))
+			{
+				m_ChainQueue.clear();
+				for (int i = 0; i < (int)R.Countries.size(); ++i)
+					if (!R.Countries[i].ChainDone) m_ChainQueue.push_back(i);
+				PumpChainQueue();
+			}
+			if (ImGui::IsItemHovered())
+				ImGui::SetTooltip(T("Runs the vertical pass for every country, one at a\ntime (each is one LLM call + Wikidata lookups)."));
+		}
+
+		for (int i = 0; i < (int)R.Countries.size(); ++i)
+		{
+			AnalysisCountry& c = R.Countries[i];
+			ImGui::PushID(i);
+
+			// Strength bar doubles as the header: colour runs teal → red.
+			const ImVec4 bar{ 0.25f + 0.65f * c.Strength, 0.55f - 0.25f * c.Strength,
+			                  0.55f - 0.35f * c.Strength, 1.0f };
+			ImGui::PushStyleColor(ImGuiCol_PlotHistogram, bar);
+			char overlay[160];
+			std::snprintf(overlay, sizeof(overlay), "%s  %.0f%%", c.Name.c_str(), c.Strength * 100.0f);
+			ImGui::ProgressBar(c.Strength, ImVec2(-1.0f, 0.0f), overlay);
+			ImGui::PopStyleColor();
+			if (ImGui::IsItemHovered() && !c.Role.empty())
+				ImGui::SetTooltip("%s", c.Role.c_str());
+
+			if (!c.Role.empty())
+				ImGui::TextDisabled("  %s", c.Role.c_str());
+
+			if (c.HasLocation)
+			{
+				if (ImGui::SmallButton(T("Fly to##anc")))
+				{
+					m_OrbitCamera.SetTargetYaw(c.Location.Longitude);
+					m_OrbitCamera.SetTargetPitch(glm::clamp(c.Location.Latitude, -75.0f, 75.0f));
+					m_OrbitCamera.SetTargetDistance(170.0f);
+				}
+				ImGui::SameLine();
+			}
+			if (!c.ChainDone)
+			{
+				if (!m_AnalysisBusy && ImGui::SmallButton(T("Trace history##anc")))
+					RunChainFor(i);
+			}
+			else if (!c.ChainError.empty())
+			{
+				ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.45f, 1.0f), "%s", c.ChainError.c_str());
+				ImGui::SameLine();
+				if (!m_AnalysisBusy && ImGui::SmallButton(T("Retry##anc")))
+				{
+					c.ChainDone = false;
+					RunChainFor(i);
+				}
+			}
+			else if (!c.Chain.empty())
+			{
+				if (m_AnalysisChainSel == i)
+				{
+					ImGui::TextDisabled(T("(chain on globe)"));
+				}
+				else if (ImGui::SmallButton(T("Show chain on globe##anc")))
+				{
+					m_AnalysisChainSel = i;
+				}
+
+				// The vertical chain, oldest first.
+				ImGui::Indent(14.0f);
+				for (int k = 0; k < (int)c.Chain.size(); ++k)
+				{
+					AnalysisChainNode& n = c.Chain[k];
+					ImGui::PushID(k);
+
+					std::string lbl = std::to_string(k + 1) + ". " + n.Hit.Title;
+					if (n.Hit.Year != INT_MIN) lbl += "  (" + FormatYear(n.Hit.Year) + ")";
+					if (!n.Hit.HasCoords)      lbl += "  " + std::string(T("(no location)"));
+					if (n.Hit.Saved)           lbl += "  [saved]";
+					lbl += "##cn";
+					if (ImGui::Selectable(lbl.c_str()))
+						NavigateToHit(n.Hit);
+					if (ImGui::IsItemHovered() && !n.Link.empty())
+						ImGui::SetTooltip("%s", n.Link.c_str());
+
+					if (!n.Link.empty())
+						ImGui::TextDisabled("     -> %s", n.Link.c_str());
+
+					// The recursion step: any node can become the next topic.
+					if (!m_AnalysisBusy)
+					{
+						ImGui::SameLine();
+						if (ImGui::SmallButton(T("Deepen##cn")))
+						{
+							RunAnalysisDispatch(n.Hit.Title);
+						}
+						if (ImGui::IsItemHovered())
+							ImGui::SetTooltip(T("Analyze THIS node as its own affair -\nthe loop that keeps digging."));
+					}
+
+					if (!m_SearchAutoSave && n.Hit.Persistable() && !n.Hit.Saved)
+					{
+						ImGui::SameLine();
+						if (ImGui::SmallButton(T("Save##cn")))
+						{
+							std::vector<SearchHit> one{ n.Hit };
+							SaveHitsChecked(one);   // M108
+							n.Hit.Saved = one[0].Saved;
+						}
+					}
+					ImGui::PopID();
+				}
+				ImGui::Unindent(14.0f);
+			}
+			ImGui::Spacing();
+			ImGui::PopID();
+		}
+
+		// --- horizontal: people + related entities --------------------------
+		auto hitList = [&](const char* title, std::vector<SearchHit>& hits, const char* idTag)
+		{
+			if (hits.empty()) return;
+			ImGui::Separator();
+			ImGui::Text("%s (%zu)", title, hits.size());
+			if (!m_SearchAutoSave)
+			{
+				int savable = 0;
+				for (const auto& h : hits) if (h.Persistable() && !h.Saved) ++savable;
+				if (savable > 0)
+				{
+					ImGui::SameLine();
+					const std::string lbl = std::string(T("Save all")) + "##" + idTag;
+					if (ImGui::SmallButton(lbl.c_str()))
+						SaveHitsChecked(hits);   // M108
+				}
+			}
+			int i = 0;
+			for (auto& h : hits)
+			{
+				ImGui::PushID(idTag);
+				ImGui::PushID(i++);
+				std::string lbl = h.Title;
+				lbl += "  [";
+				lbl += HitKindName(h.Kind);
+				lbl += "]";
+				if (h.Year != INT_MIN) lbl += "  (" + FormatYear(h.Year) + ")";
+				if (h.Saved)           lbl += "  [saved]";
+				lbl += "##anh";
+				if (ImGui::Selectable(lbl.c_str()))
+					NavigateToHit(h);
+				if (ImGui::IsItemHovered() && !h.Snippet.empty())
+					ImGui::SetTooltip("%s", h.Snippet.c_str());
+				ImGui::PopID();
+				ImGui::PopID();
+			}
+		};
+		hitList(T("Key people"), R.People,  "anp");
+		hitList(T("Related events & policies"), R.Related, "anr");
+
+		ImGui::Separator();
+		ImGui::TextDisabled(T("Tip: tick 'Save to disk' above and every grounded node\n"
+		                      "lands in the ingest layer - each analysis feeds the next."));
+	}
+
+	// The AI channel needs a key. Rather than grey the box out forever, ask for
+	// one here. The key goes straight to assets/ai_config.json (gitignored) and
+	// is never logged — note we print cfg.Ok(), never the key itself.
+	void HistoricalMapLayer::DrawAiKeyModal()
+	{
+		if (!m_ShowAiKeyModal) return;
+
+		ImGui::OpenPopup(T("AI API key"));
+		ImVec2 center = ImGui::GetIO().DisplaySize;
+		ImGui::SetNextWindowPos(ImVec2(center.x * 0.5f, center.y * 0.5f),
+			ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+
+		if (ImGui::BeginPopupModal(T("AI API key"), nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+		{
+			ImGui::TextWrapped(T("The AI channel needs an API key."));
+			ImGui::TextDisabled(T("Stored in assets/ai_config.json, which is gitignored."));
+			ImGui::Separator();
+
+			ImGui::TextDisabled(T("Provider: %s"), LoadAiConfig().Provider.c_str());
+			ImGui::PushItemWidth(360.0f);
+			ImGui::InputText("##aikeymodal", m_AiKeyModalBuf, sizeof(m_AiKeyModalBuf),
+				ImGuiInputTextFlags_Password);
+			ImGui::PopItemWidth();
+			ImGui::TextDisabled(T("You can also set the HM_AI_API_KEY environment variable."));
+
+			ImGui::Separator();
+
+			const bool hasText = (m_AiKeyModalBuf[0] != '\0');
+			if (!hasText) UiBeginDisabled();
+			if (ImGui::Button(T("Save and enable")))
+			{
+				AiConfig cfg = LoadAiConfig();
+				cfg.ApiKey = m_AiKeyModalBuf;
+				if (SaveAiConfig(cfg))
+				{
+					ReloadAiClients();
+					// Only tick the box if the key actually took effect.
+					m_SearchAi = m_SearchHub && m_SearchHub->AiAvailable();
+				}
+				// Don't leave the key sitting in a UI buffer.
+				std::memset(m_AiKeyModalBuf, 0, sizeof(m_AiKeyModalBuf));
+				m_ShowAiKeyModal = false;
+				ImGui::CloseCurrentPopup();
+			}
+			if (!hasText) UiEndDisabled();
+
+			ImGui::SameLine();
+			if (ImGui::Button(T("Cancel (leave AI off)")))
+			{
+				std::memset(m_AiKeyModalBuf, 0, sizeof(m_AiKeyModalBuf));
+				m_SearchAi       = false;
+				m_ShowAiKeyModal = false;
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::EndPopup();
+		}
+	}
+
+	void HistoricalMapLayer::ApplyPendingRemove()
+	{
+		if (!m_PendingRemove.Active) return;
+		const IngestFile  file = m_PendingRemove.File;
+		const std::string name = m_PendingRemove.Name;
+		m_PendingRemove = {};
+
+		if (!SearchIngest::Remove(file, name)) return;
+		switch (file)
+		{
+			case IngestFile::Cities:  m_Cities.RemoveByName(name); m_SelectedCityName.clear();   break;
+			case IngestFile::Events:  m_Events.RemoveByName(name); m_SelectedEventIndex = -1;    break;
+			case IngestFile::Persons: m_People.RemoveByName(name); m_SelectedPersonName.clear(); break;
+		}
+		m_IngestCount = SearchIngest::Count();
+	}
+
+	void HistoricalMapLayer::DrawProvenance(const Provenance& prov, IngestFile file,
+	                                        const std::string& name, const char* id)
+	{
+		if (!prov.Ingested) return;   // curated → read-only, no badge
+
+		ImGui::Separator();
+
+		if (prov.Verified)
+			ImGui::TextColored(ImVec4(0.45f, 0.90f, 0.55f, 1.0f), T("verified"));
+		else if (prov.FromAi())
+			ImGui::TextColored(ImVec4(0.85f, 0.65f, 1.00f, 1.0f), T("AI-generated - unverified"));
+		else
+			ImGui::TextColored(ImVec4(1.00f, 0.80f, 0.40f, 1.0f), T("ingested - unverified"));
+
+		if (!prov.Source.empty())
+			ImGui::TextDisabled(T("source: %s"), prov.Source.c_str());
+		if (!prov.FetchedAt.empty())
+			ImGui::TextDisabled(T("fetched: %s"), prov.FetchedAt.c_str());
+		// M105: who wrote this record. Empty = pre-M105 / signed-out save.
+		if (!prov.Owner.empty())
+			ImGui::TextDisabled(T("owner: %s"), prov.Owner.c_str());
+
+		// M105: patch the LIVE database copy of this record so badge changes
+		// take effect the same frame the file is rewritten.
+		auto patchLive = [&](auto&& fn)
+		{
+			switch (file)
+			{
+				case IngestFile::Cities:
+					if (City* c = m_Cities.FindMutable(name)) fn(c->Prov);
+					break;
+				case IngestFile::Events:
+					if (HistoricalEvent* e = m_Events.FindMutable(name)) fn(e->Prov);
+					break;
+				case IngestFile::Persons:
+					if (HistoricalPerson* p = m_People.FindMutable(name)) fn(p->Prov);
+					break;
+			}
+		};
+
+		if (!prov.SourceUrl.empty())
+		{
+			if (ImGui::SmallButton((std::string(T("Open source##pv")) + id).c_str()))
+				OpenUrl(prov.SourceUrl);
+			ImGui::SameLine();
+		}
+
+		// M105: a locked record shows only its lock state. No verify, no
+		// unverify, no remove — for anyone. Only the owner (or anyone, when the
+		// record predates ownership) may unlock it.
+		if (prov.Locked)
+		{
+			if (prov.Owner.empty())
+				ImGui::TextColored(ImVec4(0.95f, 0.55f, 0.45f, 1.0f), T("locked"));
+			else
+				ImGui::TextColored(ImVec4(0.95f, 0.55f, 0.45f, 1.0f),
+					T("locked by %s"), prov.Owner.c_str());
+			if (prov.CanToggleLock(m_ProfileName))
+			{
+				ImGui::SameLine();
+				if (ImGui::SmallButton((std::string(T("Unlock##pv")) + id).c_str()))
+				{
+					if (SearchIngest::SetLocked(file, name, false))
+						patchLive([](Provenance& p) { p.Locked = false; });
+				}
+			}
+			else
+			{
+				ImGui::SameLine();
+				ImGui::TextDisabled(T("(only the owner can unlock)"));
+			}
+			return;   // frozen: no other controls
+		}
+
+		// M105: lock control for unlocked records. Locking claims the record
+		// for the current profile if it was unowned, so the lock has an owner
+		// to answer to from then on.
+		if (prov.CanToggleLock(m_ProfileName))
+		{
+			if (ImGui::SmallButton((std::string(T("Lock##pv")) + id).c_str()))
+			{
+				if (SearchIngest::SetLocked(file, name, true, m_ProfileName))
+					patchLive([&](Provenance& p) {
+						p.Locked = true;
+						if (p.Owner.empty()) p.Owner = m_ProfileName;
+					});
+			}
+			if (ImGui::IsItemHovered())
+				ImGui::SetTooltip(T("Freeze this record: nobody can verify, edit or\nremove it until you unlock it."));
+			ImGui::SameLine();
+		}
+
+		if (!prov.Verified)
+		{
+			if (ImGui::SmallButton((std::string(T("Mark verified##pv")) + id).c_str()))
+			{
+				if (SearchIngest::SetVerified(file, name, true))
+				{
+					// Patch the live record too, so the badge flips immediately.
+					switch (file)
+					{
+						case IngestFile::Cities:
+							if (City* c = m_Cities.FindMutable(name)) c->Prov.Verified = true;
+							break;
+						case IngestFile::Events:
+							if (HistoricalEvent* e = m_Events.FindMutable(name)) e->Prov.Verified = true;
+							break;
+						case IngestFile::Persons:
+							if (HistoricalPerson* p = m_People.FindMutable(name)) p->Prov.Verified = true;
+							break;
+					}
+				}
+			}
+			ImGui::SameLine();
+		}
+		else if (ImGui::SmallButton((std::string(T("Unverify##pv")) + id).c_str()))
+		{
+			if (SearchIngest::SetVerified(file, name, false))
+			{
+				switch (file)
+				{
+					case IngestFile::Cities:
+						if (City* c = m_Cities.FindMutable(name)) c->Prov.Verified = false;
+						break;
+					case IngestFile::Events:
+						if (HistoricalEvent* e = m_Events.FindMutable(name)) e->Prov.Verified = false;
+						break;
+					case IngestFile::Persons:
+						if (HistoricalPerson* p = m_People.FindMutable(name)) p->Prov.Verified = false;
+						break;
+				}
+			}
+			ImGui::SameLine();
+		}
+
+		if (ImGui::SmallButton((std::string(T("Remove##pv")) + id).c_str()))
+		{
+			// Deferred: `prov`/`name` alias database storage that the erase would
+			// invalidate. ApplyPendingRemove() runs after every window is drawn.
+			m_PendingRemove = { true, file, name };
+		}
+		if (ImGui::IsItemHovered())
+			ImGui::SetTooltip(T("Deletes this record from the ingest layer.\nYour curated data is not touched."));
+	}
+
+	// A remote hit gets the same treatment as any curated entity: a typed
+	// header, kind-specific facts, the in-app Reader, Ask AI, and the comparison
+	// basket. The one thing it does NOT get is a claim of authority — the
+	// provenance line says exactly where the text came from.
+	void HistoricalMapLayer::DrawWebHitInfo(const SearchHit& h)
+	{
+		const bool isAi = (h.Channel & Channel_Ai) != 0;
+
+		// Header: colour-coded by channel, same palette as the results list.
+		ImGui::PushStyleColor(ImGuiCol_Text, isAi ? ImVec4(0.85f, 0.65f, 1.00f, 1.0f)
+		                                          : ImVec4(0.45f, 0.85f, 0.95f, 1.0f));
+		ImGui::TextWrapped("%s", h.Title.c_str());
+		ImGui::PopStyleColor();
+
+		// Provenance, always. The user must never have to guess.
+		if (h.Grounded)
+			ImGui::TextColored(ImVec4(0.45f, 0.90f, 0.55f, 1.0f),
+				T("grounded on Wikidata (%s)"), h.Provider.c_str());
+		else if (isAi)
+			ImGui::TextDisabled(T("AI-generated - coordinates unverified"));
+		else
+			ImGui::TextDisabled(T("Live from %s - not in your local data"), h.Provider.c_str());
+
+		// Kind-specific facts. This is the "processing" step: a raw article
+		// becomes a country / policy / person / event with typed fields.
+		switch (h.Kind)
+		{
+			case HitKind::Country:
+				ImGui::TextDisabled(T("Present-day country (borders not imported)"));
+				break;
+			case HitKind::Region:
+				ImGui::TextDisabled(T("Historical polity (borders not imported)"));
+				if (h.Year != INT_MIN)
+					ImGui::TextDisabled(T("Attested %s"), FormatYear(h.Year).c_str());
+				break;
+			case HitKind::Policy:
+				ImGui::TextDisabled(T("Policy / treaty / charter"));
+				if (h.Year != INT_MIN)
+					ImGui::TextDisabled(T("Enacted %s"), FormatYear(h.Year).c_str());
+				break;
+			case HitKind::Person:
+				ImGui::TextDisabled(T("Person"));
+				if (h.Year != INT_MIN)
+					ImGui::TextDisabled(T("Born %s"), FormatYear(h.Year).c_str());
+				break;
+			case HitKind::Event:
+				ImGui::TextDisabled(T("Event"));
+				if (h.Year != INT_MIN)
+					ImGui::TextDisabled(T("Occurred %s"), FormatYear(h.Year).c_str());
+				break;
+			case HitKind::City:
+				ImGui::TextDisabled(T("City"));
+				if (h.Year != INT_MIN)
+					ImGui::TextDisabled(T("Founded %s"), FormatYear(h.Year).c_str());
+				break;
+			default:
+				ImGui::TextDisabled(T("Article (unclassified)"));
+				break;
+		}
+
+		if (h.HasCoords)
+			ImGui::TextDisabled(T("Location %.2f, %.2f"), h.Lat, h.Lon);
+		else
+			ImGui::TextDisabled(T("No coordinates - cannot be placed on the globe"));
+
+		if (!h.Snippet.empty())
+		{
+			ImGui::Separator();
+			DrawLinkedText(h.Snippet, "webhit");
+		}
+
+		ImGui::Separator();
+
+		// Read mode: pull the full article into the in-app Reader. Works for any
+		// title (OpenReader resolves it through Wikipedia's search), so even a
+		// Google or AI hit can be read here — it just may find nothing.
+		if (ImGui::SmallButton(T("Read here##web"))) OpenReader(h.Title);
+		ImGui::SameLine();
+		if (ImGui::SmallButton(T("Ask AI##web")))    OpenAskAI(h.Title);
+		ImGui::SameLine();
+		if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze##web")))
+		{
+			// M108: promote this entity to a full affair analysis.
+			m_FocusAnalysisTab = true;
+			RunAnalysisDispatch(h.Title);
+		}
+		if (!h.Url.empty())
+		{
+			ImGui::SameLine();
+			if (ImGui::SmallButton(T("Open source##web"))) OpenUrl(h.Url);
+		}
+
+		// Comparison — the whole point of the request: web entities sit in the
+		// same basket as curated ones.
+		bool inB = false;
+		for (const auto& b : m_Basket)
+			if (b.Kind == BasketKind::Web && b.Name == h.Title) { inB = true; break; }
+		if (inB) ImGui::TextDisabled(T("(in comparison)"));
+		else if (ImGui::SmallButton(T("Add to comparison##web")))
+		{
+			PinHit(h);
+			m_Basket.push_back({ BasketKind::Web, h.Title });
+		}
+
+		if (h.Persistable())
+		{
+			ImGui::SameLine();
+			const bool saved = h.Saved;
+			if (saved) ImGui::TextDisabled(T("(saved)"));
+			else if (ImGui::SmallButton(T("Save to disk##web")))
+			{
+				std::vector<SearchHit> one{ h };   // M108: through the gate
+				const SaveOutcome o = SaveHitsChecked(one);
+				if (one[0].Saved)
+				{
+					for (auto& p : m_PinnedHits) if (p.Title == h.Title) p.Saved = true;
+					for (auto& r : m_RemoteHits) if (r.Title == h.Title) r.Saved = true;
+				}
+				if (o.Conflicts > 0)
+					m_SearchStatus = SaveOutcomeText(o);
+			}
+		}
+		else
+		{
+			ImGui::TextDisabled("(%s)", T(h.UnpersistableReason()));
+			// An ungrounded AI row is one click away from being usable.
+			if (!h.Grounded && m_Extractor && !m_GroundBusy)
+			{
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("Ground it##web")))
+				{
+					// Ground just this one, in the shared list if present.
+					bool inList = false;
+					for (const auto& r : m_RemoteHits) if (r.Title == h.Title) { inList = true; break; }
+					if (!inList) m_RemoteHits.push_back(h);
+					GroundRemoteHits(false);
+				}
+			}
+		}
+	}
+
+	void HistoricalMapLayer::DrawRemoteResults()
+	{
+		if (m_RemoteHits.empty() && !m_SearchBusy) return;
+
+		ImGui::Text(T("Results (web / AI):"));
+
+		// M104: one button processes every row — whatever channel it came from —
+		// into the app's entity model, using Wikidata for type/place/date.
+		if (!m_RemoteHits.empty())
+		{
+			ImGui::SameLine();
+			if (m_GroundBusy)
+			{
+				ImGui::TextDisabled(T("grounding..."));
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("Stop##gr")) && m_Extractor)
+				{
+					m_Extractor->Stop();
+					m_GroundBusy = false;
+				}
+			}
+			else
+			{
+				int ungrounded = 0;
+				for (const auto& h : m_RemoteHits) if (!h.Grounded) ++ungrounded;
+				if (ungrounded > 0 && ImGui::SmallButton(T("Process into app")))
+					GroundRemoteHits(m_SearchAutoSave);
+				else if (ungrounded == 0)
+					ImGui::TextDisabled(T("(all grounded)"));
+				if (ImGui::IsItemHovered())
+					ImGui::SetTooltip(T("Resolve every result against Wikidata:\n"
+					                    "type from P31, coordinates from P625, date from P571/P569/P580.\n"
+					                    "AI rows lose any coordinate Wikidata cannot confirm."));
+			}
+		}
+
+		if (ImGui::BeginChild("##remotehits", ImVec2(0.0f, 160.0f), true))
+		{
+			if (m_SearchBusy && m_RemoteHits.empty())
+				ImGui::TextDisabled(T("querying..."));
+
+			int i = 0;
+			for (auto& h : m_RemoteHits)
+			{
+				ImGui::PushID(i++);
+
+				// Channel badge: colour tells you at a glance whether this line
+				// came off a real article or out of a language model.
+				const bool isAi = (h.Channel & Channel_Ai) != 0;
+				const ImVec4 badge = isAi ? ImVec4(0.85f, 0.65f, 1.0f, 1.0f)    // violet = AI
+				                          : ImVec4(0.45f, 0.85f, 0.95f, 1.0f);  // cyan   = web
+				ImGui::TextColored(badge, "%s", isAi ? "AI" : (h.Provider == "google" ? "GG" : "WK"));
+				ImGui::SameLine();
+
+				std::string label = h.Title;
+				label += "  [";
+				label += HitKindName(h.Kind);
+				label += "]";
+				if (h.Grounded)        label += "*";   // type came from Wikidata P31
+				if (h.Year != INT_MIN) label += "  (" + FormatYear(h.Year) + ")";
+				if (!h.HasCoords)      label += "  " + std::string(T("(no location)"));
+				if (h.Saved)           label += "  [saved]";
+				label += "##rh";
+
+				if (ImGui::Selectable(label.c_str())) NavigateToHit(h);
+				if (ImGui::IsItemHovered() && !h.Snippet.empty())
+				{
+					ImGui::BeginTooltip();
+					ImGui::PushTextWrapPos(420.0f);
+					ImGui::TextUnformatted(h.Snippet.c_str());
+					if (isAi)
+						ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.4f, 1.0f),
+							T("\nAI-generated. Coordinates and dates may be wrong."));
+					ImGui::PopTextWrapPos();
+					ImGui::EndTooltip();
+				}
+
+				ImGui::Indent(24.0f);
+				// Read mode straight off the result row — no need to select first.
+				if (ImGui::SmallButton(T("Read"))) OpenReader(h.Title);
+				ImGui::SameLine();
+				// M108: search and analysis meet here — one click hands any
+				// result to the analysis pipeline (whichever source is picked).
+				if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze")))
+				{
+					m_FocusAnalysisTab = true;
+					RunAnalysisDispatch(h.Title);
+				}
+				ImGui::SameLine();
+
+				bool inBasket = false;
+				for (const auto& b : m_Basket)
+					if (b.Kind == BasketKind::Web && b.Name == h.Title) { inBasket = true; break; }
+				if (inBasket)
+					ImGui::TextDisabled(T("(compared)"));
+				else if (ImGui::SmallButton(T("Compare")))
+				{
+					PinHit(h);   // survive the next query
+					m_Basket.push_back({ BasketKind::Web, h.Title });
+				}
+				ImGui::SameLine();
+
+				if (!h.Url.empty())
+				{
+					if (ImGui::SmallButton(T("Open source"))) OpenUrl(h.Url);
+					ImGui::SameLine();
+				}
+				if (h.Persistable() && !h.Saved)
+				{
+					if (ImGui::SmallButton(T("Save")))
+					{
+						std::vector<SearchHit> one{ h };   // M108: through the gate
+						const SaveOutcome o = SaveHitsChecked(one);
+						h.Saved = one[0].Saved;
+						if (o.Conflicts > 0)
+							m_SearchStatus = SaveOutcomeText(o);
+					}
+				}
+				else if (h.Saved)
+				{
+					ImGui::TextDisabled(T("saved"));
+				}
+				else
+				{
+					// Be explicit about *why* a row can't be stored — otherwise a
+					// missing Save button reads as a bug.
+					ImGui::TextDisabled("(%s)", T(h.UnpersistableReason()));
+				}
+				ImGui::Unindent(24.0f);
+				ImGui::PopID();
+			}
+		}
+		ImGui::EndChild();
+
+		if (m_IngestCount > 0)
+			ImGui::TextDisabled(T("Ingest layer: %d record(s)"), m_IngestCount);
+	}
+
 	void HistoricalMapLayer::GeneratePersonsFor(const Civilization& civ)
 	{
 		if (!m_LlmAsk || !m_LlmAsk->Configured()) return;
@@ -3819,6 +6175,62 @@ namespace HistoricalMap {
 			}
 			ImGui::TextDisabled("%s", T("AI-generated; verify important details."));
 		}
+
+		// --- Recent / ongoing events (M89): current-affairs items from the
+		//     Wikipedia Current Events pipeline that are near this country or
+		//     mention it by name. This is the "what's happening now" layer that
+		//     complements the historical events.
+		{
+			std::string q = c.Name;
+			for (char& ch : q) ch = (char)std::tolower((unsigned char)ch);
+			auto mentions = [&](const std::string& s){
+				std::string l = s;
+				for (char& ch : l) ch = (char)std::tolower((unsigned char)ch);
+				return l.find(q) != std::string::npos;
+			};
+
+			std::vector<const HistoricalEvent*> hits;
+			bool anyCurrent = false;
+			for (const auto& e : m_Events.All())
+			{
+				if (!e.Current) continue;
+				anyCurrent = true;
+				const float dLat = e.Location.Latitude  - c.Location.Latitude;
+				const float dLon = e.Location.Longitude - c.Location.Longitude;
+				const bool isNear = (dLat * dLat + dLon * dLon) < (24.0f * 24.0f);
+				if (isNear || mentions(e.Name) || mentions(e.Description))
+					hits.push_back(&e);
+				if (hits.size() >= 8) break;
+			}
+
+			ImGui::Spacing();
+			ImGui::TextDisabled("%s", T("Recent events"));
+			if (!hits.empty())
+			{
+				for (const HistoricalEvent* e : hits)
+				{
+					ImGui::Bullet();
+					ImGui::TextWrapped("%s", LD(e->Name).c_str());
+					if (!e->Description.empty())
+						ImGui::TextDisabled("    %s", LD(e->Description).c_str());
+				}
+			}
+			else if (!anyCurrent)
+			{
+				if (m_LlmAsk && m_LlmAsk->Configured())
+				{
+					if (ImGui::SmallButton(T("Fetch current world events##cev")))
+						FetchCurrentEvents();
+					ImGui::TextDisabled("%s", T("(pulls today's events from Wikipedia)"));
+				}
+				else
+					ImGui::TextDisabled("%s", T("Configure AI in Settings to fetch current events."));
+			}
+			else
+			{
+				ImGui::TextDisabled("%s", T("No recent events for this country."));
+			}
+		}
 	}
 
 	void HistoricalMapLayer::GenerateCountryFacts(const Country& c)
@@ -3878,6 +6290,15 @@ namespace HistoricalMap {
 		return c.Population > 0 ? c.Population : 400000;
 	}
 
+	float HistoricalMapLayer::TierAlpha(float d, float lo, float hi, float fade)
+	{
+		if (fade <= 0.0f) return (d >= lo && d <= hi) ? 1.0f : 0.0f;
+		if (d < lo - fade || d > hi + fade) return 0.0f;
+		if (d < lo) return (d - (lo - fade)) / fade;
+		if (d > hi) return ((hi + fade) - d) / fade;
+		return 1.0f;
+	}
+
 	// The minimum score a city needs to be drawn, rising as the camera pulls
 	// back — zoomed out shows only capitals / megacities, zoomed in shows all.
 	int HistoricalMapLayer::CityMinScore() const
@@ -3900,6 +6321,10 @@ namespace HistoricalMap {
 		const float     R  = GlobeView::kRadius;
 		const float     R2 = R * R;
 		const glm::mat4 vp = m_OrbitCamera.GetViewProjection();
+		// LOD: cities are the innermost tier. Cross-fade so they read solid up
+		// close and ghost out as the province/country tiers take over.
+		const float tierA = TierAlpha(glm::length(camPos), R * 1.1f, R * 1.7f, R * 0.6f);
+		if (tierA <= 0.02f) return;
 
 		// 1. Project every near-hemisphere city that clears the zoom tier to
 		//    screen. `rank` (importance) drives who wins overlaps; capitals get
@@ -3910,6 +6335,7 @@ namespace HistoricalMap {
 		labels.reserve(m_Cities.All().size());
 		for (const auto& city : m_Cities.All())
 		{
+			if (!city.ExistsAt(m_Year)) continue;             // not founded yet (M99)
 			const int score = CityScore(city);
 			if (score < minScore) continue;                   // below zoom tier
 			const glm::vec3 sp = GlobeView::ToSphere(city.Location);
@@ -3947,10 +6373,203 @@ namespace HistoricalMap {
 				{ overlaps = true; break; }
 			if (overlaps) continue;
 			taken.push_back(box);
-			const ImU32 col = L.capital ? IM_COL32(255, 226, 148, 245)   // gold
-			                            : IM_COL32(255, 255, 255, 240);  // white
-			dl->AddText(ImVec2(L.pos.x + 1.0f, L.pos.y + 1.0f), IM_COL32(0, 0, 0, 210), L.name.c_str());
+			const ImU32 col = L.capital ? IM_COL32(255, 226, 148, (int)(245 * tierA))   // gold
+			                            : IM_COL32(255, 255, 255, (int)(240 * tierA));  // white
+			dl->AddText(ImVec2(L.pos.x + 1.0f, L.pos.y + 1.0f), IM_COL32(0, 0, 0, (int)(210 * tierA)), L.name.c_str());
 			dl->AddText(L.pos, col, L.name.c_str());
+		}
+	}
+
+	// Resident modern-country labels (M88): every present-day country's name,
+	// always shown (independent of the timeline), in TEAL UPPERCASE so it reads
+	// as a distinct layer from the warm city labels and the amber historical
+	// polities. Zoom-tiered by population + overlap-culled like the city labels.
+	void HistoricalMapLayer::DrawCountryLabels()
+	{
+		if (m_Countries.All().empty()) return;
+
+		Hazel::Window& win = Hazel::Application::Get().GetWindow();
+		const float w = (float)win.GetWidth();
+		const float h = (float)win.GetHeight();
+		if (w < 1.0f || h < 1.0f) return;
+
+		const glm::vec3 camPos = m_OrbitCamera.GetPosition();
+		const float     R  = GlobeView::kRadius;
+		const float     R2 = R * R;
+		const glm::mat4 vp = m_OrbitCamera.GetViewProjection();
+		// LOD: countries are the mid-far tier. Cross-fade so they read solid at
+		// country zoom and ghost toward the province (near) and continent (far).
+		const float tierA = TierAlpha(glm::length(camPos), R * 2.5f, R * 3.4f, R * 0.7f);
+		if (tierA <= 0.02f) return;
+		const int minScore = CityMinScore();   // reuse the zoom→threshold curve
+
+		struct Lbl { ImVec2 pos; long long rank; std::string name; };
+		std::vector<Lbl> labels;
+		labels.reserve(m_Countries.All().size());
+		for (const auto& co : m_Countries.All())
+		{
+			if (co.Population < minScore) continue;            // zoom tier
+			const glm::vec3 sp = GlobeView::ToSphere(co.Location);
+			if (glm::dot(sp, camPos) <= R2) continue;          // far hemisphere
+			const glm::vec4 clip = vp * glm::vec4(sp * 1.01f, 1.0f);
+			if (clip.w <= 1e-4f) continue;
+			const float ndcX = clip.x / clip.w, ndcY = clip.y / clip.w;
+			if (ndcX < -1.0f || ndcX > 1.0f || ndcY < -1.0f || ndcY > 1.0f) continue;
+			const float sx = (ndcX * 0.5f + 0.5f) * w;
+			const float sy = (1.0f - (ndcY * 0.5f + 0.5f)) * h;
+
+			std::string up = LD(co.Name);
+			for (char& ch : up) ch = (char)std::toupper((unsigned char)ch);
+			labels.push_back({ ImVec2(sx, sy), co.Population, std::move(up) });
+		}
+
+		std::sort(labels.begin(), labels.end(),
+			[](const Lbl& a, const Lbl& b) { return a.rank > b.rank; });
+
+		std::string selUp = LD(m_SelectedCountryName);
+		for (char& ch : selUp) ch = (char)std::toupper((unsigned char)ch);
+
+		ImDrawList* dl = ImGui::GetBackgroundDrawList();   // below UI windows
+		std::vector<ImVec4> taken;
+		taken.reserve(labels.size());
+		for (const auto& L : labels)
+		{
+			const ImVec2 sz = ImGui::CalcTextSize(L.name.c_str());
+			// Center the country label on its centroid.
+			const ImVec2 pos(L.pos.x - sz.x * 0.5f, L.pos.y - sz.y * 0.5f);
+			const ImVec4 box(pos.x - 3.0f, pos.y - 2.0f, pos.x + sz.x + 3.0f, pos.y + sz.y + 2.0f);
+			bool overlaps = false;
+			for (const auto& t : taken)
+				if (box.x < t.z && box.z > t.x && box.y < t.w && box.w > t.y)
+				{ overlaps = true; break; }
+			if (overlaps) continue;
+			taken.push_back(box);
+			const bool sel = (!selUp.empty() && L.name == selUp);
+			const ImU32 col = sel ? IM_COL32(150, 255, 240, (int)(255 * tierA))   // brighter if selected
+			                      : IM_COL32(90, 220, 205, (int)(220 * tierA));   // teal
+			dl->AddText(ImVec2(pos.x + 1.0f, pos.y + 1.0f), IM_COL32(0, 20, 24, (int)(200 * tierA)), L.name.c_str());
+			dl->AddText(pos, col, L.name.c_str());
+		}
+	}
+
+	// Continent + ocean names — the far-zoom LOD tier. They fade IN as the
+	// camera pulls back (when individual countries become too small to read),
+	// so pulling out reads "whole Earth → continents/oceans" and zooming in
+	// hands off to countries, then cities.
+	void HistoricalMapLayer::DrawGeoLabels()
+	{
+		Hazel::Window& win = Hazel::Application::Get().GetWindow();
+		const float w = (float)win.GetWidth();
+		const float h = (float)win.GetHeight();
+		if (w < 1.0f || h < 1.0f) return;
+
+		const glm::vec3 camPos = m_OrbitCamera.GetPosition();
+		const float     R  = GlobeView::kRadius;
+		const float     R2 = R * R;
+		const glm::mat4 vp = m_OrbitCamera.GetViewProjection();
+		const float dist = glm::length(camPos);
+
+		// Fade in as the camera pulls past the country tier (R*2.8) toward the
+		// whole-Earth view (~R*4.2), so continents/oceans own the far zoom.
+		const float a = glm::clamp((dist - R * 2.8f) / (R * 4.2f - R * 2.8f), 0.0f, 1.0f);
+		if (a <= 0.01f) return;
+
+		ImDrawList* dl = ImGui::GetBackgroundDrawList();
+		ImFont* font = ImGui::GetFont();
+		const float S = std::min(w, h);
+
+		struct Geo { const char* name; float lat; float lon; bool ocean; };
+		static const Geo geos[] = {
+			{ "AFRICA", 3.0f, 20.0f, false },        { "EUROPE", 50.0f, 15.0f, false },
+			{ "ASIA", 45.0f, 90.0f, false },         { "NORTH AMERICA", 46.0f, -100.0f, false },
+			{ "SOUTH AMERICA", -15.0f, -60.0f, false }, { "OCEANIA", -25.0f, 134.0f, false },
+			{ "ANTARCTICA", -82.0f, 0.0f, false },
+			{ "PACIFIC OCEAN", 0.0f, -150.0f, true }, { "ATLANTIC OCEAN", 5.0f, -30.0f, true },
+			{ "INDIAN OCEAN", -25.0f, 75.0f, true },  { "SOUTHERN OCEAN", -60.0f, 40.0f, true },
+			{ "ARCTIC OCEAN", 84.0f, 0.0f, true },
+		};
+
+		for (const Geo& g : geos)
+		{
+			const glm::vec3 sp = GlobeView::ToSphere({ g.lat, g.lon });
+			if (glm::dot(sp, camPos) <= R2) continue;              // far hemisphere
+			const glm::vec4 clip = vp * glm::vec4(sp * 1.01f, 1.0f);
+			if (clip.w <= 1e-4f) continue;
+			const float ndcX = clip.x / clip.w, ndcY = clip.y / clip.w;
+			if (ndcX < -1.0f || ndcX > 1.0f || ndcY < -1.0f || ndcY > 1.0f) continue;
+			const float sx = (ndcX * 0.5f + 0.5f) * w;
+			const float sy = (1.0f - (ndcY * 0.5f + 0.5f)) * h;
+
+			// Space out the glyphs for a cartographic feel.
+			std::string t;
+			for (const char* p = g.name; *p; ++p) { t += *p; if (p[1]) t += ' '; }
+
+			const float fs = g.ocean ? glm::clamp(S * 0.021f, 14.0f, 22.0f)
+			                         : glm::clamp(S * 0.030f, 20.0f, 34.0f);
+			const int   av = (int)((g.ocean ? 0.70f : 0.88f) * a * 255.0f);
+			const ImU32 col = g.ocean ? IM_COL32(120, 165, 205, av)
+			                          : IM_COL32(224, 234, 238, av);
+			const ImVec2 ts = font->CalcTextSizeA(fs, FLT_MAX, 0.0f, t.c_str());
+			const ImVec2 pos(sx - ts.x * 0.5f, sy - ts.y * 0.5f);
+			dl->AddText(font, fs, ImVec2(pos.x + 1.5f, pos.y + 1.5f),
+				IM_COL32(0, 10, 14, (int)(a * 150)), t.c_str());
+			dl->AddText(font, fs, pos, col, t.c_str());
+		}
+	}
+
+	// Province / state names — the mid-zoom LOD tier, between countries and
+	// cities. Only shown once the camera is close enough to a country that the
+	// division labels won't crowd; steel-blue, mixed case, overlap-culled.
+	void HistoricalMapLayer::DrawAdminLabels()
+	{
+		if (m_Admin1.All().empty()) return;
+
+		Hazel::Window& win = Hazel::Application::Get().GetWindow();
+		const float w = (float)win.GetWidth();
+		const float h = (float)win.GetHeight();
+		if (w < 1.0f || h < 1.0f) return;
+
+		const glm::vec3 camPos = m_OrbitCamera.GetPosition();
+		const float     R  = GlobeView::kRadius;
+		const float     R2 = R * R;
+		const glm::mat4 vp = m_OrbitCamera.GetViewProjection();
+		// LOD: provinces sit between countries and cities. Cross-fade so they
+		// peak at the mid tier and ghost toward the neighbours.
+		const float tierA = TierAlpha(glm::length(camPos), R * 1.8f, R * 2.3f, R * 0.5f);
+		if (tierA <= 0.02f) return;
+
+		struct Lbl { ImVec2 pos; std::string name; };
+		std::vector<Lbl> labels;
+		labels.reserve(m_Admin1.All().size());
+		for (const auto& d : m_Admin1.All())
+		{
+			const glm::vec3 sp = GlobeView::ToSphere(d.Location);
+			if (glm::dot(sp, camPos) <= R2) continue;
+			const glm::vec4 clip = vp * glm::vec4(sp * 1.01f, 1.0f);
+			if (clip.w <= 1e-4f) continue;
+			const float ndcX = clip.x / clip.w, ndcY = clip.y / clip.w;
+			if (ndcX < -1.0f || ndcX > 1.0f || ndcY < -1.0f || ndcY > 1.0f) continue;
+			const float sx = (ndcX * 0.5f + 0.5f) * w;
+			const float sy = (1.0f - (ndcY * 0.5f + 0.5f)) * h;
+			labels.push_back({ ImVec2(sx, sy), LD(d.Name) });
+		}
+
+		ImDrawList* dl = ImGui::GetBackgroundDrawList();
+		std::vector<ImVec4> taken;
+		taken.reserve(labels.size());
+		for (const auto& L : labels)
+		{
+			const ImVec2 sz = ImGui::CalcTextSize(L.name.c_str());
+			const ImVec2 pos(L.pos.x - sz.x * 0.5f, L.pos.y - sz.y * 0.5f);
+			const ImVec4 box(pos.x - 2.0f, pos.y - 1.0f, pos.x + sz.x + 2.0f, pos.y + sz.y + 1.0f);
+			bool overlaps = false;
+			for (const auto& t : taken)
+				if (box.x < t.z && box.z > t.x && box.y < t.w && box.w > t.y)
+				{ overlaps = true; break; }
+			if (overlaps) continue;
+			taken.push_back(box);
+			dl->AddText(ImVec2(pos.x + 1.0f, pos.y + 1.0f), IM_COL32(0, 12, 18, (int)(190 * tierA)), L.name.c_str());
+			dl->AddText(pos, IM_COL32(158, 178, 200, (int)(225 * tierA)), L.name.c_str());
 		}
 	}
 
@@ -4466,26 +7085,17 @@ namespace HistoricalMap {
 				if (litGlobe && dense && !isSelected)
 					continue;
 				const glm::vec3 civColor = ColorForCiv(civ.Name);
-				const float a = isSelected ? (0.6f + 0.4f * pulse) : 1.0f;
-				const glm::vec4 outlineCol{ civColor.r, civColor.g, civColor.b, a };
-				const float fillAlpha = isSelected ? 0.38f : 0.22f;
-				const glm::vec4 fillCol{ civColor.r, civColor.g, civColor.b, fillAlpha };
+				// M93: cleaner selection. The old flat 0.22-0.38 fills turned the
+				// globe into muddy translucent blobs. Now only the SELECTED
+				// polity gets a faint whitened glow fill + a bright pulsing
+				// outline; every other polity is just a thin faint outline.
+				const float outA = isSelected ? (0.70f + 0.30f * pulse)
+				                              : (litGlobe ? 0.26f : 0.42f);
+				const glm::vec4 outlineCol{ civColor.r, civColor.g, civColor.b, outA };
 
-				// Solid tinted fill on the sphere surface. Each cached
-				// triangle's vertices go through ToSphere and are lifted
-				// slightly along the surface normal so they sit above the
-				// back-disc and below the outlines. Drawn only when all three
-				// vertices face the camera.
-				if (!dense || isSelected)
-					for (size_t i = 0; i + 2 < snap.Triangles.size(); i += 3)
-					{
-						const glm::vec3 sa = GlobeView::ToSphere(snap.Triangles[i]);
-						const glm::vec3 sb = GlobeView::ToSphere(snap.Triangles[i + 1]);
-						const glm::vec3 sc = GlobeView::ToSphere(snap.Triangles[i + 2]);
-						if (!isFront(sa) || !isFront(sb) || !isFront(sc)) continue;
-						const float lift = 1.002f;
-						Hazel::Renderer2D::DrawTriangle(sa * lift, sb * lift, sc * lift, fillCol);
-					}
+				// M93b: no area fill at all — selection is shown purely by the
+				// bright pulsing outline below. The translucent fill just muddied
+				// the globe (the "yellow blob"); dropping it keeps it clean.
 
 				for (const auto& ring : snap.Rings)
 				{
@@ -4502,9 +7112,13 @@ namespace HistoricalMap {
 		//     layer above; cities are the constant geographic reference.
 		{
 			const glm::vec3 worldUp(0.0f, 1.0f, 0.0f);
-			const int minScore = CityMinScore();
+			// City dots are the innermost tier: hidden at far zoom (clean
+			// continent/country view), appearing as you zoom into a region.
+			const int minScore = (glm::length(camPos) > R * 2.3f)
+				? 2000000000 : CityMinScore();
 			for (const auto& city : m_Cities.All())
 			{
+				if (!city.ExistsAt(m_Year)) continue;       // not founded yet (M99)
 				if (CityScore(city) < minScore) continue;   // zoom tier
 
 				const glm::vec3 surface = GlobeView::ToSphere(city.Location);
@@ -4529,22 +7143,20 @@ namespace HistoricalMap {
 				// Bigger dots for bigger cities; capitals get a gold ring.
 				const float pf = city.Population > 8000000 ? 1.35f
 				               : city.Population > 2000000 ? 1.1f : 0.9f;
+				// Minimal, crisp markers (no glow blobs). Capital = a small hollow
+				// gold ring with a tiny core (the standard capital glyph); other
+				// cities = a single tiny dot.
 				if (city.Capital)
 				{
-					// Gold star-ish: outer ring + warm core.
-					Hazel::Renderer2D::DrawQuad(billboard(3.1f * pf),
-						glm::vec4{ 1.0f, 0.82f, 0.35f, 0.22f });
-					Hazel::Renderer2D::DrawQuad(billboard(1.9f * pf),
-						glm::vec4{ 1.0f, 0.86f, 0.42f, 0.95f });
-					Hazel::Renderer2D::DrawQuad(billboard(0.8f * pf),
-						glm::vec4{ 1.0f, 0.98f, 0.85f, 1.0f });
+					Hazel::Renderer2D::DrawCircle(billboard(1.6f * pf),
+						glm::vec4{ 1.0f, 0.85f, 0.42f, 0.95f }, 0.35f, 0.05f);
+					Hazel::Renderer2D::DrawCircle(billboard(0.55f * pf),
+						glm::vec4{ 1.0f, 0.96f, 0.80f, 1.0f }, 1.0f, 0.1f);
 				}
 				else
 				{
-					Hazel::Renderer2D::DrawQuad(billboard(2.4f * pf),
-						glm::vec4{ 0.75f, 0.88f, 1.0f, 0.16f });
-					Hazel::Renderer2D::DrawQuad(billboard(1.4f * pf),
-						glm::vec4{ 0.90f, 0.96f, 1.0f, 0.95f });
+					Hazel::Renderer2D::DrawCircle(billboard(0.8f * pf),
+						glm::vec4{ 0.92f, 0.96f, 1.0f, 0.95f }, 1.0f, 0.12f);
 				}
 			}
 		}
@@ -4564,13 +7176,15 @@ namespace HistoricalMap {
 				x = glm::normalize(x);
 				const glm::vec3 y = glm::cross(z, x);
 				const glm::vec3 pos = surface + z * 0.4f;
-				glm::mat4 m(1.0f);
-				const float s = 1.1f;
-				m[0] = glm::vec4(x * s, 0.0f);
-				m[1] = glm::vec4(y * s, 0.0f);
-				m[2] = glm::vec4(z * s, 0.0f);
-				m[3] = glm::vec4(pos,   1.0f);
-				Hazel::Renderer2D::DrawQuad(m, glm::vec4{ 0.85f, 0.55f, 1.0f, 0.9f });
+				auto pm = [&](float s) {
+					glm::mat4 m(1.0f);
+					m[0] = glm::vec4(x * s, 0.0f);
+					m[1] = glm::vec4(y * s, 0.0f);
+					m[2] = glm::vec4(z * s, 0.0f);
+					m[3] = glm::vec4(pos,   1.0f);
+					return m;
+				};
+				Hazel::Renderer2D::DrawCircle(pm(0.85f), glm::vec4{ 0.90f, 0.70f, 1.0f, 0.95f }, 1.0f, 0.12f);
 			}
 		}
 
@@ -4579,7 +7193,12 @@ namespace HistoricalMap {
 			constexpr int   kEventWindow = 50;
 			const glm::vec3 worldUp(0.0f, 1.0f, 0.0f);
 			const float ringPulse = 0.5f + 0.5f * std::sin(m_Time * 5.0f);
-			for (const auto& e : m_Events.ActiveNear(m_Year, kEventWindow))
+			// LOD (M94): event pins are detail — fade them out at far zoom so the
+			// whole-globe view isn't a field of markers; they appear as you zoom
+			// in to a region. Skip the whole layer when fully faded.
+			const float evTierA = TierAlpha(glm::length(camPos), R * 1.05f, R * 1.7f, R * 0.5f);
+			for (const auto& e : (evTierA <= 0.02f ? std::vector<HistoricalEvent>{}
+			                                       : m_Events.ActiveNear(m_Year, kEventWindow)))
 			{
 				const int dy = std::abs(e.Year - m_Year);
 				const float closeness = 1.0f - (float)dy / (float)kEventWindow;
@@ -4600,29 +7219,21 @@ namespace HistoricalMap {
 				const glm::vec3 hue = e.Current ? glm::vec3(0.90f, 0.32f, 0.28f)
 				                    : e.FromAi  ? glm::vec3(0.93f, 0.58f, 0.28f)
 				                                : glm::vec3(1.0f, 0.9f, 0.5f);
-				const glm::vec4 dotCol { hue.r, hue.g, hue.b, 0.6f + 0.4f * closeness };
-				const glm::vec4 ringCol{ hue.r, hue.g, hue.b, (0.5f + 0.5f * ringPulse) * closeness };
+				const glm::vec4 dotCol { hue.r, hue.g, hue.b, (0.6f + 0.4f * closeness) * evTierA };
+				const glm::vec4 ringCol{ hue.r, hue.g, hue.b, (0.28f + 0.30f * ringPulse) * closeness * evTierA };
 
-				// Solid dot quad (billboarded).
-				{
+				// Clean ROUND dot: soft glow halo + bright core (no square, no
+				// busy 16-line ring — those turned into a field of hatched boxes).
+				auto bb = [&](float s) {
 					glm::mat4 m(1.0f);
-					const float s = 1.2f;
 					m[0] = glm::vec4(x * s, 0.0f);
 					m[1] = glm::vec4(y * s, 0.0f);
 					m[2] = glm::vec4(z * s, 0.0f);
 					m[3] = glm::vec4(surfaceOut, 1.0f);
-					Hazel::Renderer2D::DrawQuad(m, dotCol);
-				}
-				// Pulsing ring around it.
-				constexpr int kRingSeg = 16;
-				for (int i = 0; i < kRingSeg; ++i)
-				{
-					const float t0 = (float)i       / kRingSeg * glm::two_pi<float>();
-					const float t1 = (float)(i + 1) / kRingSeg * glm::two_pi<float>();
-					glm::vec3 a = surfaceOut + ringR * (std::cos(t0) * x + std::sin(t0) * y);
-					glm::vec3 b = surfaceOut + ringR * (std::cos(t1) * x + std::sin(t1) * y);
-					Hazel::Renderer2D::DrawLine(a, b, ringCol);
-				}
+					return m;
+				};
+				Hazel::Renderer2D::DrawCircle(bb(0.85f), dotCol, 1.0f, 0.12f);
+				(void)ringCol; (void)ringR;
 			}
 		}
 
@@ -4699,7 +7310,144 @@ namespace HistoricalMap {
 			}
 		}
 
-		// 6. Last-click marker — small billboard at the clicked surface point.
+		// 5c. Analysis overlay (M106): the affair's epicentre, an arc to every
+		//     involved country (colour + alpha = the model's strength judgement,
+		//     teal = peripheral, red = principal), and — when a chain is
+		//     selected — that country's cause-and-effect path, oldest first,
+		//     ending at the affair.
+		if (m_ShowAnalysisViz && m_AnalysisResult.Ok)
+		{
+			const AnalysisResult& A = m_AnalysisResult;
+			const float flow = 0.55f + 0.45f * std::sin(m_Time * 2.5f);
+
+			// Billboarded ring at a lat/lon — the analysis layer's marker.
+			auto ringAt = [&](const LatLon& where, float radius, const glm::vec4& col)
+			{
+				const glm::vec3 surface = GlobeView::ToSphere(where);
+				if (!isFront(surface)) return;
+				const glm::vec3 z = glm::normalize(camPos - surface);
+				const glm::vec3 worldUp(0.0f, 1.0f, 0.0f);
+				glm::vec3 x = glm::cross(worldUp, z);
+				if (glm::length(x) < 1e-3f) x = glm::vec3(1.0f, 0.0f, 0.0f);
+				x = glm::normalize(x);
+				const glm::vec3 y = glm::cross(z, x);
+				const glm::vec3 c0 = surface + z * 0.5f;
+				constexpr int seg = 20;
+				for (int i = 0; i < seg; ++i)
+				{
+					const float t0 = (float)i       / seg * glm::two_pi<float>();
+					const float t1 = (float)(i + 1) / seg * glm::two_pi<float>();
+					// This Hazel build's DrawLine takes the second point by
+					// non-const reference, so the endpoints must be mutable.
+					glm::vec3 aa  = c0 + radius * (std::cos(t0) * x + std::sin(t0) * y);
+					glm::vec3 bb2 = c0 + radius * (std::cos(t1) * x + std::sin(t1) * y);
+					Hazel::Renderer2D::DrawLine(aa, bb2, col);
+				}
+			};
+
+			const bool chainMode = m_AnalysisChainSel >= 0 &&
+			                       m_AnalysisChainSel < (int)A.Countries.size() &&
+			                       !A.Countries[m_AnalysisChainSel].Chain.empty();
+			// M107: -2 selects the affair's OWN Wikidata causal chain.
+			const bool topicChainMode = m_AnalysisChainSel == -2 &&
+			                            (!A.TopicChain.empty() || !A.TopicEffects.empty());
+
+			// The affair itself: pulsing double ring, current-affairs red.
+			if (A.HasEpicenter)
+			{
+				const glm::vec4 hot{ 0.95f, 0.35f, 0.30f, 0.90f };
+				ringAt(A.Epicenter, 2.6f + 1.0f * flow, hot);
+				ringAt(A.Epicenter, 1.2f, hot);
+			}
+
+			if (topicChainMode)
+			{
+				// Draw a sequence of chain nodes as node→node arcs; causes flow
+				// IN to the epicentre, effects flow OUT of it.
+				auto drawSeq = [&](const std::vector<AnalysisChainNode>& nodes,
+				                   bool intoEpicenter, const glm::vec3& hue)
+				{
+					LatLon prevLoc{ 0.0f, 0.0f }, firstLoc{ 0.0f, 0.0f };
+					bool   hasPrev = false, hasFirst = false;
+					const int n = (int)nodes.size();
+					for (int k = 0; k < n; ++k)
+					{
+						const SearchHit& hit = nodes[k].Hit;
+						if (!hit.HasCoords) continue;   // honest gap: unplaced node
+						const LatLon loc{ hit.Lat, hit.Lon };
+						const float t = n > 1 ? (float)k / (float)(n - 1) : 1.0f;
+						const glm::vec4 col{ hue.r, hue.g, hue.b, 0.35f + 0.55f * t };
+						if (hasPrev)
+							strokeArc(prevLoc, loc, 32, col);
+						ringAt(loc, 1.1f + 1.2f * t, col);
+						prevLoc = loc;
+						hasPrev = true;
+						if (!hasFirst) { firstLoc = loc; hasFirst = true; }
+					}
+					if (hasPrev && A.HasEpicenter)
+					{
+						const glm::vec4 tie{ 0.95f, 0.40f, 0.30f, 0.45f + 0.45f * flow };
+						// Causes converge on the affair; effects radiate from it.
+						if (intoEpicenter) strokeArc(prevLoc, A.Epicenter, 32, tie);
+						else               strokeArc(A.Epicenter, firstLoc, 32, tie);
+					}
+				};
+				// Causes in gold, converging on the affair; effects in
+				// red-orange, radiating out of it.
+				drawSeq(A.TopicChain,   true,  glm::vec3(0.95f, 0.75f, 0.35f));
+				drawSeq(A.TopicEffects, false, glm::vec3(0.95f, 0.50f, 0.25f));
+			}
+			else if (!chainMode)
+			{
+				// HORIZONTAL: one great-circle arc per involved country.
+				for (const auto& c : A.Countries)
+				{
+					if (!c.HasLocation || !A.HasEpicenter) continue;
+					const float s = c.Strength;
+					const glm::vec4 col{ 0.25f + 0.70f * s, 0.60f - 0.30f * s,
+					                     0.65f - 0.40f * s, 0.30f + 0.55f * s * flow };
+					strokeArc(A.Epicenter, c.Location, 40, col);
+					ringAt(c.Location, 1.4f + 1.8f * s,
+						glm::vec4{ col.r, col.g, col.b, 0.85f });
+				}
+			}
+			else
+			{
+				// VERTICAL: the selected country's chain, oldest → newest → the
+				// affair. Gold brightens along the chain so direction reads.
+				const AnalysisCountry& c = A.Countries[m_AnalysisChainSel];
+
+				// Context: keep the country's own arc faintly visible.
+				if (c.HasLocation && A.HasEpicenter)
+					strokeArc(A.Epicenter, c.Location, 40,
+						glm::vec4{ 0.9f, 0.4f, 0.35f, 0.18f });
+
+				LatLon prevLoc{ 0.0f, 0.0f };
+				bool   hasPrev = false;
+				const int n = (int)c.Chain.size();
+				for (int k = 0; k < n; ++k)
+				{
+					const SearchHit& hit = c.Chain[k].Hit;
+					if (!hit.HasCoords) continue;   // honest gap: unplaced node
+					const LatLon loc{ hit.Lat, hit.Lon };
+					const float t = n > 1 ? (float)k / (float)(n - 1) : 1.0f;
+					const glm::vec4 col{ 0.85f + 0.10f * t, 0.70f - 0.25f * t,
+					                     0.35f - 0.15f * t, 0.35f + 0.55f * t };
+					if (hasPrev)
+						strokeArc(prevLoc, loc, 32, col);
+					ringAt(loc, 1.1f + 1.2f * t, col);
+					prevLoc = loc;
+					hasPrev = true;
+				}
+				// The chain arrives at the affair.
+				if (hasPrev && A.HasEpicenter)
+					strokeArc(prevLoc, A.Epicenter, 32,
+						glm::vec4{ 0.95f, 0.40f, 0.30f, 0.45f + 0.45f * flow });
+			}
+		}
+
+		// 6. Last-click marker (M93) — a clean pulsing cyan ring + bright core
+		//    dot at the clicked point, instead of the old flat red square.
 		if (m_HasLastClick)
 		{
 			const glm::vec3 surface = GlobeView::ToSphere(m_LastClickLatLon);
@@ -4713,13 +7461,24 @@ namespace HistoricalMap {
 				const glm::vec3 y = glm::cross(z, x);
 				const glm::vec3 pos = surface + z * 0.4f;
 
-				glm::mat4 m(1.0f);
-				const float s = 2.0f;
-				m[0] = glm::vec4(x * s, 0.0f);
-				m[1] = glm::vec4(y * s, 0.0f);
-				m[2] = glm::vec4(z * s, 0.0f);
-				m[3] = glm::vec4(pos,   1.0f);
-				Hazel::Renderer2D::DrawQuad(m, glm::vec4{ 1.0f, 0.25f, 0.25f, 1.0f });
+				const float pulse = 0.5f + 0.5f * std::sin(m_Time * 4.5f);
+				auto billboard = [&](float s) {
+					glm::mat4 m(1.0f);
+					m[0] = glm::vec4(x * s, 0.0f);
+					m[1] = glm::vec4(y * s, 0.0f);
+					m[2] = glm::vec4(z * s, 0.0f);
+					m[3] = glm::vec4(pos,   1.0f);
+					return m;
+				};
+				// Expanding, fading ring (radar ping).
+				const float ringS = 2.6f + 2.4f * pulse;
+				Hazel::Renderer2D::DrawCircle(billboard(ringS),
+					glm::vec4{ 0.40f, 0.95f, 1.0f, 0.85f * (1.0f - pulse) }, 0.10f, 0.02f);
+				// Steady thin ring + bright core dot.
+				Hazel::Renderer2D::DrawCircle(billboard(2.4f),
+					glm::vec4{ 0.55f, 0.97f, 1.0f, 0.9f }, 0.12f, 0.02f);
+				Hazel::Renderer2D::DrawQuad(billboard(0.7f),
+					glm::vec4{ 0.85f, 0.99f, 1.0f, 1.0f });
 			}
 		}
 	}
@@ -5090,6 +7849,64 @@ namespace HistoricalMap {
 		bool pendingConfirm = false;   // left-click on the active selection
 		bool pendingMenu    = false;   // right-click → context menu
 		std::string pendingWord;       // plain single-word click → search
+		int  pendingClickWord = -1;    // word index of that click (M107)
+
+		// M107: entity highlighting. Active only in the Reader body, and only
+		// when an annotation index exists. Recognized entity phrases render in
+		// their kind's colour; a click on one navigates to the entity instead
+		// of searching the word.
+		const bool entityMode = (std::strcmp(id, "rdbody") == 0) &&
+		                        !m_ReaderEntityIndex.empty();
+		int entLeft = 0;    // tokens remaining in the active entity span
+		int entIdx  = -1;   // which entity that span belongs to
+		std::unordered_map<int, int> entityWords;   // word index → entity index
+
+		auto normTok = [](std::string w)
+		{
+			while (!w.empty() && (unsigned char)w.front() < 0x80 &&
+			       std::ispunct((unsigned char)w.front()))
+				w.erase(w.begin());
+			while (!w.empty() && (unsigned char)w.back() < 0x80 &&
+			       std::ispunct((unsigned char)w.back()))
+				w.pop_back();
+			for (char& ch : w)
+				if ((unsigned char)ch < 0x80) ch = (char)std::tolower((unsigned char)ch);
+			return w;
+		};
+		// Peek the next token after `pos` without rendering — same tokenizer
+		// as the main loop. Returns the position AFTER the token, npos at end.
+		auto peekTok = [&](size_t pos, std::string& outNorm) -> size_t
+		{
+			while (pos < text.size() && std::isspace((unsigned char)text[pos])) ++pos;
+			if (pos >= text.size()) return std::string::npos;
+			size_t q = pos;
+			if ((unsigned char)text[pos] < 0x80)
+			{
+				while (q < text.size() && (unsigned char)text[q] < 0x80 &&
+				       !std::isspace((unsigned char)text[q])) ++q;
+			}
+			else
+			{
+				const unsigned char c0 = (unsigned char)text[pos];
+				const size_t len = (c0 >= 0xF0) ? 4 : (c0 >= 0xE0) ? 3 : 2;
+				q = std::min(text.size(), pos + len);
+			}
+			outNorm = normTok(text.substr(pos, q - pos));
+			return q;
+		};
+		auto entityColor = [](HitKind k) -> ImVec4
+		{
+			switch (k)
+			{
+				case HitKind::Person:  return ImVec4(0.85f, 0.65f, 1.00f, 1.0f);   // purple
+				case HitKind::Country:
+				case HitKind::Region:  return ImVec4(0.35f, 0.90f, 0.80f, 1.0f);   // teal
+				case HitKind::Event:   return ImVec4(1.00f, 0.80f, 0.40f, 1.0f);   // gold
+				case HitKind::Policy:  return ImVec4(0.95f, 0.60f, 0.30f, 1.0f);   // orange
+				case HitKind::City:    return ImVec4(0.45f, 0.85f, 0.95f, 1.0f);   // cyan
+				default:               return ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
+			}
+		};
 
 		while (i < n)
 		{
@@ -5125,11 +7942,52 @@ namespace HistoricalMap {
 			const bool srcSpaceAfter =
 				(i < n) && text[i] != '\n' && std::isspace((unsigned char)text[i]);
 
+			// M107: does an entity phrase start at this word? Greedy: the
+			// longest candidate wins ("United States trade war" over
+			// "United States"). Lookahead peeks the source text; it never
+			// renders, so layout is unaffected.
+			if (entityMode && entLeft == 0)
+			{
+				const std::string norm = normTok(word);
+				auto cand = m_ReaderEntityIndex.find(norm);
+				if (cand != m_ReaderEntityIndex.end())
+				{
+					for (int ci : cand->second)
+					{
+						const auto& toks = m_ReaderEntities[ci].Tokens;
+						bool ok = true;
+						size_t pos = i;   // i already sits after the current token
+						std::string nx;
+						for (size_t t = 1; t < toks.size() && ok; ++t)
+						{
+							pos = peekTok(pos, nx);
+							if (pos == std::string::npos || nx != toks[t]) ok = false;
+						}
+						if (ok)
+						{
+							entLeft = (int)toks.size();
+							entIdx  = ci;
+							break;
+						}
+					}
+				}
+			}
+			const bool inEntity = entityMode && entLeft > 0 && entIdx >= 0;
+
 			const float w = ImGui::CalcTextSize(word.c_str()).x;
 			if (!lineStart && ImGui::GetCursorPosX() + w > rightEdge)
 				ImGui::NewLine();
 
+			if (inEntity)
+				ImGui::PushStyleColor(ImGuiCol_Text,
+					entityColor(m_ReaderEntities[entIdx].Hit.Kind));
 			ImGui::TextUnformatted(word.c_str());
+			if (inEntity)
+			{
+				ImGui::PopStyleColor();
+				entityWords[wordIdx] = entIdx;
+				--entLeft;
+			}
 
 			// Selection highlight (uses last frame's range for words already
 			// drawn — one frame of lag, visually fine).
@@ -5266,7 +8124,11 @@ namespace HistoricalMap {
 			{
 				m_LinkSelId.clear();
 				m_LinkSelAnchor = m_LinkSelEnd = -1;
-				if (!phrase.empty()) pendingWord = phrase;
+				if (!phrase.empty())
+				{
+					pendingWord      = phrase;
+					pendingClickWord = lo;   // M107: entity click check below
+				}
 			}
 			else if (!phrase.empty())
 			{
@@ -5313,6 +8175,15 @@ namespace HistoricalMap {
 		ImGui::PopID();
 
 		// Deferred dispatch — nothing below reads `text`.
+		// M107: a plain click on a recognized entity phrase navigates to that
+		// entity (globe + info window) instead of searching the word.
+		int entityNav = -1;
+		if (pendingClickWord >= 0)
+		{
+			auto it = entityWords.find(pendingClickWord);
+			if (it != entityWords.end()) entityNav = it->second;
+		}
+
 		std::string toSearch;
 		if (pendingConfirm)
 		{
@@ -5320,11 +8191,17 @@ namespace HistoricalMap {
 			m_LinkSelHasSelection = false;
 			m_LinkSelId.clear();
 			m_LinkSelAnchor = m_LinkSelEnd = -1;
+			entityNav = -1;   // an explicit phrase confirm always searches
 		}
-		if (!pendingWord.empty())
-			toSearch = pendingWord;
-		if (!toSearch.empty())
-			OpenReader(toSearch);
+		if (entityNav >= 0 && entityNav < (int)m_ReaderEntities.size())
+			NavigateToHit(m_ReaderEntities[entityNav].Hit);
+		else
+		{
+			if (!pendingWord.empty())
+				toSearch = pendingWord;
+			if (!toSearch.empty())
+				OpenReader(toSearch);
+		}
 	}
 
 	void HistoricalMapLayer::OpenAskAI(const std::string& query)
@@ -5427,6 +8304,7 @@ namespace HistoricalMap {
 		m_ReaderQuery  = query;
 		m_ReaderResult = {};
 		m_ReaderState  = FetchState::Loading;
+		ClearReaderEntities();   // M107: annotation belongs to the OLD article
 
 		m_Wiki->FetchArticleAsync(query,
 			[this, myToken](WikipediaArticle a)
@@ -5773,6 +8651,7 @@ namespace HistoricalMap {
 		const HistoricalEvent& e = all[eventIndex];
 
 		m_SelectedEventIndex = eventIndex;
+		m_AnalysisSelected   = false;   // M108: the event takes the window
 		m_Year = glm::clamp(e.Year, m_YearMin, m_YearMax);
 		m_LastClickLatLon = e.Location;
 		m_HasLastClick = true;

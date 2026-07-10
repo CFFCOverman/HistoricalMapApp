@@ -3,8 +3,13 @@
   "_provider_options": "anthropic | openai | openai-compat",
   "_base_url_note": "Only for openai-compat: the full HTTPS chat-completions endpoint, e.g. https://api.groq.com/openai/v1/chat/completions",
 
+  "_google_note": "Optional. Only needed for the '+Google' box in the search bar; Wikipedia needs no credentials. Get a key at console.cloud.google.com (enable 'Custom Search API') and a cx at programmablesearchengine.google.com. Env: HM_GOOGLE_API_KEY / HM_GOOGLE_CX.",
+
   "provider": "anthropic",
   "api_key": "sk-ant-REPLACE-ME",
   "model": "claude-3-5-haiku-latest",
-  "base_url": ""
+  "base_url": "",
+
+  "google_api_key": "",
+  "google_cx": ""
 }

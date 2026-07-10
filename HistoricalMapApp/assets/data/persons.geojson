@@ -1870,6 +1870,730 @@
      52.23
     ]
    }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Hammurabi",
+    "altName": "",
+    "birthYear": -1810,
+    "deathYear": -1750,
+    "deathPlace": [
+     44.42,
+     32.54
+    ],
+    "civ": "Babylonia",
+    "wikipedia": "https://en.wikipedia.org/wiki/Hammurabi",
+    "keywords": [
+     "law code",
+     "Mesopotamia"
+    ],
+    "description": "Babylonian king famed for one of the earliest written law codes."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.42,
+     32.54
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Cleopatra",
+    "altName": "Cleopatra VII",
+    "birthYear": -69,
+    "deathYear": -30,
+    "deathPlace": [
+     29.9,
+     31.2
+    ],
+    "civ": "Ptolemaic Egypt",
+    "wikipedia": "https://en.wikipedia.org/wiki/Cleopatra",
+    "keywords": [
+     "Egypt",
+     "Rome",
+     "pharaoh"
+    ],
+    "description": "Last active ruler of Ptolemaic Egypt."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     29.9,
+     31.2
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Mansa Musa",
+    "altName": "",
+    "birthYear": 1280,
+    "deathYear": 1337,
+    "deathPlace": [
+     -3.0,
+     16.77
+    ],
+    "civ": "Mali Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Mansa_Musa",
+    "keywords": [
+     "Mali",
+     "gold",
+     "hajj"
+    ],
+    "description": "Mali emperor, possibly the richest person in history."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.0,
+     12.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ibn Battuta",
+    "altName": "",
+    "birthYear": 1304,
+    "deathYear": 1369,
+    "deathPlace": [
+     -7.6,
+     33.6
+    ],
+    "civ": "Marinid",
+    "wikipedia": "https://en.wikipedia.org/wiki/Ibn_Battuta",
+    "keywords": [
+     "travel",
+     "geography",
+     "Islam"
+    ],
+    "description": "Moroccan scholar who journeyed across the medieval world."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -5.81,
+     35.78
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Timur",
+    "altName": "Tamerlane",
+    "birthYear": 1336,
+    "deathYear": 1405,
+    "deathPlace": [
+     71.4,
+     42.9
+    ],
+    "civ": "Timurid Empire",
+    "wikipedia": "https://en.wikipedia.org/wiki/Timur",
+    "keywords": [
+     "conquest",
+     "Samarkand"
+    ],
+    "description": "Turco-Mongol conqueror who founded the Timurid Empire."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     66.8,
+     39.1
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Galileo Galilei",
+    "altName": "",
+    "birthYear": 1564,
+    "deathYear": 1642,
+    "deathPlace": [
+     11.3,
+     43.7
+    ],
+    "civ": "Renaissance Italy",
+    "wikipedia": "https://en.wikipedia.org/wiki/Galileo_Galilei",
+    "keywords": [
+     "astronomy",
+     "physics",
+     "telescope"
+    ],
+    "description": "Father of observational astronomy and modern physics."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     11.3,
+     43.7
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "George Washington",
+    "altName": "",
+    "birthYear": 1732,
+    "deathYear": 1799,
+    "deathPlace": [
+     -77.1,
+     38.7
+    ],
+    "civ": "United States",
+    "wikipedia": "https://en.wikipedia.org/wiki/George_Washington",
+    "keywords": [
+     "USA",
+     "revolution",
+     "president"
+    ],
+    "description": "Commander of the Revolution and first US president."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -76.9,
+     38.2
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Simon Bolivar",
+    "altName": "El Libertador",
+    "birthYear": 1783,
+    "deathYear": 1830,
+    "deathPlace": [
+     -74.2,
+     11.24
+    ],
+    "civ": "Gran Colombia",
+    "wikipedia": "https://en.wikipedia.org/wiki/Simon_Bolivar",
+    "keywords": [
+     "independence",
+     "South America"
+    ],
+    "description": "Liberator of much of South America from Spanish rule."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -66.9,
+     10.5
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Toussaint Louverture",
+    "altName": "",
+    "birthYear": 1743,
+    "deathYear": 1803,
+    "deathPlace": [
+     6.3,
+     46.9
+    ],
+    "civ": "Haiti",
+    "wikipedia": "https://en.wikipedia.org/wiki/Toussaint_Louverture",
+    "keywords": [
+     "Haiti",
+     "revolution",
+     "abolition"
+    ],
+    "description": "Leader of the Haitian Revolution against slavery."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -72.2,
+     19.7
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Charles Darwin",
+    "altName": "",
+    "birthYear": 1809,
+    "deathYear": 1882,
+    "deathPlace": [
+     0.05,
+     51.3
+    ],
+    "civ": "United Kingdom",
+    "wikipedia": "https://en.wikipedia.org/wiki/Charles_Darwin",
+    "keywords": [
+     "evolution",
+     "science",
+     "biology"
+    ],
+    "description": "Naturalist who proposed evolution by natural selection."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -2.7,
+     52.7
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Karl Marx",
+    "altName": "",
+    "birthYear": 1818,
+    "deathYear": 1883,
+    "deathPlace": [
+     -0.15,
+     51.5
+    ],
+    "civ": "Germany",
+    "wikipedia": "https://en.wikipedia.org/wiki/Karl_Marx",
+    "keywords": [
+     "philosophy",
+     "economics",
+     "socialism"
+    ],
+    "description": "Philosopher whose ideas founded modern communism."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     6.64,
+     49.75
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Queen Victoria",
+    "altName": "",
+    "birthYear": 1819,
+    "deathYear": 1901,
+    "deathPlace": [
+     -1.3,
+     50.8
+    ],
+    "civ": "United Kingdom",
+    "wikipedia": "https://en.wikipedia.org/wiki/Queen_Victoria",
+    "keywords": [
+     "British Empire",
+     "monarch"
+    ],
+    "description": "Long-reigning queen of the British Empire's zenith."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.14,
+     51.5
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Vladimir Lenin",
+    "altName": "",
+    "birthYear": 1870,
+    "deathYear": 1924,
+    "deathPlace": [
+     38.1,
+     55.6
+    ],
+    "civ": "Russia",
+    "wikipedia": "https://en.wikipedia.org/wiki/Vladimir_Lenin",
+    "keywords": [
+     "Russia",
+     "revolution",
+     "communism"
+    ],
+    "description": "Leader of the Russian Revolution and first Soviet head."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.4,
+     54.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Winston Churchill",
+    "altName": "",
+    "birthYear": 1874,
+    "deathYear": 1965,
+    "deathPlace": [
+     -0.18,
+     51.5
+    ],
+    "civ": "United Kingdom",
+    "wikipedia": "https://en.wikipedia.org/wiki/Winston_Churchill",
+    "keywords": [
+     "WWII",
+     "Britain",
+     "statesman"
+    ],
+    "description": "British PM who led the nation through World War II."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -1.36,
+     51.8
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Albert Einstein",
+    "altName": "",
+    "birthYear": 1879,
+    "deathYear": 1955,
+    "deathPlace": [
+     -74.65,
+     40.35
+    ],
+    "civ": "Germany",
+    "wikipedia": "https://en.wikipedia.org/wiki/Albert_Einstein",
+    "keywords": [
+     "physics",
+     "relativity",
+     "Nobel"
+    ],
+    "description": "Physicist who developed the theory of relativity."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     10.0,
+     48.4
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Mustafa Kemal Ataturk",
+    "altName": "",
+    "birthYear": 1881,
+    "deathYear": 1938,
+    "deathPlace": [
+     29.0,
+     41.0
+    ],
+    "civ": "Turkey",
+    "wikipedia": "https://en.wikipedia.org/wiki/Mustafa_Kemal_Ataturk",
+    "keywords": [
+     "Turkey",
+     "republic",
+     "reform"
+    ],
+    "description": "Founder of the modern Turkish republic."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.0,
+     40.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Mao Zedong",
+    "altName": "",
+    "birthYear": 1893,
+    "deathYear": 1976,
+    "deathPlace": [
+     116.4,
+     39.9
+    ],
+    "civ": "China",
+    "wikipedia": "https://en.wikipedia.org/wiki/Mao_Zedong",
+    "keywords": [
+     "China",
+     "communism",
+     "revolution"
+    ],
+    "description": "Founding leader of the People's Republic of China."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.5,
+     27.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sun Yat-sen",
+    "altName": "",
+    "birthYear": 1866,
+    "deathYear": 1925,
+    "deathPlace": [
+     116.4,
+     39.9
+    ],
+    "civ": "China",
+    "wikipedia": "https://en.wikipedia.org/wiki/Sun_Yat-sen",
+    "keywords": [
+     "China",
+     "republic",
+     "revolution"
+    ],
+    "description": "Revolutionary regarded as father of modern China."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     113.4,
+     22.5
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Nelson Mandela",
+    "altName": "Madiba",
+    "birthYear": 1918,
+    "deathYear": 2013,
+    "deathPlace": [
+     28.0,
+     -26.2
+    ],
+    "civ": "South Africa",
+    "wikipedia": "https://en.wikipedia.org/wiki/Nelson_Mandela",
+    "keywords": [
+     "South Africa",
+     "apartheid",
+     "freedom"
+    ],
+    "description": "Anti-apartheid leader and South Africa's first Black president."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.3,
+     -31.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Martin Luther King Jr.",
+    "altName": "",
+    "birthYear": 1929,
+    "deathYear": 1968,
+    "deathPlace": [
+     -90.05,
+     35.15
+    ],
+    "civ": "United States",
+    "wikipedia": "https://en.wikipedia.org/wiki/Martin_Luther_King_Jr.",
+    "keywords": [
+     "civil rights",
+     "USA",
+     "nonviolence"
+    ],
+    "description": "Leader of the American civil rights movement."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -84.39,
+     33.75
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ho Chi Minh",
+    "altName": "",
+    "birthYear": 1890,
+    "deathYear": 1969,
+    "deathPlace": [
+     105.8,
+     21.0
+    ],
+    "civ": "Vietnam",
+    "wikipedia": "https://en.wikipedia.org/wiki/Ho_Chi_Minh",
+    "keywords": [
+     "Vietnam",
+     "independence",
+     "communism"
+    ],
+    "description": "Leader of Vietnamese independence and North Vietnam."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     105.7,
+     18.7
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Kwame Nkrumah",
+    "altName": "",
+    "birthYear": 1909,
+    "deathYear": 1972,
+    "deathPlace": [
+     26.1,
+     44.4
+    ],
+    "civ": "Ghana",
+    "wikipedia": "https://en.wikipedia.org/wiki/Kwame_Nkrumah",
+    "keywords": [
+     "Ghana",
+     "independence",
+     "Pan-Africanism"
+    ],
+    "description": "First president of independent Ghana and Pan-Africanist."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -2.3,
+     4.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ludwig van Beethoven",
+    "altName": "",
+    "birthYear": 1770,
+    "deathYear": 1827,
+    "deathPlace": [
+     16.4,
+     48.2
+    ],
+    "civ": "Austria",
+    "wikipedia": "https://en.wikipedia.org/wiki/Ludwig_van_Beethoven",
+    "keywords": [
+     "music",
+     "composer",
+     "classical"
+    ],
+    "description": "Composer bridging the Classical and Romantic eras."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     7.1,
+     50.7
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "William Shakespeare",
+    "altName": "",
+    "birthYear": 1564,
+    "deathYear": 1616,
+    "deathPlace": [
+     -1.71,
+     52.19
+    ],
+    "civ": "England",
+    "wikipedia": "https://en.wikipedia.org/wiki/William_Shakespeare",
+    "keywords": [
+     "theatre",
+     "poetry",
+     "English"
+    ],
+    "description": "Widely regarded as the greatest writer in English."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -1.71,
+     52.19
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Charles Babbage",
+    "altName": "",
+    "birthYear": 1791,
+    "deathYear": 1871,
+    "deathPlace": [
+     -0.16,
+     51.5
+    ],
+    "civ": "United Kingdom",
+    "wikipedia": "https://en.wikipedia.org/wiki/Charles_Babbage",
+    "keywords": [
+     "computing",
+     "engine",
+     "mathematics"
+    ],
+    "description": "Conceived the first mechanical general-purpose computer."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.1,
+     51.5
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Nikola Tesla",
+    "altName": "",
+    "birthYear": 1856,
+    "deathYear": 1943,
+    "deathPlace": [
+     -73.99,
+     40.75
+    ],
+    "civ": "United States",
+    "wikipedia": "https://en.wikipedia.org/wiki/Nikola_Tesla",
+    "keywords": [
+     "electricity",
+     "invention",
+     "AC"
+    ],
+    "description": "Inventor whose AC system powered the modern world."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     15.31,
+     44.56
+    ]
+   }
   }
  ]
 }

@@ -1489,6 +1489,1126 @@
      28.6
     ]
    }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Founding of Uruk",
+    "year": -4000,
+    "civ": "Sumer",
+    "description": "One of the first cities of Sumer, cradle of urban civilization."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     45.64,
+     31.32
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Unification of Egypt",
+    "year": -3100,
+    "civ": "Ancient Egypt",
+    "description": "Narmer unites Upper and Lower Egypt, founding the First Dynasty."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.0,
+     26.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Indus Valley cities flourish",
+    "year": -2600,
+    "civ": "Indus Valley",
+    "description": "Mohenjo-daro and Harappa reach their peak as planned cities."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     68.14,
+     27.33
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Code of Hammurabi",
+    "year": -1754,
+    "civ": "Babylonia",
+    "description": "Babylonian king Hammurabi issues one of the earliest law codes."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.42,
+     32.54
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Shang dynasty oracle bones",
+    "year": -1200,
+    "civ": "Shang Dynasty",
+    "description": "Earliest Chinese writing on divination bones at Anyang."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.3,
+     36.1
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Olmec colossal heads",
+    "year": -1200,
+    "civ": "Olmec",
+    "description": "The Olmec, Mesoamerica's 'mother culture', carve giant stone heads."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -94.7,
+     17.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Eruption of Thera",
+    "year": -1600,
+    "civ": "Minoan",
+    "description": "Massive volcanic eruption devastates the Minoan world."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     25.4,
+     36.4
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Grand Canal completed",
+    "year": 609,
+    "civ": "Sui Dynasty",
+    "description": "The Sui link north and south China with a vast canal network."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.3,
+     34.8
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "An Lushan Rebellion",
+    "year": 755,
+    "civ": "Tang Dynasty",
+    "description": "A devastating revolt cripples the Tang dynasty."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     108.9,
+     34.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Invention of gunpowder",
+    "year": 900,
+    "civ": "Tang Dynasty",
+    "description": "Chinese alchemists discover gunpowder, later revolutionizing war."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     108.9,
+     34.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Song moveable-type printing",
+    "year": 1040,
+    "civ": "Song Dynasty",
+    "description": "Bi Sheng invents movable-type printing."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.4,
+     34.7
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Mongol conquest of China",
+    "year": 1279,
+    "civ": "Yuan Dynasty",
+    "description": "Kublai Khan completes the Mongol conquest, founding the Yuan."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     116.4,
+     39.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ming voyages of Zheng He",
+    "year": 1405,
+    "civ": "Ming Dynasty",
+    "description": "Treasure fleets sail as far as East Africa."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     118.8,
+     32.1
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Manchu conquest / Qing founded",
+    "year": 1644,
+    "civ": "Qing Dynasty",
+    "description": "The Qing dynasty replaces the Ming in Beijing."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     116.4,
+     39.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Meiji Restoration",
+    "year": 1868,
+    "civ": "Japan",
+    "description": "Japan begins rapid modernization under restored imperial rule."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     135.8,
+     35.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Fall of the Qing / Republic of China",
+    "year": 1912,
+    "civ": "China",
+    "description": "China's last dynasty falls; a republic is proclaimed."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     118.8,
+     32.1
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "People's Republic of China founded",
+    "year": 1949,
+    "civ": "China",
+    "description": "Mao Zedong proclaims the PRC after the civil war."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     116.4,
+     39.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Mongol Empire founded",
+    "year": 1206,
+    "civ": "Mongol Empire",
+    "description": "Genghis Khan unites the steppe tribes into a world empire."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     106.9,
+     47.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Gwanggaeto expands Goguryeo",
+    "year": 400,
+    "civ": "Goguryeo",
+    "description": "Korea's Goguryeo reaches its greatest extent."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     126.0,
+     41.1
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Hangul script promulgated",
+    "year": 1446,
+    "civ": "Joseon",
+    "description": "King Sejong introduces the Korean alphabet."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     127.0,
+     37.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ashoka embraces Buddhism",
+    "year": -261,
+    "civ": "Maurya Empire",
+    "description": "After the Kalinga war, Emperor Ashoka spreads Buddhism."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     85.1,
+     25.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Gupta golden age",
+    "year": 350,
+    "civ": "Gupta Empire",
+    "description": "Science, math (zero) and art flourish under the Guptas."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     85.1,
+     25.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Angkor Wat built",
+    "year": 1150,
+    "civ": "Khmer Empire",
+    "description": "The Khmer build the largest religious monument on Earth."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     103.87,
+     13.41
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Delhi Sultanate established",
+    "year": 1206,
+    "civ": "Delhi Sultanate",
+    "description": "Turkic rule begins in northern India."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.2,
+     28.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Majapahit empire peaks",
+    "year": 1350,
+    "civ": "Majapahit",
+    "description": "A powerful maritime empire dominates the Indonesian archipelago."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.4,
+     -7.5
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Mughal Empire founded",
+    "year": 1526,
+    "civ": "Mughal Empire",
+    "description": "Babur wins at Panipat, founding the Mughal dynasty."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     78.0,
+     27.2
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Taj Mahal completed",
+    "year": 1653,
+    "civ": "Mughal Empire",
+    "description": "Shah Jahan finishes the marble mausoleum for Mumtaz Mahal."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     78.04,
+     27.17
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sepoy Rebellion",
+    "year": 1857,
+    "civ": "British India",
+    "description": "A great uprising against British East India Company rule."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.95,
+     26.85
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Indian independence & partition",
+    "year": 1947,
+    "civ": "India",
+    "description": "British India becomes independent India and Pakistan."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     77.2,
+     28.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Hijra of Muhammad",
+    "year": 622,
+    "civ": "Rashidun",
+    "description": "Muhammad migrates to Medina; year 1 of the Islamic calendar."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     39.61,
+     24.47
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Arab conquest of Persia",
+    "year": 651,
+    "civ": "Rashidun",
+    "description": "The Sasanian Empire falls to the Rashidun Caliphate."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     53.0,
+     32.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Abbasid Baghdad founded",
+    "year": 762,
+    "civ": "Abbasid Caliphate",
+    "description": "The Abbasids build Baghdad, center of the Islamic Golden Age."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.36,
+     33.33
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ottoman capture of Constantinople",
+    "year": 1453,
+    "civ": "Ottoman Empire",
+    "description": "Mehmed II takes the Byzantine capital, ending the empire."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.98,
+     41.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Safavid Empire founded",
+    "year": 1501,
+    "civ": "Safavid Empire",
+    "description": "Ismail I establishes Shia rule in Persia."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     46.29,
+     38.08
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Discovery of Middle East oil",
+    "year": 1908,
+    "civ": "Iran",
+    "description": "Oil struck in Persia reshapes the region's economy."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     49.7,
+     31.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Suez Canal opens",
+    "year": 1869,
+    "civ": "Egypt",
+    "description": "The canal links the Mediterranean and Red seas."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.3,
+     30.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Kingdom of Aksum rises",
+    "year": 100,
+    "civ": "Aksum",
+    "description": "A powerful trading empire emerges in the Ethiopian highlands."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     38.7,
+     14.1
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ghana Empire trades gold",
+    "year": 800,
+    "civ": "Ghana Empire",
+    "description": "West Africa's Ghana grows rich on trans-Saharan gold and salt."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -7.5,
+     15.8
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Mansa Musa's pilgrimage",
+    "year": 1324,
+    "civ": "Mali Empire",
+    "description": "Mali's emperor makes a legendary, gold-laden hajj to Mecca."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -3.0,
+     16.77
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Great Zimbabwe flourishes",
+    "year": 1300,
+    "civ": "Zimbabwe",
+    "description": "A stone-built city dominates southern African trade."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     30.93,
+     -20.27
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Songhai Empire peaks",
+    "year": 1500,
+    "civ": "Songhai",
+    "description": "Songhai becomes one of the largest empires in African history."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.05,
+     16.28
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Kingdom of Kongo Christianized",
+    "year": 1491,
+    "civ": "Kongo",
+    "description": "The Kongo king converts to Christianity after Portuguese contact."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.24,
+     -6.27
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Zulu Kingdom under Shaka",
+    "year": 1816,
+    "civ": "Zulu Kingdom",
+    "description": "Shaka forges a powerful Zulu military state."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     31.4,
+     -28.5
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Scramble for Africa / Berlin Conference",
+    "year": 1884,
+    "civ": "Colonial Africa",
+    "description": "European powers partition Africa among themselves."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     13.4,
+     52.5
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ethiopia defeats Italy at Adwa",
+    "year": 1896,
+    "civ": "Ethiopia",
+    "description": "Ethiopia defeats an invading Italian army, keeping independence."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     38.9,
+     14.16
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Year of Africa (independence wave)",
+    "year": 1960,
+    "civ": "Africa",
+    "description": "Seventeen African nations gain independence in a single year."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     3.4,
+     6.5
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "End of apartheid",
+    "year": 1994,
+    "civ": "South Africa",
+    "description": "Nelson Mandela is elected in South Africa's first free vote."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.2,
+     -25.7
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Maya Classic period begins",
+    "year": 250,
+    "civ": "Maya",
+    "description": "Maya city-states like Tikal enter their cultural golden age."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -89.15,
+     17.22
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Teotihuacan dominates",
+    "year": 400,
+    "civ": "Teotihuacan",
+    "description": "One of the largest cities in the world thrives in Mexico."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -98.84,
+     19.69
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Inca Empire founded",
+    "year": 1438,
+    "civ": "Inca Empire",
+    "description": "Pachacuti begins expanding the Inca realm from Cusco."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.97,
+     -13.53
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Aztec Tenochtitlan founded",
+    "year": 1325,
+    "civ": "Aztec Empire",
+    "description": "The Mexica found their island capital on Lake Texcoco."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -99.13,
+     19.43
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Fall of the Aztec Empire",
+    "year": 1521,
+    "civ": "Spanish Empire",
+    "description": "Cortes and allies conquer Tenochtitlan."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -99.13,
+     19.43
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Fall of the Inca Empire",
+    "year": 1533,
+    "civ": "Spanish Empire",
+    "description": "Pizarro conquers the Inca after capturing Atahualpa."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.97,
+     -13.53
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "US Declaration of Independence",
+    "year": 1776,
+    "civ": "United States",
+    "description": "Thirteen colonies declare independence from Britain."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.15,
+     39.95
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Haitian Revolution",
+    "year": 1804,
+    "civ": "Haiti",
+    "description": "Enslaved people found the first Black republic after revolt."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -72.31,
+     18.59
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Latin American independence (Bolivar)",
+    "year": 1819,
+    "civ": "Gran Colombia",
+    "description": "Simon Bolivar liberates much of South America from Spain."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -74.1,
+     4.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "US Civil War",
+    "year": 1861,
+    "civ": "United States",
+    "description": "War over slavery and union reshapes the United States."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.0,
+     37.5
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "World War I begins",
+    "year": 1914,
+    "civ": "World",
+    "description": "Assassination in Sarajevo triggers a global war."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     20.5,
+     44.8
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Great Depression",
+    "year": 1929,
+    "civ": "World",
+    "description": "A Wall Street crash spirals into a worldwide economic slump."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -74.01,
+     40.71
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "World War II begins",
+    "year": 1939,
+    "civ": "World",
+    "description": "Germany invades Poland, igniting the deadliest war in history."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     21.01,
+     52.23
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Atomic bombing of Hiroshima",
+    "year": 1945,
+    "civ": "World",
+    "description": "The first wartime use of a nuclear weapon."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     132.45,
+     34.39
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "United Nations founded",
+    "year": 1945,
+    "civ": "World",
+    "description": "Fifty nations sign the UN Charter in San Francisco."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -122.42,
+     37.77
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "First human spaceflight",
+    "year": 1961,
+    "civ": "USSR",
+    "description": "Yuri Gagarin orbits the Earth aboard Vostok 1."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     63.3,
+     45.9
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Moon landing",
+    "year": 1969,
+    "civ": "United States",
+    "description": "Apollo 11 lands the first humans on the Moon."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -80.6,
+     28.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Fall of the Berlin Wall",
+    "year": 1989,
+    "civ": "Germany",
+    "description": "The wall falls, symbolizing the end of the Cold War."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     13.38,
+     52.52
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Dissolution of the Soviet Union",
+    "year": 1991,
+    "civ": "Russia",
+    "description": "The USSR breaks into fifteen independent states."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     37.62,
+     55.75
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "World Wide Web released",
+    "year": 1991,
+    "civ": "World",
+    "description": "Tim Berners-Lee makes the Web publicly available at CERN."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     6.05,
+     46.23
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Polynesian settlement of New Zealand",
+    "year": 1300,
+    "civ": "Maori",
+    "description": "Polynesian voyagers settle Aotearoa (New Zealand)."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     176.0,
+     -38.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Cook charts the Pacific",
+    "year": 1770,
+    "civ": "British Empire",
+    "description": "James Cook maps eastern Australia and the Pacific."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     151.21,
+     -33.87
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Australian Federation",
+    "year": 1901,
+    "civ": "Australia",
+    "description": "Six colonies unite into the Commonwealth of Australia."
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     149.1,
+     -35.3
+    ]
+   }
   }
  ]
 }

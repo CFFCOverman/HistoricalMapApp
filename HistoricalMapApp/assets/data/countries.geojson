@@ -3338,6 +3338,993 @@
 4.9
 ]
 }
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Moldova",
+"capital": "Chisinau",
+"population": 2500000,
+"area_km2": 33846,
+"region": "Eastern Europe",
+"government": "Parliamentary republic",
+"currency": "Leu (MDL)",
+"languages": [
+"Romanian"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+28.9,
+47.0
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Montenegro",
+"capital": "Podgorica",
+"population": 620000,
+"area_km2": 13812,
+"region": "Southeast Europe",
+"government": "Parliamentary republic",
+"currency": "Euro (EUR)",
+"languages": [
+"Montenegrin"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+19.3,
+42.4
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Kyrgyzstan",
+"capital": "Bishkek",
+"population": 6700000,
+"area_km2": 199951,
+"region": "Central Asia",
+"government": "Presidential republic",
+"currency": "Som (KGS)",
+"languages": [
+"Kyrgyz",
+"Russian"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+74.6,
+42.9
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Tajikistan",
+"capital": "Dushanbe",
+"population": 10000000,
+"area_km2": 143100,
+"region": "Central Asia",
+"government": "Presidential republic",
+"currency": "Somoni (TJS)",
+"languages": [
+"Tajik"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+68.8,
+38.6
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Turkmenistan",
+"capital": "Ashgabat",
+"population": 6400000,
+"area_km2": 488100,
+"region": "Central Asia",
+"government": "Presidential republic",
+"currency": "Manat (TMT)",
+"languages": [
+"Turkmen"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+58.3,
+38.0
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Lebanon",
+"capital": "Beirut",
+"population": 5500000,
+"area_km2": 10452,
+"region": "Middle East",
+"government": "Parliamentary republic",
+"currency": "Pound (LBP)",
+"languages": [
+"Arabic"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+35.5,
+33.9
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Honduras",
+"capital": "Tegucigalpa",
+"population": 10000000,
+"area_km2": 112492,
+"region": "Central America",
+"government": "Presidential republic",
+"currency": "Lempira (HNL)",
+"languages": [
+"Spanish"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-87.2,
+14.1
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Republic of the Congo",
+"capital": "Brazzaville",
+"population": 5800000,
+"area_km2": 342000,
+"region": "Central Africa",
+"government": "Presidential republic",
+"currency": "CFA franc (XAF)",
+"languages": [
+"French"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+15.3,
+-4.3
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Eritrea",
+"capital": "Asmara",
+"population": 3600000,
+"area_km2": 117600,
+"region": "East Africa",
+"government": "One-party presidential",
+"currency": "Nakfa (ERN)",
+"languages": [
+"Tigrinya",
+"Arabic"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+38.9,
+15.3
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Djibouti",
+"capital": "Djibouti",
+"population": 1100000,
+"area_km2": 23200,
+"region": "East Africa",
+"government": "Presidential republic",
+"currency": "Franc (DJF)",
+"languages": [
+"French",
+"Arabic"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+43.1,
+11.6
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Gambia",
+"capital": "Banjul",
+"population": 2600000,
+"area_km2": 11295,
+"region": "West Africa",
+"government": "Presidential republic",
+"currency": "Dalasi (GMD)",
+"languages": [
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-16.6,
+13.5
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Equatorial Guinea",
+"capital": "Malabo",
+"population": 1500000,
+"area_km2": 28051,
+"region": "Central Africa",
+"government": "Presidential republic",
+"currency": "CFA franc (XAF)",
+"languages": [
+"Spanish",
+"French"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+8.78,
+3.75
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Cape Verde",
+"capital": "Praia",
+"population": 590000,
+"area_km2": 4033,
+"region": "West Africa",
+"government": "Parliamentary republic",
+"currency": "Escudo (CVE)",
+"languages": [
+"Portuguese"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-23.5,
+14.9
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Comoros",
+"capital": "Moroni",
+"population": 850000,
+"area_km2": 1862,
+"region": "East Africa",
+"government": "Presidential republic",
+"currency": "Franc (KMF)",
+"languages": [
+"Comorian",
+"Arabic",
+"French"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+43.3,
+-11.7
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Seychelles",
+"capital": "Victoria",
+"population": 100000,
+"area_km2": 452,
+"region": "East Africa",
+"government": "Presidential republic",
+"currency": "Rupee (SCR)",
+"languages": [
+"Seychellois Creole",
+"English",
+"French"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+55.5,
+-4.6
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Lesotho",
+"capital": "Maseru",
+"population": 2300000,
+"area_km2": 30355,
+"region": "Southern Africa",
+"government": "Constitutional monarchy",
+"currency": "Loti (LSL)",
+"languages": [
+"Sesotho",
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+27.5,
+-29.3
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Guyana",
+"capital": "Georgetown",
+"population": 810000,
+"area_km2": 214969,
+"region": "South America",
+"government": "Presidential republic",
+"currency": "Dollar (GYD)",
+"languages": [
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-58.2,
+6.8
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Suriname",
+"capital": "Paramaribo",
+"population": 620000,
+"area_km2": 163820,
+"region": "South America",
+"government": "Presidential republic",
+"currency": "Dollar (SRD)",
+"languages": [
+"Dutch"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-55.2,
+5.9
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Belize",
+"capital": "Belmopan",
+"population": 410000,
+"area_km2": 22966,
+"region": "Central America",
+"government": "Constitutional monarchy",
+"currency": "Dollar (BZD)",
+"languages": [
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-88.8,
+17.2
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Bahamas",
+"capital": "Nassau",
+"population": 410000,
+"area_km2": 13943,
+"region": "Caribbean",
+"government": "Constitutional monarchy",
+"currency": "Dollar (BSD)",
+"languages": [
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-77.4,
+25.0
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Barbados",
+"capital": "Bridgetown",
+"population": 280000,
+"area_km2": 430,
+"region": "Caribbean",
+"government": "Parliamentary republic",
+"currency": "Dollar (BBD)",
+"languages": [
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-59.6,
+13.1
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Trinidad and Tobago",
+"capital": "Port of Spain",
+"population": 1500000,
+"area_km2": 5130,
+"region": "Caribbean",
+"government": "Parliamentary republic",
+"currency": "Dollar (TTD)",
+"languages": [
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.5,
+10.7
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Saint Lucia",
+"capital": "Castries",
+"population": 180000,
+"area_km2": 617,
+"region": "Caribbean",
+"government": "Constitutional monarchy",
+"currency": "EC dollar (XCD)",
+"languages": [
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.0,
+14.0
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Grenada",
+"capital": "St. George's",
+"population": 113000,
+"area_km2": 344,
+"region": "Caribbean",
+"government": "Constitutional monarchy",
+"currency": "EC dollar (XCD)",
+"languages": [
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.7,
+12.1
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Antigua and Barbuda",
+"capital": "St. John's",
+"population": 93000,
+"area_km2": 442,
+"region": "Caribbean",
+"government": "Constitutional monarchy",
+"currency": "EC dollar (XCD)",
+"languages": [
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.8,
+17.1
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Dominica",
+"capital": "Roseau",
+"population": 73000,
+"area_km2": 751,
+"region": "Caribbean",
+"government": "Parliamentary republic",
+"currency": "EC dollar (XCD)",
+"languages": [
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-61.4,
+15.3
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Saint Kitts and Nevis",
+"capital": "Basseterre",
+"population": 48000,
+"area_km2": 261,
+"region": "Caribbean",
+"government": "Constitutional monarchy",
+"currency": "EC dollar (XCD)",
+"languages": [
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-62.7,
+17.3
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Bahrain",
+"capital": "Manama",
+"population": 1500000,
+"area_km2": 765,
+"region": "Middle East",
+"government": "Constitutional monarchy",
+"currency": "Dinar (BHD)",
+"languages": [
+"Arabic"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+50.6,
+26.2
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Maldives",
+"capital": "Male",
+"population": 520000,
+"area_km2": 300,
+"region": "South Asia",
+"government": "Presidential republic",
+"currency": "Rufiyaa (MVR)",
+"languages": [
+"Dhivehi"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+73.5,
+4.2
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Timor-Leste",
+"capital": "Dili",
+"population": 1360000,
+"area_km2": 14874,
+"region": "Southeast Asia",
+"government": "Semi-presidential republic",
+"currency": "US dollar (USD)",
+"languages": [
+"Tetum",
+"Portuguese"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+125.6,
+-8.6
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Solomon Islands",
+"capital": "Honiara",
+"population": 720000,
+"area_km2": 28896,
+"region": "Oceania",
+"government": "Constitutional monarchy",
+"currency": "Dollar (SBD)",
+"languages": [
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+160.0,
+-9.4
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Vanuatu",
+"capital": "Port Vila",
+"population": 320000,
+"area_km2": 12189,
+"region": "Oceania",
+"government": "Parliamentary republic",
+"currency": "Vatu (VUV)",
+"languages": [
+"Bislama",
+"English",
+"French"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+168.3,
+-17.7
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Samoa",
+"capital": "Apia",
+"population": 220000,
+"area_km2": 2842,
+"region": "Oceania",
+"government": "Parliamentary republic",
+"currency": "Tala (WST)",
+"languages": [
+"Samoan",
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-171.8,
+-13.8
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Tonga",
+"capital": "Nuku'alofa",
+"population": 105000,
+"area_km2": 747,
+"region": "Oceania",
+"government": "Constitutional monarchy",
+"currency": "Pa'anga (TOP)",
+"languages": [
+"Tongan",
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+-175.2,
+-21.1
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Kiribati",
+"capital": "Tarawa",
+"population": 130000,
+"area_km2": 811,
+"region": "Oceania",
+"government": "Presidential republic",
+"currency": "Australian dollar (AUD)",
+"languages": [
+"Gilbertese",
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+173.0,
+1.45
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Micronesia",
+"capital": "Palikir",
+"population": 110000,
+"area_km2": 702,
+"region": "Oceania",
+"government": "Federal presidential republic",
+"currency": "US dollar (USD)",
+"languages": [
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+158.2,
+6.9
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Marshall Islands",
+"capital": "Majuro",
+"population": 42000,
+"area_km2": 181,
+"region": "Oceania",
+"government": "Presidential republic",
+"currency": "US dollar (USD)",
+"languages": [
+"Marshallese",
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+171.4,
+7.1
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Palau",
+"capital": "Ngerulmud",
+"population": 18000,
+"area_km2": 459,
+"region": "Oceania",
+"government": "Presidential republic",
+"currency": "US dollar (USD)",
+"languages": [
+"Palauan",
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+134.6,
+7.5
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Nauru",
+"capital": "Yaren",
+"population": 12000,
+"area_km2": 21,
+"region": "Oceania",
+"government": "Parliamentary republic",
+"currency": "Australian dollar (AUD)",
+"languages": [
+"Nauruan",
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+166.9,
+-0.55
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Tuvalu",
+"capital": "Funafuti",
+"population": 11000,
+"area_km2": 26,
+"region": "Oceania",
+"government": "Constitutional monarchy",
+"currency": "Australian dollar (AUD)",
+"languages": [
+"Tuvaluan",
+"English"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+179.2,
+-8.5
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Andorra",
+"capital": "Andorra la Vella",
+"population": 80000,
+"area_km2": 468,
+"region": "Southern Europe",
+"government": "Parliamentary co-principality",
+"currency": "Euro (EUR)",
+"languages": [
+"Catalan"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+1.5,
+42.5
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Liechtenstein",
+"capital": "Vaduz",
+"population": 39000,
+"area_km2": 160,
+"region": "Central Europe",
+"government": "Constitutional monarchy",
+"currency": "Swiss franc (CHF)",
+"languages": [
+"German"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+9.5,
+47.1
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "San Marino",
+"capital": "San Marino",
+"population": 34000,
+"area_km2": 61,
+"region": "Southern Europe",
+"government": "Parliamentary republic",
+"currency": "Euro (EUR)",
+"languages": [
+"Italian"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+12.5,
+43.9
+]
+}
+},
+{
+"type": "Feature",
+"properties": {
+"name": "Monaco",
+"capital": "Monaco",
+"population": 39000,
+"area_km2": 2,
+"region": "Western Europe",
+"government": "Constitutional monarchy",
+"currency": "Euro (EUR)",
+"languages": [
+"French"
+]
+},
+"geometry": {
+"type": "Point",
+"coordinates": [
+7.4,
+43.7
+]
+}
 }
 ]
 }

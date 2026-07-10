@@ -10,6 +10,7 @@
 #include <cmath>
 
 #include "MapProjection.h"
+#include "Provenance.h"
 
 namespace HistoricalMap {
 
@@ -21,6 +22,7 @@ namespace HistoricalMap {
 
 	struct HistoricalPerson
 	{
+		Provenance  Prov;           // M102: curated / ingested / verified
 		std::string Name;           // primary display name (e.g. "Qin Shi Huang")
 		std::string AlternateName;  // native / other-script name (e.g. "秦始皇")
 		int         BirthYear = 0;
@@ -46,6 +48,21 @@ namespace HistoricalMap {
 		void Set(std::vector<HistoricalPerson> people) { m_People = std::move(people); }
 		const std::vector<HistoricalPerson>& All() const { return m_People; }
 		bool Empty() const { return m_People.empty(); }
+
+		// M102: in-app edit surface for ingested records (verify / remove).
+		HistoricalPerson* FindMutable(const std::string& name)
+		{
+			for (auto& p : m_People)
+				if (p.Name == name) return &p;
+			return nullptr;
+		}
+
+		bool RemoveByName(const std::string& name)
+		{
+			for (size_t i = 0; i < m_People.size(); ++i)
+				if (m_People[i].Name == name) { m_People.erase(m_People.begin() + (long)i); return true; }
+			return false;
+		}
 
 		// M73: append people (AI batch or overlay file), de-duped by name.
 		int Append(const std::vector<HistoricalPerson>& more)

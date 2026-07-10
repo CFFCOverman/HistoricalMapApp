@@ -1,9 +1,10 @@
 #pragma once
 
-// LoadingScreen (M69) — full-screen antique-cartography splash shown while the
-// app provisions its world data. Recreated natively with ImGui draw lists from
-// the "Loading Screen" design (parchment ground, animated compass rose, a
-// Cinzel-style title, and a ticked progress bar with a diamond marker).
+// LoadingScreen (M69/M87) — full-screen splash shown while the app provisions
+// its world data. Native ImGui draw-list rendering of the new "navigation
+// console" design: dark radial ground, a glowing teal compass ring with an
+// orbiting satellite, the faceted nav-arrow mark, a wide-spaced title, and a
+// teal progress rail.
 //
 // Pure view: the caller owns timing, the progress value, and the fade. Call
 // once per frame from OnImGuiRender while the screen is active; it opens its

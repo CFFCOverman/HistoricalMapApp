@@ -25,7 +25,14 @@ namespace HistoricalMap {
 		// proxy): "https://api.groq.com/openai/v1/chat/completions".
 		std::string BaseUrl;
 
+		// M100 — optional Google Programmable Search credentials for the Web
+		// channel. Wikipedia needs none; Google needs both a key and a search
+		// engine id. Env: HM_GOOGLE_API_KEY / HM_GOOGLE_CX.
+		std::string GoogleApiKey;
+		std::string GoogleCx;
+
 		bool Ok() const { return !ApiKey.empty(); }
+		bool GoogleOk() const { return !GoogleApiKey.empty() && !GoogleCx.empty(); }
 
 		// The default model for this provider when Model is left blank.
 		std::string EffectiveModel() const

@@ -20,6 +20,7 @@
 #include "GlobeRenderer.h"
 #include "CityDatabase.h"
 #include "CountryDatabase.h"
+#include "AdminDatabase.h"
 #include "PersonDatabase.h"
 #include "OpenUrl.h"
 #include "SimilarityIndex.h"
@@ -31,6 +32,11 @@
 #include "AiCountryFacts.h"
 #include "WorldDataBootstrap.h"
 #include "WorldEnrichment.h"
+#include "SearchHub.h"
+#include "SearchIngest.h"
+#include "EntityExtractor.h"
+#include "EventAnalysis.h"
+#include "WebEntityGraph.h"
 
 namespace HistoricalMap {
 
@@ -74,8 +80,14 @@ namespace HistoricalMap {
 		void StartAIBriefing(const Civilization& civ);
 		void CancelAIBriefing();
 		void RenderGlobe();
-		void DrawGlobeLabels();   // city name labels projected onto the globe
+		void DrawGlobeLabels();    // city name labels projected onto the globe
+		void DrawCountryLabels();  // resident modern-country name labels (teal)
+		void DrawGeoLabels();      // continent + ocean names (far-zoom LOD tier)
+		void DrawAdminLabels();    // province/state names (mid-zoom LOD tier)
 		int  CityMinScore() const;   // min city "score" to show, by zoom level
+		// LOD cross-fade: 1 inside [lo,hi], fading to 0 across `fade` on each
+		// side (0 beyond). Lets the active tier read solid while neighbours ghost.
+		static float TierAlpha(float dist, float lo, float hi, float fade);
 		static int CityScore(const City& c);   // importance = pop, capitals boosted
 		void DrawCountryFacts(const Country& c);   // categorized present-day facts
 		void GenerateCountryFacts(const Country& c);   // AI-enrich facts on demand
@@ -147,6 +159,9 @@ namespace HistoricalMap {
 		Hazel::Ref<Hazel::Texture2D> m_CloudTexture;   // M83: clouds (optional)
 		bool m_ShowTerrain = true;
 		bool m_ShowCityLabels = true;   // M82: city name labels on the globe
+		bool m_ShowCountryLabels = true;   // M88: resident modern-country labels
+		bool m_ShowAdminLabels = true;     // M90: province/state labels (mid-zoom)
+		std::string m_SelectedCountryName; // M88: country picked by nearest click
 		bool m_ShowClouds = true;       // M83: cloud layer toggle
 
 		// M81: textured, per-pixel-lit globe (real Earth photo on a GPU sphere).
@@ -204,6 +219,7 @@ namespace HistoricalMap {
 		EventDatabase  m_Events;
 		CityDatabase   m_Cities;
 		CountryDatabase m_Countries;   // M85: present-day country facts
+		AdminDatabase  m_Admin1;       // M90: provinces/states (mid-zoom tier)
 		PersonDatabase m_People;
 		std::vector<Coastline> m_Coastlines;
 		// M80: land fill. Each coastline ring is ear-clipped once (in LazyInit)
@@ -213,13 +229,167 @@ namespace HistoricalMap {
 
 		// Tectonic plates layer (M39): today's boundaries + deep-time drift.
 		std::vector<TectonicPlate> m_Plates;
-		bool  m_ShowPlates = true;
+		bool  m_ShowPlates = false;   // M91: off by default — the plate outlines
+		                              // clutter the globe; toggle on in the panel.
 		float m_DriftMa    = 0.0f;   // 0 = present day; >0 = Ma ago (ghost layer)
 
 		// M22/M23/M24 UI state — search, comparison basket, login/profile.
 		char m_SearchBuffer[128] = {};
+
+		// M100 — the three search channels. Local is the on-disk data and is on
+		// by default; Web and AI are opt-in and may be combined with it and with
+		// each other. `m_SearchAutoSave` writes every persistable remote hit into
+		// the ingest layer (separate files, same schema — see SearchIngest).
+		bool m_SearchLocal     = true;
+		bool m_SearchWeb       = false;
+		bool m_SearchAi        = false;
+		bool m_SearchUseGoogle = false;   // widen Web beyond Wikipedia (needs key)
+		bool m_SearchAutoSave  = false;
+		bool m_SearchBusy      = false;
+		std::string m_SearchStatus;       // per-channel errors, shown under the bar
+		std::string m_SearchLastQuery;    // what m_RemoteHits corresponds to
+		std::vector<SearchHit> m_RemoteHits;
+		int m_IngestCount = 0;            // records currently in the ingest layer
+		Hazel::Scope<SearchHub> m_SearchHub;
+
+		// M101 — a remote hit the user opened or compared. m_RemoteHits is wiped
+		// by the next query, so anything the Information window or the comparison
+		// basket still points at must be copied out and kept alive here.
+		std::vector<SearchHit> m_PinnedHits;
+		std::string            m_SelectedHitName;   // web entity shown in Information
+
+		const SearchHit* FindPinnedHit(const std::string& name) const;
+		void PinHit(const SearchHit& h);            // copy in, de-duped by title
+		// Render a remote hit as a first-class entity in the Information window.
+		void DrawWebHitInfo(const SearchHit& h);
+
+		// M102: badge + edit controls for an ingested record. Draws nothing for
+		// curated data — those are read-only in the app by construction.
+		// `id` scopes the ImGui widget IDs.
+		void DrawProvenance(const Provenance& prov, IngestFile file,
+		                    const std::string& name, const char* id);
+
+		// Deletion is DEFERRED to end-of-frame. The info windows hold references
+		// into the databases (`const HistoricalEvent& ev = ...`), so erasing the
+		// record mid-draw would dangle them. We record the request and apply it
+		// once every window has finished drawing.
+		struct PendingRemove
+		{
+			bool        Active = false;
+			IngestFile  File   = IngestFile::Cities;
+			std::string Name;
+		};
+		PendingRemove m_PendingRemove;
+		void ApplyPendingRemove();
+
+		// M102: AI key prompt. Ticking the AI channel with no key configured
+		// opens this instead of silently doing nothing.
+		// NOTE: distinct from m_AiKeyBuf above, which belongs to the Settings
+		// page and may hold a key the user is mid-edit. This modal must not
+		// clobber it.
+		bool m_ShowAiKeyModal   = false;
+		char m_AiKeyModalBuf[512] = {};
+		void DrawAiKeyModal();
+		// Rebuild the LLM client + search hub after the key changes.
+		void ReloadAiClients();
+
+		// M103 — entity extraction from the article currently in the Reader.
+		// The LLM picks the entities; Wikidata supplies every fact.
+		Hazel::Scope<EntityExtractor> m_Extractor;
+		bool        m_ExtractBusy = false;
+		std::string m_ExtractStatus;
+		void ExtractFromReader();
+
+		// M104: run the current remote hits through the Wikidata grounding pass,
+		// then optionally persist. `thenSave` mirrors the "Save to disk" tick.
+		void GroundRemoteHits(bool thenSave);
+		// Persist whatever in m_RemoteHits is currently persistable.
+		void SaveRemoteHits();
+		bool m_GroundBusy = false;
+
+		// M106 — the current-affairs analysis loop (see EventAnalysis.h).
+		// Horizontal: countries involved in one affair, with strength + role.
+		// Vertical: each country's historical cause-and-effect chain into it.
+		// Every grounded node inherits Save-to-disk, so analysis feeds the
+		// ingest layer and the ingest layer feeds the next analysis — the loop.
+		Hazel::Scope<EventAnalysis> m_Analysis;
+		AnalysisResult m_AnalysisResult;
+		bool        m_AnalysisBusy = false;
+		std::string m_AnalysisStatus;
+		char        m_AnalysisTopicBuf[256] = {};
+		int         m_ChainCountryIdx = -1;   // whose chain is in flight (-1 none)
+		std::vector<int> m_ChainQueue;        // pending "Trace all" chain jobs
+		uint64_t    m_AnalysisGen = 0;        // stale-callback discard (like tokens)
+		bool        m_ShowAnalysisViz  = true; // arcs + rings on the globe
+		// -1 = horizontal arcs; -2 = the affair's own Wikidata causal chain
+		// (M107); >= 0 = that country's chain.
+		int         m_AnalysisChainSel = -1;
+		void RunAnalysis(const std::string& topic);
+		void RunChainFor(int countryIdx);     // vertical pass for one country
+		void PumpChainQueue();                // start the next queued chain, if any
+		// M108 — every save now goes through a dedup / conflict gate first.
+		// A hit whose name already lives in the databases with CONSISTENT
+		// facts is marked Saved without writing (we already know it); one
+		// whose facts CONFLICT (year/coords differ) is refused — the existing
+		// data is kept and the conflict is reported, never silently replaced.
+		enum class DedupVerdict { New, Exists, Conflict };
+		DedupVerdict CheckExisting(const SearchHit& h) const;
+		struct SaveOutcome
+		{
+			int Written = 0, Existed = 0, Conflicts = 0;
+			bool Any() const { return Written || Existed || Conflicts; }
+		};
+		SaveOutcome  SaveHitsChecked(std::vector<SearchHit>& hits);
+		std::string  SaveOutcomeText(const SaveOutcome& o) const;
+
+		void DrawAnalysisTab();               // the Controls-window Analysis tab
+		void DrawAnalysisInfo();              // M108: result body, in Information
+
+		// M108 — the analysis result as the ACTIVE SELECTION: shown in the
+		// Information window like any civ / hit, not crammed into the tab.
+		bool m_AnalysisSelected = false;
+		bool m_FocusAnalysisTab = false;      // one-frame: switch to the tab
+		void SelectAnalysis();                // clears peers, selects the analysis
+
+		// M107 — the pure-data Web pipeline (wikilinks + Wikidata claims; see
+		// WebEntityGraph.h). Needs no API key; results land in the SAME
+		// m_AnalysisResult and the same globe overlay.
+		Hazel::Scope<WebEntityGraph> m_WebGraph;
+		int  m_AnalysisSource = 0;            // 0 = Web data (no AI), 1 = AI judgement
+		void RunWebAnalysis(const std::string& topic);
+		// Route a topic to the selected pipeline (Deepen buttons use this).
+		void RunAnalysisDispatch(const std::string& topic);
+
+		// M107 — Reader entity annotation: the web pipeline run over the open
+		// article; recognized entity phrases are coloured by kind inside
+		// DrawLinkedText and click-navigate to the entity.
+		struct ReaderEntity
+		{
+			SearchHit                Hit;
+			std::vector<std::string> Tokens;   // lowercase title tokens
+		};
+		std::vector<ReaderEntity> m_ReaderEntities;
+		// first lowercase token → indices into m_ReaderEntities (longest first)
+		std::unordered_map<std::string, std::vector<int>> m_ReaderEntityIndex;
+		bool        m_AnnotateBusy = false;
+		std::string m_AnnotateStatus;
+		std::string m_AnnotatedTitle;         // which article the index belongs to
+		void AnnotateReader();                // run the web pipeline on the Reader article
+		void BuildReaderEntityIndex(const AnalysisResult& r);
+		void ClearReaderEntities();
+
+		// Fire the Web/AI channels for the current query. No-op when neither is
+		// ticked, or when the query is unchanged and results are already in hand.
+		void RunRemoteSearch(const std::string& query);
+		// Draw the remote (Web/AI) result rows beneath the local matches.
+		void DrawRemoteResults();
+		// Jump the globe to a hit and select it if it maps to a real entity.
+		void NavigateToHit(const SearchHit& h);
 		bool m_ShowComparison    = false;
-		enum class BasketKind { Civ, Evt, Cty };   // short names to avoid shadowing City / Event types
+		// M101: `Web` covers any remote hit (Wikipedia / Google / AI). It is
+		// resolved out of m_PinnedHits rather than the databases, because a web
+		// result need not exist locally — that is the whole point of the channel.
+		enum class BasketKind { Civ, Evt, Cty, Cnt, Per, Web };
 		struct BasketItem
 		{
 			BasketKind  Kind;
