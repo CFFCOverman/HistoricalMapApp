@@ -8941,6 +8941,18 @@ namespace HistoricalMap {
 		if (eventIndex < 0 || eventIndex >= (int)all.size()) return;
 		const HistoricalEvent& e = all[eventIndex];
 
+		// M116: selecting an event refreshes EVERY window. Stale peers — the
+		// previous person, city, country, web hit, or civilization — must all
+		// yield, or the Information window keeps describing the last thing.
+		// The owning civ (if any) is re-selected below, from THIS event.
+		m_Selected.reset();
+		m_SelectedPersonName.clear();
+		m_SelectedCityName.clear();
+		m_SelectedCountryName.clear();
+		m_SelectedHitName.clear();
+		CancelFetch();
+		CancelAIBriefing();
+
 		m_SelectedEventIndex = eventIndex;
 		m_AnalysisSelected   = false;   // M108: the event takes the window
 		m_Year = glm::clamp(e.Year, m_YearMin, m_YearMax);
