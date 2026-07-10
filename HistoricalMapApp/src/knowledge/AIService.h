@@ -56,6 +56,14 @@ namespace HistoricalMap {
 		std::string Text;            // linked-text friendly answer body
 		std::vector<int> EventRefs;  // indices into EventDatabase::All(); UI
 		                             // renders them as clickable jump rows
+
+		// M128: the AI's ROUTING judgement — what this question calls for.
+		// The Ask AI window turns these into one-click launch buttons, so the
+		// analysis engines are reached through the AI's understanding of the
+		// question instead of per-card feature buttons.
+		std::string Topic;                       // best entity the question is about
+		bool        SuggestAnalysis     = false; // why/how/relations question
+		bool        SuggestPerspectives = false; // sides/benefit/support question
 	};
 
 	class AIService

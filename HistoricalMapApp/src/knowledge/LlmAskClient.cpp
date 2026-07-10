@@ -228,13 +228,13 @@ namespace HistoricalMap {
 		}
 	}
 
-	// Produce host/port/path/headers/body for the configured provider.
-	static void PrepareRequest(const AiConfig& cfg, const std::string& sys, const std::string& user,
-	                           std::wstring& host, unsigned short& port, bool& secure,
-	                           std::wstring& path,
-	                           std::wstring& headers, std::string& body)
+	// M135: endpoint + headers for the configured provider (shared by the
+	// single-turn and the chat request builders). Returns true when the
+	// request must use the Anthropic body shape (system field + messages).
+	static bool PrepareTransport(const AiConfig& cfg,
+	                             std::wstring& host, unsigned short& port, bool& secure,
+	                             std::wstring& path, std::wstring& headers)
 	{
-		const std::string model = cfg.EffectiveModel();
 		port = 443; secure = true;
 
 		// M121: local model server — plain HTTP, OpenAI-compatible, no key.
@@ -244,8 +244,7 @@ namespace HistoricalMap {
 			                                        : cfg.LocalEndpoint,
 			              host, port, secure, path);
 			headers = L"content-type: application/json\r\n";
-			body    = BuildOpenAiBody(model, sys, user);
-			return;
+			return false;
 		}
 
 		if (cfg.Provider == "anthropic")
@@ -255,21 +254,106 @@ namespace HistoricalMap {
 			headers = L"x-api-key: " + AsciiToWide(cfg.ApiKey) + L"\r\n"
 			          L"anthropic-version: 2023-06-01\r\n"
 			          L"content-type: application/json\r\n";
-			body    = BuildAnthropicBody(model, sys, user);
+			return true;
 		}
-		else   // openai / openai-compat
+
+		// openai / openai-compat
+		if (cfg.Provider == "openai-compat" && !cfg.BaseUrl.empty())
 		{
-			if (cfg.Provider == "openai-compat" && !cfg.BaseUrl.empty())
-			{
-				std::string h, p;
-				SplitUrl(cfg.BaseUrl, h, p);
-				host = AsciiToWide(h); path = AsciiToWide(p);
-			}
-			else { host = L"api.openai.com"; path = L"/v1/chat/completions"; }
-			headers = L"Authorization: Bearer " + AsciiToWide(cfg.ApiKey) + L"\r\n"
-			          L"content-type: application/json\r\n";
-			body    = BuildOpenAiBody(model, sys, user);
+			std::string h, p;
+			SplitUrl(cfg.BaseUrl, h, p);
+			host = AsciiToWide(h); path = AsciiToWide(p);
 		}
+		else { host = L"api.openai.com"; path = L"/v1/chat/completions"; }
+		headers = L"Authorization: Bearer " + AsciiToWide(cfg.ApiKey) + L"\r\n"
+		          L"content-type: application/json\r\n";
+		return false;
+	}
+
+	// Produce host/port/path/headers/body for the configured provider.
+	static void PrepareRequest(const AiConfig& cfg, const std::string& sys, const std::string& user,
+	                           std::wstring& host, unsigned short& port, bool& secure,
+	                           std::wstring& path,
+	                           std::wstring& headers, std::string& body)
+	{
+		const bool anthropic = PrepareTransport(cfg, host, port, secure, path, headers);
+		const std::string model = cfg.EffectiveModel();
+		body = anthropic ? BuildAnthropicBody(model, sys, user)
+		                 : BuildOpenAiBody(model, sys, user);
+	}
+
+	// --- M135: multi-turn chat bodies ---
+
+	// Serialize the transcript as a messages array (shared JSON fragment).
+	// `leadingSystem` prepends {"role":"system","content":sys} — the OpenAI
+	// shape; Anthropic passes false and sends `sys` as the top-level field.
+	static std::string BuildMessagesArray(const std::vector<LlmChatTurn>& turns,
+	                                      bool leadingSystem,
+	                                      const std::string& sys)
+	{
+		std::string b = "[";
+		bool first = true;
+		if (leadingSystem)
+		{
+			b += "{\"role\":\"system\",\"content\":\"" + JsonEscape(sys) + "\"}";
+			first = false;
+		}
+		for (const auto& t : turns)
+		{
+			if (!first) b += ",";
+			first = false;
+			b += "{\"role\":\"";
+			b += t.FromUser ? "user" : "assistant";
+			b += "\",\"content\":\"" + JsonEscape(t.Text) + "\"}";
+		}
+		b += "]";
+		return b;
+	}
+
+	static std::string BuildAnthropicChatBody(const std::string& model, const std::string& sys,
+	                                          const std::vector<LlmChatTurn>& turns)
+	{
+		std::string b = "{\"model\":\"" + JsonEscape(model) + "\",";
+		b += "\"max_tokens\":1024,";
+		b += "\"system\":\"" + JsonEscape(sys) + "\",";
+		b += "\"messages\":" + BuildMessagesArray(turns, false, sys) + "}";
+		return b;
+	}
+
+	static std::string BuildOpenAiChatBody(const std::string& model, const std::string& sys,
+	                                       const std::vector<LlmChatTurn>& turns)
+	{
+		std::string b = "{\"model\":\"" + JsonEscape(model) + "\",";
+		b += "\"max_tokens\":1024,";
+		b += "\"messages\":" + BuildMessagesArray(turns, true, sys) + "}";
+		return b;
+	}
+
+	// M135: normalize a transcript into what the APIs accept — first message
+	// from the user, strictly alternating roles, ending on a user turn.
+	// Same-role neighbours are merged; an assistant-first transcript (the
+	// auto-overview opened the conversation) gets a synthetic opening; a
+	// transcript that ends on the assistant gets a synthetic "continue".
+	static std::vector<LlmChatTurn> NormalizeTurns(std::vector<LlmChatTurn> in)
+	{
+		std::vector<LlmChatTurn> out;
+		for (auto& t : in)
+		{
+			if (t.Text.empty()) continue;
+			if (!out.empty() && out.back().FromUser == t.FromUser)
+			{
+				out.back().Text += "\n\n" + t.Text;
+				continue;
+			}
+			out.push_back(std::move(t));
+		}
+		if (out.empty() || !out.front().FromUser)
+			out.insert(out.begin(), LlmChatTurn{ true,
+				"(none - analyze these materials however you judge most insightful)" });
+		if (!out.back().FromUser)
+			out.push_back(LlmChatTurn{ true,
+				"(continue - what else do the materials reveal?)" });
+		return out;
 	}
 
 	// Extract the answer text from a 200 response, per provider.
@@ -322,6 +406,79 @@ namespace HistoricalMap {
 			unsigned short port = 443; bool secure = true;
 			PrepareRequest(cfg, systemPrompt, userMessage, host, port, secure,
 			               path, headers, body);
+
+			HttpResponse resp;
+			HttpPostEx(host, port, secure, path, headers, body, resp, &m_Http);
+			if (m_Cancel.load()) return;
+
+			if (resp.Status == 200)
+			{
+				std::string text;
+				if (ParseAnswer(cfg.UseLocal ? "openai" : cfg.Provider, resp.Body, text))
+				{
+					r.Ok = true; r.Text = text;
+					WriteCache(key, text);
+				}
+				else r.Error = "Model returned no text.";
+			}
+			else
+			{
+				std::string msg;
+				if (FindJsonString(resp.Body, "message", 0, msg) && !msg.empty())
+					r.Error = "AI error: " + msg;
+				else
+					r.Error = resp.Error.empty() ? "AI request failed." : ("AI request failed: " + resp.Error);
+			}
+
+			Hazel::Application::Get().SubmitToMainThread(
+				[cb = std::move(cb), r = std::move(r)]() mutable { cb(std::move(r)); });
+		});
+	}
+
+	void LlmAskClient::ChatAsync(const std::string& systemPrompt,
+	                             std::vector<LlmChatTurn> turns,
+	                             Callback cb)
+	{
+		// Same single-worker contract as AskAsync.
+		Stop();
+		m_Cancel.store(false);
+
+		turns = NormalizeTurns(std::move(turns));
+
+		// Cache key spans the WHOLE transcript, so replaying a conversation
+		// (same materials, same questions) is instant and works offline.
+		std::string blob;
+		for (const auto& t : turns)
+			blob += std::string(t.FromUser ? "U\x1e" : "A\x1e") + t.Text + "\x1f";
+		const std::string key = CacheKey((m_Cfg.UseLocal ? std::string("local")
+		                                                 : m_Cfg.Provider) +
+		                                 ":" + m_Cfg.EffectiveModel(),
+		                                 systemPrompt, blob);
+		AiConfig cfg = m_Cfg;   // snapshot for the worker
+
+		m_Thread = std::thread([this, key, cfg, systemPrompt,
+		                        turns = std::move(turns), cb = std::move(cb)]() mutable
+		{
+			LlmResult r;
+
+			// 1. Cache hit → return immediately, no network.
+			std::string cached;
+			if (ReadCache(key, cached))
+			{
+				r.Ok = true; r.Text = std::move(cached); r.FromCache = true;
+				Hazel::Application::Get().SubmitToMainThread(
+					[cb = std::move(cb), r = std::move(r)]() mutable { cb(std::move(r)); });
+				return;
+			}
+			if (m_Cancel.load()) return;
+
+			// 2. POST the whole conversation to the configured provider.
+			std::wstring host, path, headers;
+			unsigned short port = 443; bool secure = true;
+			const bool anthropic = PrepareTransport(cfg, host, port, secure, path, headers);
+			const std::string body = anthropic
+				? BuildAnthropicChatBody(cfg.EffectiveModel(), systemPrompt, turns)
+				: BuildOpenAiChatBody(cfg.EffectiveModel(), systemPrompt, turns);
 
 			HttpResponse resp;
 			HttpPostEx(host, port, secure, path, headers, body, resp, &m_Http);

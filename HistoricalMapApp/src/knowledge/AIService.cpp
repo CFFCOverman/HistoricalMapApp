@@ -294,6 +294,35 @@ namespace HistoricalMap {
 		std::sort(cands.begin(), cands.end(),
 			[](const Cand& x, const Cand& y) { return x.Score > y.Score; });
 
+		// ---------- 2b. routing judgement (M128) ----------
+		// Name the best entity and decide whether this question calls for the
+		// relationship engines. The UI turns these into launch buttons.
+		if (!cands.empty())
+		{
+			const Cand& b0 = cands[0];
+			switch (b0.Kind)
+			{
+				case 0: a.Topic = evAll[b0.Ref].Name; break;
+				case 1: a.Topic = prAll[b0.Ref].Name; break;
+				case 2: a.Topic = cvAll[b0.Ref].Name; break;
+				default: a.Topic = ctAll[b0.Ref].Name; break;
+			}
+		}
+		else if (!q.empty())
+		{
+			// Nothing local matched — the raw query is still a valid topic for
+			// the web/AI analysis pipeline (it grounds itself).
+			a.Topic = query;
+		}
+		if (AnyOf(Lower(query), query,
+		          { "why", "how did", "cause", "reason", "lead to", "relation", "impact", "analy" },
+		          { "为什么", "为何", "原因", "起因", "导致", "影响", "关系", "分析", "来龙去脉" }))
+			a.SuggestAnalysis = true;
+		if (AnyOf(Lower(query), query,
+		          { "benefit", "who gains", "who loses", "support", "oppose", "side", "pros", "cons", "stance" },
+		          { "获益", "受益", "受损", "支持", "反对", "立场", "两面", "左右", "利弊", "正反" }))
+			a.SuggestPerspectives = true;
+
 		// ---------- 3. card writers ----------
 		std::string t;
 

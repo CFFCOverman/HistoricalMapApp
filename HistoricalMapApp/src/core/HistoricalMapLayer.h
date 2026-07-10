@@ -143,6 +143,43 @@ namespace HistoricalMap {
 		// Offline "AI" analysis of the comparison basket: pairwise time
 		// overlap, distance, shared themes, similarity scores.
 		std::string ComposeComparisonAnalysis() const;
+		void RunAiComparison();   // M130: thin wrapper — re-asks the current question
+		// M130: the basket is MATERIAL; the AI answers the user's question
+		// about it (empty question = open synthesis of what it reveals).
+		void RunBasketAsk(const std::string& question);
+
+		// M130: the AI's globe tool (an MCP-style single-turn tool call). The
+		// model appends [[VIZ]] {"viz":[...]} after its prose; the app resolves
+		// every target to REAL coordinates (local DBs first, Wikidata funnel
+		// for the misses) and draws marks / links / fly-tos / year jumps.
+		struct VizMark
+		{
+			std::string Target;
+			LatLon Loc{ 0.0f, 0.0f };
+			bool   HasLoc = false;
+			bool   Fly    = false;    // fly the camera when resolved
+			float  Size   = 0.6f;     // 0 == invisible (pure fly-to)
+			int    Color  = 0;        // 0 gold, 1 blue, 2 red, 3 teal
+			std::string Note;
+		};
+		struct VizLink
+		{
+			std::string From, To;
+			LatLon A{ 0.0f, 0.0f }, B{ 0.0f, 0.0f };
+			bool   HasA = false, HasB = false;
+			int    Color = 0;
+			std::string Note;
+		};
+		std::vector<VizMark> m_VizMarks;
+		std::vector<VizLink> m_VizLinks;
+		bool              m_ShowVizOverlay = true;
+		std::thread       m_VizThread;          // grounds unresolved targets
+		std::atomic<bool> m_VizCancel{ false };
+		HttpAbortSlot     m_VizHttp{ nullptr };
+		std::string ApplyVizDirectives(std::string text);   // parse + execute
+		bool ResolveEntityPoint(const std::string& name, LatLon& out) const;
+		void ResolveVizTargets();                // async Wikidata pass
+		void ApplyVizCoord(const std::string& title, const LatLon& loc);
 
 	private:
 		// Camera: orthographic 2D for flat map, perspective orbit for globe.
@@ -336,6 +373,33 @@ namespace HistoricalMap {
 		int         m_AnalysisChainSel = -1;
 		void RunAnalysis(const std::string& topic);
 		void RunChainFor(int countryIdx);     // vertical pass for one country
+
+		// M136: the Analyze BRACKET — the analysis engine's Simiducer-style
+		// collection. Every "Analyze" click (Information window, studybar,
+		// Deepen) files its topic here (deduped), opens the standalone
+		// Analysis window, and each entry keeps its finished result, so
+		// flipping between collected analyses is instant and nothing is
+		// lost when a new topic is analyzed.
+		struct AnalyzeItem
+		{
+			std::string    Topic;
+			AnalysisResult Result;   // last finished result (!Ok until done)
+		};
+		std::vector<AnalyzeItem> m_AnalyzeBracket;
+		int  m_AnalyzeSel = -1;         // bracket entry m_AnalysisResult belongs to
+		void StashCurrentAnalysis();    // save m_AnalysisResult into its entry
+
+		// M127: two-sided evidence — the affair's "left vs right", split
+		// along the user's intent, every claim grounded via Wikidata.
+		PerspectivesResult m_Persp;
+		bool        m_PerspBusy    = false;
+		bool        m_ShowPersp    = false;   // the Perspectives window
+		bool        m_ShowAnalysisWin = false; // M134: the Analysis window
+		bool        m_ShowPerspViz = true;    // evidence rings/arcs on the globe
+		char        m_PerspIntentBuf[192] = {};
+		std::string m_PerspTopic;             // last judged topic (re-judge)
+		std::string m_PerspStatus;
+		void RunPerspectives(const std::string& topic);
 		void PumpChainQueue();                // start the next queued chain, if any
 		// M108 — every save now goes through a dedup / conflict gate first.
 		// A hit whose name already lives in the databases with CONSISTENT
@@ -371,9 +435,6 @@ namespace HistoricalMap {
 		// m_AnalysisResult and the same globe overlay.
 		Hazel::Scope<WebEntityGraph> m_WebGraph;
 		int  m_AnalysisSource = 0;            // 0 = Web data (no AI), 1 = AI judgement
-		// M111: every search IS an analysis — pressing Enter also builds the
-		// relationship graph around the query, automatically.
-		bool m_AutoAnalyze = true;
 		void RunWebAnalysis(const std::string& topic);
 		// Route a topic to the selected pipeline (Deepen buttons use this).
 		void RunAnalysisDispatch(const std::string& topic);
@@ -479,6 +540,28 @@ namespace HistoricalMap {
 		FetchState            m_LocalModelsState = FetchState::Idle;
 		std::string           m_LocalModelsMsg;
 
+		// M128: Simiducer AI pass state. M129: m_CmpSig fingerprints the
+		// basket so the AI pass re-runs itself whenever the contents change.
+		FetchState            m_CmpAiState = FetchState::Idle;
+		std::string           m_CmpSig;
+		char                  m_CmpAskBuf[224] = {};   // M130: the user's question
+
+		// M135: the Simiducer is a CONVERSATION now. The AI keeps the thread
+		// over the chosen materials — follow-up questions carry the whole
+		// transcript — and every reply may redraw the globe ([[VIZ]]), so
+		// dialogue and visualization advance together. A basket change starts
+		// a fresh thread (the materials ARE the subject).
+		struct CmpChatMsg
+		{
+			bool        FromUser = false;
+			std::string Text;
+		};
+		std::vector<CmpChatMsg> m_CmpChat;
+		// Stale-callback discard: a cleared / restarted conversation must not
+		// receive the reply of the one it replaced (same token pattern as the
+		// other async paths).
+		std::atomic<uint64_t>   m_CmpToken{ 0 };
+
 		// AI event generation (M72): generate structured events for a civ, then
 		// validate + place them against the region data, merge, and persist.
 		FetchState            m_GenState = FetchState::Idle;
@@ -547,9 +630,8 @@ namespace HistoricalMap {
 		// so they can never be dragged out of the app. Persisted.
 		bool m_AnchorWindows = true;
 
-		// Event tree / relation network (M55/M56): what is happening at the
-		// current year and how it all connects.
-		bool m_ShowChronicle  = false;
+		// Relation-network tuning (M55/M56). M133: the standalone Event tree
+		// window is gone — the studybar button runs the ANALYSIS engine now.
 		int  m_ChronicleTol   = 100;   // ± years around the current year
 		int  m_ChronicleView  = 1;     // 0 = drill-down tree, 1 = network
 		int  m_RelFocus       = 3;     // 0 empires, 1 people, 2 events, 3 everything

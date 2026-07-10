@@ -628,7 +628,6 @@ namespace HistoricalMap {
 			m_AnchorWindows = saved.AnchorWindows;
 			m_AutoEnrich    = saved.AutoEnrich;
 			m_SearchAutoSave = saved.SearchAutoSave;   // M105: sticky Save-to-disk
-			m_AutoAnalyze    = saved.AutoAnalyze;      // M111: sticky auto-analyze
 			ApplyDisplayMode(saved.DisplayMode);
 			HZ_INFO("Session restored from {}", kSessionPath);
 		}
@@ -660,7 +659,6 @@ namespace HistoricalMap {
 		s.AutoEnrich      = m_AutoEnrich;
 		s.DisplayMode     = m_DisplayMode;
 		s.SearchAutoSave  = m_SearchAutoSave;   // M105: sticky Save-to-disk
-		s.AutoAnalyze     = m_AutoAnalyze;      // M111: sticky auto-analyze
 		SaveSession(kSessionPath, s);
 
 		// Bump the token so any worker that hasn't dispatched its main-thread
@@ -684,6 +682,11 @@ namespace HistoricalMap {
 		if (m_Extractor) m_Extractor->Stop();   // M103: abort extraction
 		if (m_Analysis)  m_Analysis->Stop();    // M106: abort analysis
 		if (m_WebGraph)  m_WebGraph->Stop();    // M107: abort web pipeline
+
+		// M130: reap the viz-grounding worker.
+		m_VizCancel.store(true);
+		HttpAbort(&m_VizHttp);
+		if (m_VizThread.joinable()) m_VizThread.join();
 	}
 
 	void HistoricalMapLayer::OnUpdate(Hazel::Timestep ts)
@@ -1025,19 +1028,24 @@ namespace HistoricalMap {
 			const ImGuiViewport* vp = ImGui::GetMainViewport();
 			if (m_AnchorWindows)
 			{
+				// M129: the anchor is an INITIAL tidy layout, not a cage —
+				// FirstUseEver lets the user move and resize every info window
+				// freely afterwards (the old Cond_Always re-imposed the slot
+				// every frame, so nothing could be resized). Defaults are also
+				// wider/taller so the text fits without immediate scrolling.
 				const float W = vp->Size.x, H = vp->Size.y;
-				float x = W - 380.0f, y = 50.0f, h = H * 0.36f;
+				float x = W - 450.0f, y = 50.0f, h = H * 0.46f;
 				switch (slot)
 				{
 					case 0: break;                                                  // Information: right-top
-					case 3: y = 54.0f + H * 0.36f; h = H * 0.30f;            break; // Event: below it
-					case 1: y = 58.0f + H * 0.66f; h = H - y - 14.0f;        break; // City: bottom
-					case 2: x = W - 760.0f; h = H * 0.55f;                   break; // Biography: 2nd column
+					case 3: y = 54.0f + H * 0.46f; h = H * 0.26f;            break; // Event: below it
+					case 1: y = 58.0f + H * 0.72f; h = H - y - 14.0f;        break; // City: bottom
+					case 2: x = W - 900.0f; h = H * 0.60f;                   break; // Biography: 2nd column
 				}
 				if (x < 8.0f) x = 8.0f;
-				if (h < 120.0f) h = 120.0f;
-				ImGui::SetNextWindowPos(ImVec2(vp->Pos.x + x, vp->Pos.y + y), ImGuiCond_Always);
-				ImGui::SetNextWindowSize(ImVec2(370.0f, h), ImGuiCond_Always);
+				if (h < 140.0f) h = 140.0f;
+				ImGui::SetNextWindowPos(ImVec2(vp->Pos.x + x, vp->Pos.y + y), ImGuiCond_FirstUseEver);
+				ImGui::SetNextWindowSize(ImVec2(440.0f, h), ImGuiCond_FirstUseEver);
 				return;
 			}
 			if (!m_PlaceAtClick) return;
@@ -1219,7 +1227,7 @@ namespace HistoricalMap {
 					m_MenuPage = MenuPage::SettingsDisplay;
 				if (ImGui::Button(T("Civilization data"), ImVec2(-1.0f, 0.0f)))
 					m_MenuPage = MenuPage::SettingsData;
-				if (ImGui::Button(T("AI (Local AI)"), ImVec2(-1.0f, 0.0f)))
+				if (ImGui::Button(T("AI (Ask AI)"), ImVec2(-1.0f, 0.0f)))
 					OpenAiSettings();
 			}
 			else if (m_MenuPage == MenuPage::SettingsLanguage)
@@ -1302,7 +1310,7 @@ namespace HistoricalMap {
 				if (ImGui::Button(T("<- Back"), ImVec2(-1.0f, 0.0f)))
 					m_MenuPage = MenuPage::Settings;
 				ImGui::Separator();
-				ImGui::TextDisabled("%s", T("AI (Local AI)"));
+				ImGui::TextDisabled("%s", T("AI (Ask AI)"));
 
 				// M121: local model first — it changes what the rest of the
 				// page needs (no key, no cloud provider).
@@ -1342,7 +1350,7 @@ namespace HistoricalMap {
 					if (!m_LocalModelList.empty())
 					{
 						ImGui::TextColored(ImVec4(0.40f, 0.78f, 0.42f, 1.0f),
-							T("Local AI ready - %zu model(s) installed."),
+							T("Ask AI ready - %zu model(s) installed."),
 							m_LocalModelList.size());
 						ImGui::TextDisabled("%s", T("More models: see tools/AI models/README.md"));
 					}
@@ -1509,11 +1517,17 @@ namespace HistoricalMap {
 				if (ImGui::Button(T("Notes")))
 					m_ShowNotes = !m_ShowNotes;
 				ImGui::SameLine();
-				if (ImGui::Button(T("Local AI")))
+				if (ImGui::Button(T("Ask AI")))
 					OpenAskAI(m_SearchBuffer);
 				ImGui::SameLine();
-				if (ImGui::Button(T("Event tree")))
-					m_ShowChronicle = !m_ShowChronicle;
+				// M133: the Event tree gave way to the analysis engine — one
+				// click analyzes whatever is selected (or typed in search).
+				if (!m_AnalysisBusy && ImGui::Button(T("Analyze##bar")))
+				{
+					const NavEntry cur = CaptureNav();
+					if (!cur.Name.empty())      RunAnalysisDispatch(cur.Name);
+					else if (m_SearchBuffer[0]) RunAnalysisDispatch(m_SearchBuffer);
+				}
 			}
 			ImGui::End();
 		}
@@ -1700,24 +1714,18 @@ namespace HistoricalMap {
 					: T("Set google_api_key and google_cx in assets/ai_config.json."));
 		}
 
-		// M111: every search doubles as an analysis. The graph builds itself
-		// around whatever you searched — no second click, no second box.
-		// M112: the Analysis tab is gone; its source choice, progress and Stop
-		// live here, and the result lives in the Information window.
-		ImGui::Checkbox(T("Auto-analyze"), &m_AutoAnalyze);
+		// M136: Auto-analyze (M111) is GONE — analysis is explicit now. The
+		// Analyze buttons file the topic into the Analyze bracket and open
+		// the standalone Analysis window; only the source choice lives here.
+		ImGui::TextDisabled("%s", T("Analysis source:"));
+		ImGui::SameLine();
+		ImGui::RadioButton(T("Web data (no AI)"), &m_AnalysisSource, 0);
 		if (ImGui::IsItemHovered())
-			ImGui::SetTooltip(T("Pressing Enter also runs the relationship analysis on\nthe query: involved countries, people, related events,\ncausal chain - shown in the Information window and on\nthe globe."));
-		if (m_AutoAnalyze)
-		{
-			ImGui::SameLine();
-			ImGui::RadioButton(T("Web data (no AI)"), &m_AnalysisSource, 0);
-			if (ImGui::IsItemHovered())
-				ImGui::SetTooltip(T("Entities from the article's wikilinks; types, coordinates\nand dates from Wikidata; involvement strength from mention\ncounts; causal chain from P828/P1542. Works without a key."));
-			ImGui::SameLine();
-			ImGui::RadioButton(T("AI judgement"), &m_AnalysisSource, 1);
-			if (ImGui::IsItemHovered())
-				ImGui::SetTooltip(T("The model judges who matters and how strongly, and can\ntrace per-country chains. Every fact still comes from\nWikidata. Needs an API key."));
-		}
+			ImGui::SetTooltip(T("Entities from the article's wikilinks; types, coordinates\nand dates from Wikidata; involvement strength from mention\ncounts; causal chain from P828/P1542. Works without a key."));
+		ImGui::SameLine();
+		ImGui::RadioButton(T("AI judgement"), &m_AnalysisSource, 1);
+		if (ImGui::IsItemHovered())
+			ImGui::SetTooltip(T("The model judges who matters and how strongly, and can\ntrace per-country chains. Every fact still comes from\nWikidata. Needs an API key."));
 		if (m_AnalysisBusy)
 		{
 			ImGui::TextDisabled(m_AnalysisSource == 1
@@ -1790,11 +1798,8 @@ namespace HistoricalMap {
 			ImGui::TextDisabled(T("Press Enter to query the Web / AI channels."));
 		}
 
-		// M111: Enter = search AND analyze. The two run on separate workers,
-		// so the result list, the auto-saved records, and the relationship
-		// graph all arrive from one keystroke.
-		if (submitted && m_AutoAnalyze && m_SearchBuffer[0] != '\0' && !m_AnalysisBusy)
-			RunAnalysisDispatch(m_SearchBuffer);
+		// (M136: the M111 "Enter = search AND analyze" auto-run is gone —
+		// analysis is explicit via the Analyze buttons / Analyze bracket.)
 
 		if (submitted && remoteOn)
 			RunRemoteSearch(m_SearchBuffer);
@@ -2439,14 +2444,9 @@ namespace HistoricalMap {
 		ImGui::TextDisabled(T("(history: %zu)"), m_NavHistory.size());
 		ImGui::Separator();
 
-		if (m_AnalysisSelected && m_AnalysisResult.Ok)
-		{
-			// M108: the current-affairs analysis is the active selection — its
-			// full result (countries, chains, people, related) renders here,
-			// where every other entity renders.
-			DrawAnalysisInfo();
-		}
-		else if (!m_SelectedPersonName.empty() &&
+		// (M134: the analysis moved into its OWN window — see below — so the
+		// Information surface always belongs to the clicked entity.)
+		if (!m_SelectedPersonName.empty() &&
 		         [&]{ for (const auto& pr : m_People.All())
 		                  if (pr.Name == m_SelectedPersonName) return true;
 		              return false; }())
@@ -2518,7 +2518,7 @@ namespace HistoricalMap {
 			if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze##civ")))
 				RunAnalysisDispatch(civ.Name);   // M115: vertical+horizontal graph
 			ImGui::SameLine();
-			if (ImGui::SmallButton(T("Local AI##civ")))
+			if (ImGui::SmallButton(T("Ask AI##civ")))
 				OpenAskAI(civ.Name);
 			ImGui::SameLine();
 			if (ImGui::SmallButton(T("Open Wikipedia##civ")))
@@ -2659,7 +2659,7 @@ namespace HistoricalMap {
 			// === AI briefing ===
 			{
 				const bool aiBusy = (m_AIState == FetchState::Loading);
-				if (!aiBusy && ImGui::Button(T("Local AI for events here, then")))
+				if (!aiBusy && ImGui::Button(T("Ask AI for events here, then")))
 					StartAIBriefing(civ);
 
 				switch (m_AIState)
@@ -2818,7 +2818,7 @@ namespace HistoricalMap {
 				if (ImGui::SmallButton(T("Open Wikipedia##fco")))
 					OpenUrl(WikipediaSearchUrl(co->Name));
 				ImGui::SameLine();
-				if (ImGui::SmallButton(T("Local AI##fco")))
+				if (ImGui::SmallButton(T("Ask AI##fco")))
 					OpenAskAI(co->Name);
 				ImGui::SameLine();
 				if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze##fco")))
@@ -2843,7 +2843,7 @@ namespace HistoricalMap {
 				ImGui::Separator();
 				if (ImGui::SmallButton(T("Read here##fcty")))       OpenReader(fcity->Name);
 				ImGui::SameLine();
-				if (ImGui::SmallButton(T("Local AI##fcty")))          OpenAskAI(fcity->Name);
+				if (ImGui::SmallButton(T("Ask AI##fcty")))          OpenAskAI(fcity->Name);
 				ImGui::SameLine();
 				if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze##fcty")))
 					RunAnalysisDispatch(fcity->Name);   // M115
@@ -3102,11 +3102,100 @@ namespace HistoricalMap {
 				}
 				ImGui::Columns(1);
 
-				// === AI comparison (M37) — similarities & differences report.
+				// === M130: the basket is raw MATERIAL — the AI answers the
+				// user's question about it (empty question = open synthesis).
+				// The fixed similarities-and-differences framing is gone.
+				// === M135: ...and it is a CONVERSATION — the transcript stays,
+				// follow-ups build on it, every reply may redraw the globe.
 				ImGui::Separator();
-				if (ImGui::Button(T("Analyze similarities & differences")))
-					m_ComparisonAnalysis = ComposeComparisonAnalysis();
-				if (!m_ComparisonAnalysis.empty())
+				{
+					std::string sig;
+					for (const auto& b : m_Basket) sig += b.Name + "\x1f";
+					if (m_Basket.size() >= 2 && sig != m_CmpSig &&
+					    m_CmpAiState != FetchState::Loading)
+					{
+						// Fresh materials → fresh thread, opened by an
+						// AI overview. (RunBasketAsk records the new sig.)
+						RunBasketAsk("");
+					}
+				}
+
+				// The conversation so far.
+				if (!m_CmpChat.empty())
+				{
+					const float chatH = std::min(280.0f,
+						60.0f + (float)m_CmpChat.size() * 70.0f);
+					ImGui::BeginChild("cmpchat", ImVec2(0.0f, chatH), true);
+					const bool stickBottom =
+						ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 24.0f;
+					int chatIdx = 0;
+					for (const auto& msg : m_CmpChat)
+					{
+						if (msg.FromUser)
+						{
+							ImGui::TextColored(ImVec4(0.95f, 0.80f, 0.35f, 1.0f),
+								"%s", T("You:"));
+							ImGui::SameLine();
+							ImGui::TextWrapped("%s", msg.Text.c_str());
+						}
+						else
+						{
+							ImGui::TextColored(ImVec4(0.45f, 0.75f, 0.95f, 1.0f),
+								"%s", T("AI:"));
+							DrawLinkedText(msg.Text,
+								("cmpchat" + std::to_string(chatIdx)).c_str());
+						}
+						ImGui::Spacing();
+						++chatIdx;
+					}
+					if (m_CmpAiState == FetchState::Loading)
+						ImGui::TextDisabled("%s", T("Thinking..."));
+					if (stickBottom)
+						ImGui::SetScrollHereY(1.0f);
+					ImGui::EndChild();
+				}
+				else if (m_CmpAiState == FetchState::Loading)
+					ImGui::TextDisabled("%s", T("Thinking..."));
+
+				ImGui::PushItemWidth(-70.0f);
+				const bool goCmpAsk = ImGui::InputTextWithHint("##cmpask",
+					T("Ask about these materials... (empty = overview)"),
+					m_CmpAskBuf, sizeof(m_CmpAskBuf), ImGuiInputTextFlags_EnterReturnsTrue);
+				ImGui::PopItemWidth();
+				ImGui::SameLine();
+				if (ImGui::Button(T("Ask##cmpask")) || goCmpAsk)
+				{
+					RunBasketAsk(m_CmpAskBuf);
+					m_CmpAskBuf[0] = '\0';   // sent — the transcript holds it now
+				}
+				if (!m_LlmAsk || !m_LlmAsk->Configured())
+					ImGui::TextDisabled("%s", T("(offline report - configure AI in Settings for synthesis)"));
+				if (!m_CmpChat.empty())
+				{
+					if (ImGui::SmallButton(T("Clear chat##cmp")))
+					{
+						m_CmpChat.clear();
+						m_ComparisonAnalysis.clear();
+						// Orphan any in-flight reply; don't stay "Thinking...".
+						m_CmpToken.fetch_add(1, std::memory_order_relaxed);
+						m_CmpAiState = FetchState::Idle;
+					}
+					if (!m_VizMarks.empty() || !m_VizLinks.empty())
+						ImGui::SameLine();
+				}
+				if (!m_VizMarks.empty() || !m_VizLinks.empty())
+				{
+					ImGui::Checkbox(T("AI viz on globe"), &m_ShowVizOverlay);
+					ImGui::SameLine();
+					if (ImGui::SmallButton(T("Clear##aiviz")))
+					{
+						m_VizMarks.clear();
+						m_VizLinks.clear();
+					}
+				}
+				// Offline (no AI): the database digest is the report — the
+				// transcript above only exists once a question is asked.
+				if (m_CmpChat.empty() && !m_ComparisonAnalysis.empty())
 				{
 					ImGui::Spacing();
 					DrawLinkedText(m_ComparisonAnalysis, "cmpai");
@@ -3132,7 +3221,17 @@ namespace HistoricalMap {
 						title += (i ? " vs " : ": ") + m_Basket[i].Name;
 					if (title.size() > 80) { title.resize(80); title += "..."; }
 
-					std::string body = m_ComparisonAnalysis;
+					// M135: the note keeps the WHOLE conversation, not just
+					// the last reply — the dialogue is the analysis.
+					std::string body;
+					if (!m_CmpChat.empty())
+					{
+						for (const auto& msg : m_CmpChat)
+							body += std::string(msg.FromUser ? T("You:") : T("AI:"))
+							     + " " + msg.Text + "\n\n";
+						while (!body.empty() && body.back() == '\n') body.pop_back();
+					}
+					else body = m_ComparisonAnalysis;
 					if (m_CmpNoteBuf[0] != '\0')
 					{
 						body += "\n\n";
@@ -3207,7 +3306,7 @@ namespace HistoricalMap {
 				if (ImGui::Button(T("Read here##city")))
 					OpenReader(city->Name);
 				ImGui::SameLine();
-				if (ImGui::Button(T("Local AI##city")))
+				if (ImGui::Button(T("Ask AI##city")))
 					OpenAskAI(city->Name);
 				ImGui::SameLine();
 				if (ImGui::Button(T("Open Wikipedia##city")))
@@ -3301,7 +3400,7 @@ namespace HistoricalMap {
 			if (ImGui::SmallButton(T("Read here##ev")))
 				OpenReader(ev.Name);
 			ImGui::SameLine();
-			if (ImGui::SmallButton(T("Local AI##ev")))
+			if (ImGui::SmallButton(T("Ask AI##ev")))
 				OpenAskAI(ev.Name);
 			ImGui::SameLine();
 			if (ImGui::SmallButton(T("Open Wikipedia##ev")))
@@ -3376,7 +3475,7 @@ namespace HistoricalMap {
 			}
 			ImGui::TextDisabled(T("Search: %s"), m_ReaderQuery.c_str());
 			ImGui::SameLine();
-			if (ImGui::SmallButton(T("Local AI##rd")))
+			if (ImGui::SmallButton(T("Ask AI##rd")))
 				OpenAskAI(m_ReaderQuery);
 			ImGui::SameLine();
 			if (ImGui::SmallButton(T("Open in browser##rd")))
@@ -3481,7 +3580,7 @@ namespace HistoricalMap {
 		if (m_ShowAskAI)
 		{
 			ImGui::SetNextWindowSize(ImVec2(460.0f, 380.0f), ImGuiCond_FirstUseEver);
-			ImGui::Begin(T("Local AI"), &m_ShowAskAI);
+			ImGui::Begin(T("Ask AI"), &m_ShowAskAI);
 
 			ImGui::PushItemWidth(-70.0f);
 			const bool go = ImGui::InputTextWithHint("##aiq",
@@ -3503,6 +3602,49 @@ namespace HistoricalMap {
 				if (m_AskAIAnswer.Ok)
 				{
 					DrawLinkedText(m_AskAIAnswer.Text, "aians");
+
+					// M128: the AI routes the question. When its understanding
+					// says the question needs the relationship engine, one
+					// click launches the right pass on the right topic.
+					if (!m_AskAIAnswer.Topic.empty() &&
+					    (m_AskAIAnswer.SuggestAnalysis || m_AskAIAnswer.SuggestPerspectives))
+					{
+						ImGui::Separator();
+						if (m_AskAIAnswer.SuggestAnalysis && !m_AnalysisBusy)
+						{
+							const std::string lbl = std::string(T("Analyze")) + ": " +
+								m_AskAIAnswer.Topic + "##aisga";
+							if (ImGui::SmallButton(lbl.c_str()))
+								RunAnalysisDispatch(m_AskAIAnswer.Topic);
+							ImGui::SameLine();
+						}
+						if (m_AskAIAnswer.SuggestPerspectives && !m_PerspBusy)
+						{
+							const std::string lbl = std::string(T("Judge both sides")) + ": " +
+								m_AskAIAnswer.Topic + "##aisgp";
+							if (ImGui::SmallButton(lbl.c_str()))
+							{
+								// The question itself becomes the intent.
+								std::snprintf(m_PerspIntentBuf, sizeof(m_PerspIntentBuf),
+									"%s", m_AskAIBuf);
+								RunPerspectives(m_AskAIAnswer.Topic);
+							}
+						}
+						ImGui::Spacing();
+					}
+
+					// M130: the AI drew on the globe — toggle / clear it.
+					if (!m_VizMarks.empty() || !m_VizLinks.empty())
+					{
+						ImGui::Checkbox(T("AI viz on globe##ask"), &m_ShowVizOverlay);
+						ImGui::SameLine();
+						if (ImGui::SmallButton(T("Clear##aiviz2")))
+						{
+							m_VizMarks.clear();
+							m_VizLinks.clear();
+						}
+					}
+
 					if (!m_AskAIAnswer.EventRefs.empty())
 					{
 						ImGui::Separator();
@@ -3531,170 +3673,204 @@ namespace HistoricalMap {
 		}
 
 		// ============================================================
-		//  Event tree (M55) — this slice of the timeline as a tree:
-		//  civilization → its events now → similar events + the people
-		//  involved. Every node is clickable.
+		//  Analysis window (M134) — the analysis engine's own surface.
+		//  Horizontal countries, vertical chains, timeline, view modes,
+		//  comparison — everything DrawAnalysisInfo offers, independent of
+		//  what the Information window is showing.
 		// ============================================================
-		if (m_ShowChronicle)
+		if (m_ShowAnalysisWin)
 		{
-			ImGui::SetNextWindowSize(ImVec2(450.0f, 480.0f), ImGuiCond_FirstUseEver);
-			ImGui::Begin(T("Event tree"), &m_ShowChronicle);
+			ImGui::SetNextWindowSize(ImVec2(540.0f, 580.0f), ImGuiCond_FirstUseEver);
+			ImGui::Begin(T("Analysis###AnWin"), &m_ShowAnalysisWin);
 
-			ImGui::Text(T("Year: %s"), FormatYear(m_Year).c_str());
-			ImGui::SameLine();
-			ImGui::PushItemWidth(-1.0f);
-			ImGui::SliderInt(T("Range (years)"), &m_ChronicleTol, 25, 500);
-			ImGui::PopItemWidth();
-
-			// View: high-level relationship network (default) or drill-down
-			// tree. Focus picks the goal: empires, people, events, or all.
-			ImGui::RadioButton(T("Network"), &m_ChronicleView, 1);
-			ImGui::SameLine();
-			ImGui::RadioButton(T("Tree"), &m_ChronicleView, 0);
-			if (m_ChronicleView == 1)
+			// M136: the Analyze bracket — every analyzed topic stays
+			// collected here, like the Simiducer basket. Click an entry to
+			// bring its analysis back (instant when the result was kept),
+			// x to drop it.
+			if (!m_AnalyzeBracket.empty())
 			{
-				ImGui::SameLine();
-				ImGui::PushItemWidth(-1.0f);
-				const char* kFocus[4] =
-					{ T("Empires"), T("People"), T("Events"), T("Everything") };
-				ImGui::Combo("##relfocus", &m_RelFocus, kFocus, 4);
-				ImGui::PopItemWidth();
-			}
-			ImGui::Separator();
-
-			if (m_ChronicleView == 1)
-			{
-				DrawRelationNetwork();
-			}
-			else
-			{
-			ImGui::BeginChild("##evtree", ImVec2(0.0f, 0.0f), false);
-			{
-				const auto& all = m_Events.All();
-
-				// One event as a tree node with its relationships inside.
-				auto eventNode = [&](int idx, int tag)
+				ImGui::TextDisabled(T("bracket: %zu"), m_AnalyzeBracket.size());
+				int removeIdx = -1;
+				for (int i = 0; i < (int)m_AnalyzeBracket.size(); ++i)
 				{
-					const auto& e = all[idx];
-					char nodeLbl[288];
-					std::snprintf(nodeLbl, sizeof(nodeLbl), "%s  %s##en%d_%d",
-						FormatYear(e.Year).c_str(), LD(e.Name).c_str(), tag, idx);
-					if (!ImGui::TreeNode(nodeLbl)) return;
-
-					ImGui::PushStyleColor(ImGuiCol_Text,
-						ImGui::GetStyle().Colors[ImGuiCol_TextDisabled]);
-					ImGui::TextWrapped("%s", LD(e.Description).c_str());
-					ImGui::PopStyleColor();
-
-					char goLbl[64];
-					std::snprintf(goLbl, sizeof(goLbl), "%s##go%d_%d", T("Go to event"), tag, idx);
-					if (ImGui::Selectable(goLbl))
-						SelectEvent(idx);
-
-					// Relationship: most similar events across the database.
-					const auto sims = m_Similarity.TopSimilar(idx, 3);
-					for (size_t s = 0; s < sims.size(); ++s)
+					ImGui::PushID(i);
+					if (ImGui::SmallButton("x##anbrx")) removeIdx = i;
+					ImGui::SameLine();
+					const bool cur = (i == m_AnalyzeSel);
+					std::string lbl = LD(m_AnalyzeBracket[i].Topic);
+					if (!m_AnalyzeBracket[i].Result.Ok && !cur)
+						lbl += T(" (not run yet)");
+					if (ImGui::Selectable(lbl.c_str(), cur) &&
+					    !cur && !m_AnalysisBusy)
 					{
-						const auto& se = all[sims[s].EventIndex];
-						char simLbl[288];
-						std::snprintf(simLbl, sizeof(simLbl), "~ %d%%  %s (%s)##sim%d_%d_%zu",
-							(int)(sims[s].Score * 100.0f), LD(se.Name).c_str(),
-							FormatYear(se.Year).c_str(), tag, idx, s);
-						if (ImGui::Selectable(simLbl))
-							SelectEvent(sims[s].EventIndex);
-					}
-
-					// Relationship: people involved in this event.
-					const auto mentioned = PersonsMentionedIn(e.Name + " " + e.Description);
-					for (size_t pi = 0; pi < mentioned.size(); ++pi)
-					{
-						char pLbl[224];
-						std::snprintf(pLbl, sizeof(pLbl), "@ %s##pp%d_%d_%zu",
-							mentioned[pi]->Name.c_str(), tag, idx, pi);
-						if (ImGui::Selectable(pLbl))
+						if (m_AnalyzeBracket[i].Result.Ok)
 						{
-							PushNav();   // M117
-							m_SelectedPersonName = mentioned[pi]->Name;
+							// Instant flip — the result was kept. (Stash the
+							// outgoing result BEFORE re-pointing the selection.)
+							StashCurrentAnalysis();
+							m_AnalyzeSel       = i;
+							m_AnalysisResult   = m_AnalyzeBracket[i].Result;
+							m_AnalysisChainSel = -1;
+							m_AnalysisStatus.clear();
+							std::snprintf(m_AnalysisTopicBuf, sizeof(m_AnalysisTopicBuf),
+								"%s", m_AnalyzeBracket[i].Topic.c_str());
+						}
+						else
+						{
+							// Never finished — run it now. Dispatch stashes the
+							// outgoing result and re-selects this entry itself.
+							RunAnalysisDispatch(m_AnalyzeBracket[i].Topic);
 						}
 					}
-
-					ImGui::TreePop();
-				};
-
-				int civTag = 0;
-				for (const auto& a : m_Regions.ActiveAt(m_Year))
-				{
-					const Civilization& c = *a.Civ;
-
-					std::vector<int> idxs;
-					for (int i = 0; i < (int)all.size(); ++i)
-						if (all[i].CivName == c.Name &&
-						    std::abs(all[i].Year - m_Year) <= m_ChronicleTol)
-							idxs.push_back(i);
-					std::sort(idxs.begin(), idxs.end(),
-						[&](int x, int y) { return all[x].Year < all[y].Year; });
-
-					std::vector<const HistoricalPerson*> alive;
-					for (const auto& pr : m_People.All())
-						if (pr.CivName == c.Name && pr.AliveAt(m_Year))
-							alive.push_back(&pr);
-
-					const glm::vec3 col = ColorForCiv(c.Name);
-					ImGui::PushStyleColor(ImGuiCol_Text,
-						ImVec4(col.r * 0.6f + 0.4f, col.g * 0.6f + 0.4f, col.b * 0.6f + 0.4f, 1.0f));
-					char civLbl[224];
-					std::snprintf(civLbl, sizeof(civLbl), "%s  (%d)##cv%d",
-						LD(c.Name).c_str(), (int)(idxs.size() + alive.size()), civTag);
-					const bool open = ImGui::TreeNodeEx(civLbl,
-						(idxs.empty() && alive.empty()) ? ImGuiTreeNodeFlags_Leaf : 0);
-					ImGui::PopStyleColor();
-					if (open)
-					{
-						for (int idx : idxs)
-							eventNode(idx, civTag);
-						if (!alive.empty())
-						{
-							ImGui::TextDisabled("%s", T("People alive:"));
-							for (size_t pi = 0; pi < alive.size(); ++pi)
-							{
-								std::string pl = "  " + alive[pi]->Name;
-								if (!alive[pi]->AlternateName.empty())
-									pl += "  " + alive[pi]->AlternateName;
-								pl += "##al" + std::to_string(civTag) + "_" + std::to_string(pi);
-								if (ImGui::Selectable(pl.c_str()))
-								{
-									PushNav();   // M117
-									m_SelectedPersonName = alive[pi]->Name;
-								}
-							}
-						}
-						ImGui::TreePop();
-					}
-					++civTag;
+					ImGui::PopID();
 				}
-
-				// Events not tied to any civilization.
-				std::vector<int> loose;
-				for (int i = 0; i < (int)all.size(); ++i)
-					if (all[i].CivName.empty() &&
-					    std::abs(all[i].Year - m_Year) <= m_ChronicleTol)
-						loose.push_back(i);
-				if (!loose.empty())
+				if (removeIdx >= 0)
 				{
-					std::sort(loose.begin(), loose.end(),
-						[&](int x, int y) { return all[x].Year < all[y].Year; });
-					if (ImGui::TreeNode(T("Unaffiliated events")))
-					{
-						for (int idx : loose)
-							eventNode(idx, 9999);
-						ImGui::TreePop();
-					}
+					m_AnalyzeBracket.erase(m_AnalyzeBracket.begin() + removeIdx);
+					if (m_AnalyzeSel == removeIdx)      m_AnalyzeSel = -1;
+					else if (m_AnalyzeSel > removeIdx)  --m_AnalyzeSel;
 				}
+				ImGui::Separator();
 			}
-			ImGui::EndChild();
-			}   // end tree view
+
+			if (m_AnalysisBusy)
+				ImGui::TextDisabled("%s", T("Thinking..."));
+			if (!m_AnalysisStatus.empty())
+				ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.4f, 1.0f), "%s",
+					m_AnalysisStatus.c_str());
+			if (m_AnalysisResult.Ok)
+				DrawAnalysisInfo();
+			else if (!m_AnalysisBusy)
+				ImGui::TextDisabled("%s", T("Run Analyze on any event, person or search result."));
 			ImGui::End();
 		}
+
+		// ============================================================
+		//  Perspectives window (M127) — the affair's LEFT vs RIGHT.
+		//  The AI splits the affair into two opposing sides along the
+		//  user's intent; every piece of evidence is a Wikipedia-grounded
+		//  entity (M104 funnel), listed per side and drawn on the globe.
+		// ============================================================
+		if (m_ShowPersp)
+		{
+			ImGui::SetNextWindowSize(ImVec2(540.0f, 470.0f), ImGuiCond_FirstUseEver);
+			ImGui::Begin(T("Perspectives"), &m_ShowPersp);
+
+			ImGui::TextDisabled("%s", T("Intent - how to split it (who benefits? who supports?)"));
+			ImGui::PushItemWidth(-1.0f);
+			ImGui::InputTextWithHint("##perspintent",
+				T("supporters vs opponents (default)"),
+				m_PerspIntentBuf, sizeof(m_PerspIntentBuf));
+			ImGui::PopItemWidth();
+			if (!m_PerspTopic.empty() && !m_PerspBusy)
+			{
+				if (ImGui::SmallButton(T("Re-judge##persp")))
+					RunPerspectives(m_PerspTopic);
+				ImGui::SameLine();
+				ImGui::TextDisabled("%s", m_PerspTopic.c_str());
+			}
+			if (m_PerspBusy)
+				ImGui::TextDisabled("%s", T("Thinking..."));
+			else if (!m_PerspStatus.empty())
+				ImGui::TextColored(ImVec4(1.0f, 0.55f, 0.45f, 1.0f), "%s", m_PerspStatus.c_str());
+
+			if (m_Persp.Ok)
+			{
+				ImGui::Separator();
+				ImGui::TextColored(ImVec4(0.95f, 0.45f, 0.40f, 1.0f), "%s", m_Persp.Topic.c_str());
+				if (!m_Persp.Intent.empty())
+					ImGui::TextDisabled(T("intent: %s"), m_Persp.Intent.c_str());
+				ImGui::Checkbox(T("Show on globe##persp"), &m_ShowPerspViz);
+
+				// The balance of evidence: total weight per side.
+				float wa = 0.0f, wb = 0.0f;
+				int   na = 0,    nb = 0;
+				for (const auto& e : m_Persp.Evidence)
+				{
+					if (e.Side == 1)      { wa += e.Weight; ++na; }
+					else if (e.Side == 2) { wb += e.Weight; ++nb; }
+				}
+				const float tot = (wa + wb) > 0.001f ? (wa + wb) : 1.0f;
+				char ovA[160], ovB[160];
+				std::snprintf(ovA, sizeof(ovA), "%s  (%d)", m_Persp.SideA.c_str(), na);
+				std::snprintf(ovB, sizeof(ovB), "%s  (%d)", m_Persp.SideB.c_str(), nb);
+				ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(0.85f, 0.68f, 0.25f, 1.0f));
+				ImGui::ProgressBar(wa / tot, ImVec2(-1.0f, 0.0f), ovA);
+				ImGui::PopStyleColor();
+				ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(0.30f, 0.50f, 0.90f, 1.0f));
+				ImGui::ProgressBar(wb / tot, ImVec2(-1.0f, 0.0f), ovB);
+				ImGui::PopStyleColor();
+
+				// Save-all (when auto-save is off) — evidence is data too.
+				if (!m_SearchAutoSave)
+				{
+					int savable = 0;
+					for (const auto& e : m_Persp.Evidence)
+						if (e.Hit.Persistable() && !e.Hit.Saved) ++savable;
+					if (savable > 0 && ImGui::SmallButton(T("Save all##persp")))
+					{
+						std::vector<SearchHit> hs;
+						hs.reserve(m_Persp.Evidence.size());
+						for (const auto& e : m_Persp.Evidence) hs.push_back(e.Hit);
+						SaveHitsChecked(hs);
+						for (size_t i = 0; i < hs.size(); ++i)
+							m_Persp.Evidence[i].Hit.Saved = hs[i].Saved;
+					}
+				}
+
+				ImGui::Separator();
+				ImGui::Columns(2, "##perspcols", true);
+				ImGui::TextColored(ImVec4(0.95f, 0.78f, 0.30f, 1.0f), "%s", m_Persp.SideA.c_str());
+				ImGui::NextColumn();
+				ImGui::TextColored(ImVec4(0.35f, 0.60f, 0.95f, 1.0f), "%s", m_Persp.SideB.c_str());
+				ImGui::NextColumn();
+				ImGui::Separator();
+
+				int pi = 0;
+				for (auto& e : m_Persp.Evidence)
+				{
+					if (e.Side != 1 && e.Side != 2) continue;
+					if (e.Side == 2) ImGui::NextColumn();
+					ImGui::PushID(pi++);
+
+					// M124 rule: action button first, then the clickable name.
+					if (!m_SearchAutoSave && e.Hit.Persistable() && !e.Hit.Saved)
+					{
+						if (ImGui::SmallButton(T("Save##pev")))
+						{
+							std::vector<SearchHit> one{ e.Hit };
+							SaveHitsChecked(one);   // M108
+							e.Hit.Saved = one[0].Saved;
+						}
+						ImGui::SameLine();
+					}
+					char pct[16];
+					std::snprintf(pct, sizeof(pct), "%3.0f%%  ", e.Weight * 100.0f);
+					std::string lbl = std::string(pct) + e.Hit.Title;
+					if (e.Hit.Year != INT_MIN) lbl += "  (" + FormatYear(e.Hit.Year) + ")";
+					if (!e.Hit.HasCoords)      lbl += "  " + std::string(T("(no location)"));
+					if (e.Hit.Saved)           lbl += "  [saved]";
+					lbl += "##pev";
+					if (ImGui::Selectable(lbl.c_str()))
+						NavigateToHit(e.Hit);
+					if (!e.Claim.empty())
+					{
+						ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + ImGui::GetColumnWidth() - 16.0f);
+						ImGui::TextDisabled("   %s", e.Claim.c_str());
+						ImGui::PopTextWrapPos();
+					}
+					ImGui::Spacing();
+
+					ImGui::PopID();
+					if (e.Side == 2) ImGui::NextColumn();
+					else { ImGui::NextColumn(); ImGui::NextColumn(); }
+				}
+				ImGui::Columns(1);
+				ImGui::TextDisabled("%s", T("Click evidence to fly there; gold = left, blue = right."));
+			}
+			ImGui::End();
+		}
+
 
 		// ============================================================
 		//  Biography window (M26) — full life story of a person.
@@ -3736,7 +3912,7 @@ namespace HistoricalMap {
 				if (ImGui::SmallButton(T("Read here##bio")))
 					OpenReader(p->Name);
 				ImGui::SameLine();
-				if (ImGui::SmallButton(T("Local AI##bio")))
+				if (ImGui::SmallButton(T("Ask AI##bio")))
 					OpenAskAI(p->Name);
 				ImGui::SameLine();
 				if (ImGui::SmallButton(T("Open Wikipedia##bio")))
@@ -3993,14 +4169,13 @@ namespace HistoricalMap {
 				else                          m_ShowReader = false;
 			}
 			else if (m_ShowAskAI)                    m_ShowAskAI = false;
-			else if (m_AnalysisSelected)             m_AnalysisSelected = false;   // M108
+			else if (m_ShowAnalysisWin)              m_ShowAnalysisWin = false;    // M134
 			else if (m_SelectedEventIndex >= 0)      m_SelectedEventIndex = -1;
 			else if (!m_SelectedHitName.empty())     m_SelectedHitName.clear();
 			else if (!m_SelectedPersonName.empty())  m_SelectedPersonName.clear();
 			else if (!m_SelectedCityName.empty())    m_SelectedCityName.clear();
 			else if (!m_SelectedCountryName.empty()) m_SelectedCountryName.clear();
 			else if (m_ShowNotes)                    m_ShowNotes = false;
-			else if (m_ShowChronicle)                m_ShowChronicle = false;
 			else if (m_ShowComparison)               m_ShowComparison = false;
 			else
 			{
@@ -5060,8 +5235,78 @@ namespace HistoricalMap {
 		// M109: remember the topic — the tab displays it even after the
 		// search box moves on to another query.
 		std::snprintf(m_AnalysisTopicBuf, sizeof(m_AnalysisTopicBuf), "%s", topic.c_str());
+		m_ShowAnalysisWin = true;   // M134: progress + result live here now
+
+		// M136: like "+ Simiducer", but the Analyze click IS the add — file
+		// the topic in the bracket (deduped) and make it the selected entry.
+		// The previous entry keeps its finished result first.
+		StashCurrentAnalysis();
+		int idx = -1;
+		for (int i = 0; i < (int)m_AnalyzeBracket.size(); ++i)
+			if (m_AnalyzeBracket[i].Topic == topic) { idx = i; break; }
+		if (idx < 0)
+		{
+			m_AnalyzeBracket.push_back({ topic, {} });
+			idx = (int)m_AnalyzeBracket.size() - 1;
+		}
+		m_AnalyzeSel = idx;
+
 		if (m_AnalysisSource == 1) RunAnalysis(topic);
 		else                       RunWebAnalysis(topic);
+	}
+
+	// M136: keep the current result before the surface moves to another
+	// bracket entry (a new Analyze click, or a click in the bracket list).
+	void HistoricalMapLayer::StashCurrentAnalysis()
+	{
+		if (m_AnalyzeSel >= 0 && m_AnalyzeSel < (int)m_AnalyzeBracket.size() &&
+		    m_AnalysisResult.Ok)
+			m_AnalyzeBracket[m_AnalyzeSel].Result = m_AnalysisResult;
+	}
+
+	// M127: the "left vs right" pass. The AI splits the affair into two
+	// opposing sides along the USER'S INTENT (typed in the Perspectives
+	// window: who benefits? who supports? who caused it?), cites one
+	// Wikipedia-grounded entity per piece of evidence, and the globe draws
+	// each piece in its side's colour.
+	void HistoricalMapLayer::RunPerspectives(const std::string& topic)
+	{
+		if (!m_Analysis || topic.empty() || m_PerspBusy) return;
+		if (!m_Analysis->Available())
+		{
+			m_AiKeyModalBuf[0] = '\0';
+			m_ShowAiKeyModal   = true;   // needs an LLM (cloud key or local model)
+			return;
+		}
+		m_PerspBusy   = true;
+		m_ShowPersp   = true;
+		m_PerspTopic  = topic;
+		m_PerspStatus = std::string(T("Judging both sides of: ")) + topic;
+
+		m_Analysis->PerspectivesAsync(topic, m_PerspIntentBuf,
+			[this](PerspectivesResult r)
+			{
+				m_PerspBusy = false;
+				if (!r.Ok)
+				{
+					m_PerspStatus = r.Error;
+					return;
+				}
+				m_PerspStatus.clear();
+				m_Persp = std::move(r);
+
+				// M105 contract: with auto-save on, every grounded evidence
+				// node lands in the ingest layer like any search result.
+				if (m_SearchAutoSave)
+				{
+					std::vector<SearchHit> hs;
+					hs.reserve(m_Persp.Evidence.size());
+					for (const auto& e : m_Persp.Evidence) hs.push_back(e.Hit);
+					SaveHitsChecked(hs);
+					for (size_t i = 0; i < hs.size() && i < m_Persp.Evidence.size(); ++i)
+						m_Persp.Evidence[i].Hit.Saved = hs[i].Saved;
+				}
+			});
 	}
 
 	void HistoricalMapLayer::RunWebAnalysis(const std::string& topic)
@@ -5153,15 +5398,11 @@ namespace HistoricalMap {
 	void HistoricalMapLayer::SelectAnalysis(bool pushHistory)
 	{
 		if (!m_AnalysisResult.Ok) return;
-		if (pushHistory)
-			PushNav();   // M117
-		m_Selected.reset();
-		m_SelectedPersonName.clear();
-		m_SelectedCityName.clear();
-		m_SelectedCountryName.clear();
-		m_SelectedHitName.clear();
-		m_SelectedEventIndex = -1;
-		m_AnalysisSelected   = true;
+		// M134: the analysis lives in its own window now — it no longer
+		// clears peers or claims the Information surface. (m_AnalysisSelected
+		// stays as a dormant member; every historical clear site is a no-op.)
+		(void)pushHistory;
+		m_ShowAnalysisWin = true;
 	}
 
 	// ---- Reader annotation (M107): the same pipeline, aimed at the article
@@ -5350,7 +5591,7 @@ namespace HistoricalMap {
 		ImGui::Separator();
 		if (ImGui::SmallButton(T("Read here##einf")))  OpenReader(ev.Name);
 		ImGui::SameLine();
-		if (ImGui::SmallButton(T("Local AI##einf")))     OpenAskAI(ev.Name);
+		if (ImGui::SmallButton(T("Ask AI##einf")))     OpenAskAI(ev.Name);
 		ImGui::SameLine();
 		if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze##einf")))
 			RunAnalysisDispatch(ev.Name);
@@ -5469,7 +5710,7 @@ namespace HistoricalMap {
 		ImGui::Separator();
 		if (ImGui::SmallButton(T("Read here##pinf")))  OpenReader(p.Name);
 		ImGui::SameLine();
-		if (ImGui::SmallButton(T("Local AI##pinf")))     OpenAskAI(p.Name);
+		if (ImGui::SmallButton(T("Ask AI##pinf")))     OpenAskAI(p.Name);
 		ImGui::SameLine();
 		if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze##pinf")))
 			RunAnalysisDispatch(p.Name);
@@ -5533,6 +5774,8 @@ namespace HistoricalMap {
 				m_Basket.push_back({ bk, R.Topic });
 			}
 		}
+		// (M128: the standalone Left-vs-right button is gone — Ask AI routes
+		// to the perspectives pass when the QUESTION calls for it.)
 
 		// Provenance of the whole analysis — the user must never guess.
 		if (!R.Provider.empty())
@@ -6077,13 +6320,25 @@ namespace HistoricalMap {
 				if (ImGui::SmallButton(x.c_str())) removeIdx = i;
 			}
 			if (removeIdx >= 0) m_Basket.erase(m_Basket.begin() + removeIdx);
-			if (ImGui::SmallButton(T("Similarities & differences##an")))
-				m_AnalysisComparison = ComposeComparisonAnalysis();
+
+			// M130: same question-driven engine as the Simiducer window.
+			// M135: a basket change opens a fresh conversation (overview);
+			// Refresh re-poses the question in the ask box as a follow-up.
+			{
+				std::string sig;
+				for (const auto& b : m_Basket) sig += b.Name + "\x1f";
+				if (sig != m_CmpSig && m_CmpAiState != FetchState::Loading)
+					RunBasketAsk("");
+			}
+			if (ImGui::SmallButton(T("Refresh##anbk")))
+				RunBasketAsk(m_CmpAskBuf);
 		}
-		if (!m_AnalysisComparison.empty())
+		if (m_CmpAiState == FetchState::Loading)
+			ImGui::TextDisabled("%s", T("Thinking..."));
+		if (!m_ComparisonAnalysis.empty())
 		{
 			ImGui::Separator();
-			DrawLinkedText(m_AnalysisComparison, "ancmp");
+			DrawLinkedText(m_ComparisonAnalysis, "ancmp");
 		}
 
 		ImGui::Separator();
@@ -6389,7 +6644,7 @@ namespace HistoricalMap {
 		// Google or AI hit can be read here — it just may find nothing.
 		if (ImGui::SmallButton(T("Read here##web"))) OpenReader(h.Title);
 		ImGui::SameLine();
-		if (ImGui::SmallButton(T("Local AI##web")))    OpenAskAI(h.Title);
+		if (ImGui::SmallButton(T("Ask AI##web")))    OpenAskAI(h.Title);
 		ImGui::SameLine();
 		if (!m_AnalysisBusy && ImGui::SmallButton(T("Analyze##web")))
 		{
@@ -8271,6 +8526,107 @@ namespace HistoricalMap {
 			}
 		}
 
+		// 5d. M127: two-sided evidence overlay — the user's chosen lens made
+		//     visible. Side A ("left") gold, side B ("right") blue; ring size
+		//     and alpha follow the evidence weight; each piece is tied to the
+		//     affair's epicentre by a faint arc.
+		if (m_ShowPerspViz && m_Persp.Ok)
+		{
+			const float pflow = 0.55f + 0.45f * std::sin(m_Time * 2.5f);
+			auto pring = [&](const LatLon& where, float radius, const glm::vec4& col)
+			{
+				const glm::vec3 surface = GlobeView::ToSphere(where);
+				if (!isFront(surface)) return;
+				const glm::vec3 z = glm::normalize(camPos - surface);
+				const glm::vec3 worldUp(0.0f, 1.0f, 0.0f);
+				glm::vec3 x = glm::cross(worldUp, z);
+				if (glm::length(x) < 1e-3f) x = glm::vec3(1.0f, 0.0f, 0.0f);
+				x = glm::normalize(x);
+				const glm::vec3 y = glm::cross(z, x);
+				const glm::vec3 c0 = surface + z * 0.5f;
+				constexpr int seg = 20;
+				for (int i = 0; i < seg; ++i)
+				{
+					const float t0 = (float)i       / seg * glm::two_pi<float>();
+					const float t1 = (float)(i + 1) / seg * glm::two_pi<float>();
+					// DrawLine's 2nd point is a non-const ref — mutable lvalues.
+					glm::vec3 aa  = c0 + radius * (std::cos(t0) * x + std::sin(t0) * y);
+					glm::vec3 bb2 = c0 + radius * (std::cos(t1) * x + std::sin(t1) * y);
+					Hazel::Renderer2D::DrawLine(aa, bb2, col);
+				}
+			};
+
+			for (const auto& e : m_Persp.Evidence)
+			{
+				if (!e.Hit.HasCoords) continue;   // honest gap: unplaced evidence
+				const LatLon loc{ e.Hit.Lat, e.Hit.Lon };
+				const glm::vec4 col = e.Side == 1
+					? glm::vec4{ 0.95f, 0.78f, 0.30f, 0.40f + 0.50f * e.Weight }
+					: glm::vec4{ 0.35f, 0.60f, 0.95f, 0.40f + 0.50f * e.Weight };
+				pring(loc, 1.0f + 2.2f * e.Weight, col);
+				if (m_Persp.HasEpicenter)
+					strokeArc(m_Persp.Epicenter, loc, 32,
+						glm::vec4{ col.r, col.g, col.b, 0.15f + 0.30f * e.Weight * pflow });
+			}
+			if (m_Persp.HasEpicenter)
+			{
+				const glm::vec4 hot{ 0.95f, 0.45f, 0.35f, 0.85f };
+				pring(m_Persp.Epicenter, 2.2f + 0.8f * pflow, hot);
+			}
+		}
+
+		// 5e. M130: the AI's own visualization — the marks and links the model
+		//     requested through its globe tool, every coordinate resolved by
+		//     the app (never by the model).
+		if (m_ShowVizOverlay && (!m_VizMarks.empty() || !m_VizLinks.empty()))
+		{
+			const float vflow = 0.55f + 0.45f * std::sin(m_Time * 2.5f);
+			static const glm::vec3 kVizCol[4] = {
+				{ 0.95f, 0.78f, 0.30f },   // gold
+				{ 0.35f, 0.60f, 0.95f },   // blue
+				{ 0.95f, 0.35f, 0.30f },   // red
+				{ 0.35f, 0.90f, 0.80f },   // teal
+			};
+			auto vring = [&](const LatLon& where, float radius, const glm::vec4& col)
+			{
+				const glm::vec3 surface = GlobeView::ToSphere(where);
+				if (!isFront(surface)) return;
+				const glm::vec3 z = glm::normalize(camPos - surface);
+				const glm::vec3 worldUp(0.0f, 1.0f, 0.0f);
+				glm::vec3 x = glm::cross(worldUp, z);
+				if (glm::length(x) < 1e-3f) x = glm::vec3(1.0f, 0.0f, 0.0f);
+				x = glm::normalize(x);
+				const glm::vec3 y = glm::cross(z, x);
+				const glm::vec3 c0 = surface + z * 0.5f;
+				constexpr int seg = 20;
+				for (int i = 0; i < seg; ++i)
+				{
+					const float t0 = (float)i       / seg * glm::two_pi<float>();
+					const float t1 = (float)(i + 1) / seg * glm::two_pi<float>();
+					glm::vec3 aa  = c0 + radius * (std::cos(t0) * x + std::sin(t0) * y);
+					glm::vec3 bb2 = c0 + radius * (std::cos(t1) * x + std::sin(t1) * y);
+					Hazel::Renderer2D::DrawLine(aa, bb2, col);
+				}
+			};
+
+			for (const auto& lk : m_VizLinks)
+			{
+				if (!lk.HasA || !lk.HasB) continue;
+				const glm::vec3& c3 = kVizCol[lk.Color & 3];
+				strokeArc(lk.A, lk.B, 40,
+					glm::vec4{ c3.r, c3.g, c3.b, 0.30f + 0.35f * vflow });
+			}
+			for (const auto& m : m_VizMarks)
+			{
+				if (!m.HasLoc || m.Size <= 0.0f) continue;
+				const glm::vec3& c3 = kVizCol[m.Color & 3];
+				const float R0 = 1.2f + 2.5f * m.Size;
+				vring(m.Loc, R0, glm::vec4{ c3.r, c3.g, c3.b, 0.85f });
+				vring(m.Loc, R0 * (0.55f + 0.25f * vflow),
+					glm::vec4{ c3.r, c3.g, c3.b, 0.35f });
+			}
+		}
+
 		// 6. Last-click marker (M93) — a clean pulsing cyan ring + bright core
 		//    dot at the clicked point, instead of the old flat red square.
 		if (m_HasLastClick)
@@ -8404,6 +8760,413 @@ namespace HistoricalMap {
 			}
 			ImGui::SetTooltip("%s", tip.c_str());
 		}
+	}
+
+	// ---------------- M130: the AI's globe tool -------------------------
+	// Tolerant JSON scanners (same defensive style as EventAnalysis's).
+
+	static size_t VizJsonStr(const std::string& j, const std::string& key, std::string& out)
+	{
+		out.clear();
+		const std::string pat = "\"" + key + "\"";
+		size_t k = j.find(pat);
+		if (k == std::string::npos) return std::string::npos;
+		size_t cl = j.find(':', k + pat.size());
+		if (cl == std::string::npos) return std::string::npos;
+		size_t q = j.find('"', cl);
+		if (q == std::string::npos) return std::string::npos;
+		for (size_t i = q + 1; i < j.size(); ++i)
+		{
+			if (j[i] == '\\') { if (i + 1 < j.size()) out += j[++i]; continue; }
+			if (j[i] == '"') return k;
+			out += j[i];
+		}
+		return std::string::npos;
+	}
+
+	static bool VizJsonNum(const std::string& j, const std::string& key, double& out)
+	{
+		const std::string pat = "\"" + key + "\"";
+		size_t k = j.find(pat);
+		if (k == std::string::npos) return false;
+		size_t cl = j.find(':', k + pat.size());
+		if (cl == std::string::npos) return false;
+		size_t i = cl + 1;
+		while (i < j.size() && std::isspace((unsigned char)j[i])) ++i;
+		const size_t start = i;
+		if (i < j.size() && (j[i] == '-' || j[i] == '+')) ++i;
+		bool digits = false;
+		while (i < j.size() && (std::isdigit((unsigned char)j[i]) || j[i] == '.'))
+		{
+			if (std::isdigit((unsigned char)j[i])) digits = true;
+			++i;
+		}
+		if (!digits) return false;
+		out = std::strtod(j.substr(start, i - start).c_str(), nullptr);
+		return true;
+	}
+
+	static std::vector<std::string> VizSplitObjects(const std::string& j)
+	{
+		std::vector<std::string> out;
+		const std::string pat = "\"viz\"";
+		size_t k = j.find(pat);
+		if (k == std::string::npos) return out;
+		size_t arr = j.find('[', k + pat.size());
+		if (arr == std::string::npos) return out;
+		int depth = 0; bool inStr = false; size_t objStart = std::string::npos;
+		for (size_t i = arr + 1; i < j.size(); ++i)
+		{
+			const char ch = j[i];
+			if (inStr) { if (ch == '\\') ++i; else if (ch == '"') inStr = false; continue; }
+			if (ch == '"') inStr = true;
+			else if (ch == '{') { if (depth++ == 0) objStart = i; }
+			else if (ch == '}') { if (--depth == 0 && objStart != std::string::npos) out.push_back(j.substr(objStart, i - objStart + 1)); }
+			else if (ch == ']' && depth == 0) break;
+		}
+		return out;
+	}
+
+	static int VizColorIdx(const std::string& s)
+	{
+		if (s == "blue") return 1;
+		if (s == "red")  return 2;
+		if (s == "teal") return 3;
+		return 0;   // gold
+	}
+
+	// The tool contract appended to every AI system prompt that may want to
+	// SHOW something. Names only — the app owns every coordinate (M104).
+	static std::string VizToolPrompt()
+	{
+		return
+			"\n\nGLOBE TOOL: after your answer, on a NEW line, you may write [[VIZ]] "
+			"followed by ONE JSON object:\n"
+			"{\"viz\":[{\"op\":\"mark\",\"target\":\"<entity name>\",\"color\":\"gold|blue|red|teal\","
+			"\"size\":0.2-1.0,\"note\":\"<=8 words\"},"
+			"{\"op\":\"link\",\"from\":\"<name>\",\"to\":\"<name>\",\"color\":\"gold\"},"
+			"{\"op\":\"flyto\",\"target\":\"<name>\"},"
+			"{\"op\":\"year\",\"value\":<integer, negative = BCE>}]}\n"
+			"Use 3 to 10 ops that best SHOW on a 3D globe what the user is trying "
+			"to understand. Targets are real place/entity names (countries, "
+			"cities, events, people) - NEVER coordinates; the app looks every "
+			"location up. If nothing is worth showing, omit [[VIZ]] entirely.";
+	}
+
+	// Resolve an entity name to a point using the LOCAL layers first —
+	// cities, countries, people, events, civilizations, pinned web hits.
+	bool HistoricalMapLayer::ResolveEntityPoint(const std::string& name, LatLon& out) const
+	{
+		if (name.empty()) return false;
+		auto low = [](const std::string& s)
+		{
+			std::string o = s;
+			for (char& ch : o) ch = (char)std::tolower((unsigned char)ch);
+			return o;
+		};
+		const std::string q = low(name);
+		auto match = [&](const std::string& n)
+		{
+			const std::string ln = low(n);
+			return ln == q ||
+			       (q.size() >= 4 && ln.find(q) != std::string::npos) ||
+			       (ln.size() >= 4 && q.find(ln) != std::string::npos);
+		};
+
+		for (const auto& ct : m_Cities.All())
+			if (match(ct.Name)) { out = ct.Location; return true; }
+		if (const Country* co = m_Countries.Find(name)) { out = co->Location; return true; }
+		for (const auto& pr : m_People.All())
+			if (match(pr.Name) || (!pr.AlternateName.empty() && pr.AlternateName == name))
+			{
+				if (pr.BirthPlace.Latitude != 0.0f || pr.BirthPlace.Longitude != 0.0f)
+				{
+					out = pr.BirthPlace;
+					return true;
+				}
+			}
+		for (const auto& e : m_Events.All())
+			if (match(e.Name)) { out = e.Location; return true; }
+		for (const auto& cv : m_Regions.All())
+			if (match(cv.Name) && !cv.Snapshots.empty())
+			{
+				const auto& bb = cv.Snapshots.front().BBox;
+				out = LatLon{ (bb.MinLat + bb.MaxLat) * 0.5f,
+				              (bb.MinLon + bb.MaxLon) * 0.5f };
+				return true;
+			}
+		if (const SearchHit* hh = FindPinnedHit(name))
+			if (hh->HasCoords) { out = LatLon{ hh->Lat, hh->Lon }; return true; }
+		return false;
+	}
+
+	// A grounded coordinate arrived (local pass or Wikidata) — apply it to
+	// every mark/link that was waiting for this title.
+	void HistoricalMapLayer::ApplyVizCoord(const std::string& title, const LatLon& loc)
+	{
+		for (auto& m : m_VizMarks)
+			if (!m.HasLoc && m.Target == title)
+			{
+				m.Loc    = loc;
+				m.HasLoc = true;
+				if (m.Fly)
+				{
+					m.Fly = false;
+					m_OrbitCamera.SetTargetYaw(loc.Longitude);
+					m_OrbitCamera.SetTargetPitch(glm::clamp(loc.Latitude, -75.0f, 75.0f));
+					m_OrbitCamera.SetTargetDistance(170.0f);
+					m_IdleSeconds = 0.0f;
+				}
+			}
+		for (auto& l : m_VizLinks)
+		{
+			if (!l.HasA && l.From == title) { l.A = loc; l.HasA = true; }
+			if (!l.HasB && l.To   == title) { l.B = loc; l.HasB = true; }
+		}
+	}
+
+	// Ground the still-unresolved viz targets through the Wikidata funnel on
+	// a worker thread; coordinates land back on the main thread.
+	void HistoricalMapLayer::ResolveVizTargets()
+	{
+		std::vector<SearchHit> need;
+		auto want = [&](const std::string& t)
+		{
+			if (t.empty()) return;
+			for (const auto& n : need) if (n.Title == t) return;
+			SearchHit s;
+			s.Title    = t;
+			s.Channel  = Channel_Web;
+			s.Provider = "viz";
+			need.push_back(std::move(s));
+		};
+		for (const auto& m : m_VizMarks) if (!m.HasLoc) want(m.Target);
+		for (const auto& l : m_VizLinks)
+		{
+			if (!l.HasA) want(l.From);
+			if (!l.HasB) want(l.To);
+		}
+		if (need.empty()) return;
+
+		// One worker at a time — reap the previous run first.
+		m_VizCancel.store(true);
+		HttpAbort(&m_VizHttp);
+		if (m_VizThread.joinable()) m_VizThread.join();
+		m_VizCancel.store(false);
+
+		m_VizThread = std::thread([this, need]() mutable
+		{
+			GroundHits(need, &m_VizHttp);
+			if (m_VizCancel.load()) return;
+			Hazel::Application::Get().SubmitToMainThread([this, need = std::move(need)]()
+			{
+				for (const auto& hh : need)
+					if (hh.HasCoords)
+						ApplyVizCoord(hh.Title, LatLon{ hh.Lat, hh.Lon });
+			});
+		});
+	}
+
+	// Parse + execute the AI's [[VIZ]] block, returning the prose with the
+	// block stripped. Missing/absent block → text passes through untouched.
+	std::string HistoricalMapLayer::ApplyVizDirectives(std::string text)
+	{
+		size_t cut = text.find("[[VIZ]]");
+		std::string json;
+		if (cut != std::string::npos)
+		{
+			json = text.substr(cut + 7);
+			while (cut > 0 && (text[cut - 1] == '\n' || text[cut - 1] == '\r' ||
+			                   text[cut - 1] == ' '))
+				--cut;
+			text.resize(cut);
+		}
+		else
+		{
+			const size_t v = text.find("{\"viz\"");
+			if (v == std::string::npos) return text;
+			json = text.substr(v);
+			text.resize(v);
+		}
+
+		m_VizMarks.clear();
+		m_VizLinks.clear();
+		m_ShowVizOverlay = true;
+
+		for (const std::string& obj : VizSplitObjects(json))
+		{
+			std::string op;
+			VizJsonStr(obj, "op", op);
+			if (op == "year")
+			{
+				double y = 0.0;
+				if (VizJsonNum(obj, "value", y))
+					m_Year = glm::clamp((int)y, m_YearMin, m_YearMax);
+			}
+			else if (op == "flyto")
+			{
+				VizMark m;
+				VizJsonStr(obj, "target", m.Target);
+				if (m.Target.empty()) continue;
+				m.Fly  = true;
+				m.Size = 0.0f;   // invisible: a pure camera move
+				if (ResolveEntityPoint(m.Target, m.Loc))
+				{
+					m.HasLoc = true;
+					m.Fly    = false;
+					m_OrbitCamera.SetTargetYaw(m.Loc.Longitude);
+					m_OrbitCamera.SetTargetPitch(glm::clamp(m.Loc.Latitude, -75.0f, 75.0f));
+					m_OrbitCamera.SetTargetDistance(170.0f);
+					m_IdleSeconds = 0.0f;
+				}
+				m_VizMarks.push_back(std::move(m));
+			}
+			else if (op == "mark")
+			{
+				VizMark m;
+				VizJsonStr(obj, "target", m.Target);
+				if (m.Target.empty()) continue;
+				std::string col;
+				VizJsonStr(obj, "color", col);
+				m.Color = VizColorIdx(col);
+				double s = 0.6;
+				if (VizJsonNum(obj, "size", s))
+					m.Size = (float)std::min(1.0, std::max(0.2, s));
+				VizJsonStr(obj, "note", m.Note);
+				m.HasLoc = ResolveEntityPoint(m.Target, m.Loc);
+				m_VizMarks.push_back(std::move(m));
+				if (m_VizMarks.size() >= 12) continue;
+			}
+			else if (op == "link")
+			{
+				VizLink l;
+				VizJsonStr(obj, "from", l.From);
+				VizJsonStr(obj, "to",   l.To);
+				if (l.From.empty() || l.To.empty()) continue;
+				std::string col;
+				VizJsonStr(obj, "color", col);
+				l.Color = VizColorIdx(col);
+				VizJsonStr(obj, "note", l.Note);
+				l.HasA = ResolveEntityPoint(l.From, l.A);
+				l.HasB = ResolveEntityPoint(l.To,   l.B);
+				m_VizLinks.push_back(std::move(l));
+				if (m_VizLinks.size() >= 8) continue;
+			}
+			if (m_VizMarks.size() >= 12 && m_VizLinks.size() >= 8) break;
+		}
+
+		ResolveVizTargets();   // Wikidata for whatever the local layers missed
+		return text;
+	}
+
+	// M130: kept as a thin wrapper so older call sites keep working — it
+	// re-asks whatever question currently sits in the Simiducer's ask box.
+	void HistoricalMapLayer::RunAiComparison()
+	{
+		RunBasketAsk(m_CmpAskBuf);
+	}
+
+	// M130: the basket is MATERIAL. The offline relation digest still gets
+	// composed (instant, database-grounded) but it is CONTEXT now, not the
+	// product: the AI answers the user's question about the materials — or,
+	// with no question, synthesizes what they reveal together. The globe
+	// tool lets it SHOW the answer too.
+	//
+	// M135: it is a CONVERSATION. Every exchange is kept in m_CmpChat and the
+	// whole transcript goes back to the model, so follow-ups build on what
+	// was already said — and every reply may redraw the globe. A basket
+	// change starts a fresh thread (the materials ARE the subject).
+	void HistoricalMapLayer::RunBasketAsk(const std::string& question)
+	{
+		if (m_Basket.size() < 2) return;
+
+		// New materials → new conversation.
+		{
+			std::string sig;
+			for (const auto& b : m_Basket) sig += b.Name + "\x1f";
+			if (sig != m_CmpSig)
+			{
+				m_CmpSig = sig;
+				m_CmpChat.clear();
+			}
+		}
+
+		const std::string digest = ComposeComparisonAnalysis();
+		if (!m_LlmAsk || !m_LlmAsk->Configured())
+		{
+			// Offline: the digest stands as the overview, and questions still
+			// get an answer — the offline retrieval service (AIService) keeps
+			// the dialogue alive without any key or network.
+			m_ComparisonAnalysis = digest;
+			if (!question.empty())
+			{
+				m_CmpChat.push_back({ true, question });
+				const AIAnswer a = m_AIService.Ask(question);
+				m_CmpChat.push_back({ false, (a.Ok && !a.Text.empty()) ? a.Text
+					: std::string(T("(no local matches - configure AI in Settings for full dialogue)")) });
+			}
+			m_CmpAiState = FetchState::Idle;
+			return;
+		}
+
+		// The user's turn enters the transcript; an empty question means
+		// "open the conversation with an overview" and stays invisible —
+		// NormalizeTurns() in the client supplies the synthetic opening.
+		if (!question.empty())
+			m_CmpChat.push_back({ true, question });
+
+		m_CmpAiState = FetchState::Loading;
+		const bool zh = (GetLanguage() == Language::Chinese);
+		std::string sys =
+			"The user collected MATERIALS (events, people, civilizations, "
+			"places) in an interactive 3D-globe history app, and is DISCUSSING "
+			"them with you across multiple turns. Answer their questions about "
+			"these materials, grounded ONLY in the provided database digest "
+			"and what was already established in the conversation. If no "
+			"question is given, YOU decide the most insightful way to analyze "
+			"them - choose whatever angle the materials themselves call for "
+			"(causal, comparative, thematic, chronological, geopolitical...) "
+			"and say why it matters. At most 220 words per reply. Concrete; "
+			"no invented facts.";
+		sys += zh ? " Reply in Simplified Chinese." : " Reply in English.";
+		sys += VizToolPrompt();
+		sys += "\n\nMaterials:\n";
+		for (const auto& b : m_Basket)
+			sys += "- " + b.Name + "\n";
+		sys += "\nDatabase digest:\n" + digest;
+
+		// The whole transcript goes to the model.
+		std::vector<LlmChatTurn> turns;
+		turns.reserve(m_CmpChat.size());
+		for (const auto& msg : m_CmpChat)
+			turns.push_back({ msg.FromUser, msg.Text });
+
+		const uint64_t myToken = m_CmpToken.fetch_add(1, std::memory_order_relaxed) + 1;
+		m_LlmAsk->ChatAsync(sys, std::move(turns),
+			[this, digest, myToken](LlmResult r)
+			{
+				if (myToken != m_CmpToken.load(std::memory_order_relaxed))
+					return;   // the conversation moved on without this reply
+
+				if (r.Ok)
+				{
+					// M132: no preset mode - the AI's own analysis IS the
+					// answer. M135: it lands in the transcript, and also in
+					// m_ComparisonAnalysis (latest reply) for the Information
+					// window mirror and the Notes save.
+					std::string text = ApplyVizDirectives(std::move(r.Text));
+					m_ComparisonAnalysis = text;
+					m_CmpChat.push_back({ false, std::move(text) });
+					m_CmpAiState = FetchState::Loaded;
+				}
+				else
+				{
+					m_ComparisonAnalysis = digest;   // fall back honestly
+					m_CmpChat.push_back({ false, r.Error.empty()
+						? std::string("AI request failed.") : r.Error });
+					m_CmpAiState = FetchState::Failed;
+				}
+			});
 	}
 
 	std::string HistoricalMapLayer::ComposeComparisonAnalysis() const
@@ -9154,7 +9917,7 @@ namespace HistoricalMap {
 				AddNoteFromSelection(m_LinkSelPhrase);
 				done = true;
 			}
-			if (ImGui::Selectable(T("Local AI")))
+			if (ImGui::Selectable(T("Ask AI")))
 			{
 				OpenAskAI(m_LinkSelPhrase);
 				done = true;
@@ -9233,6 +9996,7 @@ namespace HistoricalMap {
 			"briefly. Keep it to a few sentences.";
 		sys += zh ? " Reply in Simplified Chinese (\xE7\xAE\x80\xE4\xBD\x93\xE4\xB8\xAD\xE6\x96\x87)."
 		          : " Reply in English.";
+		sys += VizToolPrompt();   // M130: the model may draw on the globe
 
 		const std::string ctx = m_AskAIAnswer.Ok ? m_AskAIAnswer.Text
 		                                          : std::string("(no local matches)");
@@ -9248,7 +10012,8 @@ namespace HistoricalMap {
 				if (r.Ok)
 				{
 					m_AskAIAnswer.Ok    = true;
-					m_AskAIAnswer.Text  = std::move(r.Text);   // EventRefs kept from retrieval
+					// M130: execute + strip any [[VIZ]] globe directives.
+					m_AskAIAnswer.Text  = ApplyVizDirectives(std::move(r.Text));
 					m_AskFromCache      = r.FromCache;
 					m_AskState          = FetchState::Loaded;
 				}

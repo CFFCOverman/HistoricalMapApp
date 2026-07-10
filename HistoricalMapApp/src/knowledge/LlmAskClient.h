@@ -35,6 +35,14 @@ namespace HistoricalMap {
 		bool        FromCache = false;
 	};
 
+	// M135: one turn of a multi-turn conversation (Simiducer dialogue).
+	// FromUser == false means the assistant said it.
+	struct LlmChatTurn
+	{
+		bool        FromUser = true;
+		std::string Text;
+	};
+
 	class LlmAskClient
 	{
 	public:
@@ -51,6 +59,15 @@ namespace HistoricalMap {
 		void AskAsync(const std::string& systemPrompt,
 		              const std::string& userMessage,
 		              Callback cb);
+
+		// M135: multi-turn chat — same contract as AskAsync (single in-flight
+		// request, main-thread callback, disk cache keyed on the WHOLE
+		// transcript) but the model sees the full conversation, so it can
+		// answer follow-ups in context. Works with every provider, including
+		// the local server (OpenAI-compatible messages array).
+		void ChatAsync(const std::string& systemPrompt,
+		               std::vector<LlmChatTurn> turns,
+		               Callback cb);
 
 		// Cancel any in-flight request and join the worker (UI-safe: the abort
 		// makes the join near-instant). Called on shutdown and before restart.

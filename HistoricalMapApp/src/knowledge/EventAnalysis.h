@@ -122,6 +122,32 @@ namespace HistoricalMap {
 		std::vector<AnalysisChainNode> Nodes;   // grounded, oldest first
 	};
 
+	// M127: one piece of two-sided evidence — the model's claim, backed by a
+	// grounded Wikipedia entity (same funnel as every search result).
+	struct EvidenceItem
+	{
+		int         Side = 1;        // 1 = side A ("left"), 2 = side B ("right")
+		std::string Claim;           // <=20-word argument (model judgement)
+		float       Weight = 0.5f;   // 0..1 — how strongly it supports its side
+		SearchHit   Hit;             // grounded: real kind / coords / year
+	};
+
+	// M127: the affair split into two opposing sides along the USER'S INTENT
+	// (who benefits? who supports? who caused it?), each side backed by
+	// grounded evidence. This is the "judge the left and the right" pass.
+	struct PerspectivesResult
+	{
+		bool        Ok = false;
+		std::string Error;
+		std::string Topic;      // canonical article title
+		std::string Intent;     // how the user asked to split it
+		std::string SideA;      // model's short label for the left side
+		std::string SideB;      // ... and for the right side
+		LatLon      Epicenter{ 0.0f, 0.0f };
+		bool        HasEpicenter = false;
+		std::vector<EvidenceItem> Evidence;
+	};
+
 	class EventAnalysis
 	{
 	public:
@@ -150,6 +176,12 @@ namespace HistoricalMap {
 		void ChainAsync(std::string topic, std::string country,
 		                std::string context, ChainCallback cb);
 
+		// M127: the left-vs-right pass. `intent` is the user's framing (may be
+		// empty → supporters vs opponents). Same single-worker contract.
+		using PerspectivesCallback = std::function<void(PerspectivesResult)>;
+		void PerspectivesAsync(std::string topic, std::string intent,
+		                       PerspectivesCallback cb);
+
 		// Abort in-flight work and join. UI-safe.
 		void Stop();
 
@@ -159,6 +191,8 @@ namespace HistoricalMap {
 		                      AnalyzeCallback cb);
 		void RunChainWorker(std::string topic, std::string country,
 		                    std::string context, ChainCallback cb);
+		void RunPerspectivesWorker(std::string topic, std::string intent,
+		                           PerspectivesCallback cb);   // M127
 
 		AiConfig                      m_Cfg;
 		std::unique_ptr<LlmAskClient> m_Llm;

@@ -118,7 +118,7 @@ namespace HistoricalMap {
 			{ "Fetching + organizing...", "抓取并整理中……" },
 			{ "Set an API key first.", "请先设置 API 密钥。" },
 			{ "AI-generated - verify before citing.", "AI 生成 · 引用前请核实。" },
-			{ "AI (Local AI)", "AI（本地AI）" },
+			{ "AI (Ask AI)", "AI（智能问答）" },
 			{ "Provider", "服务商" },
 			{ "OpenAI-compatible", "OpenAI 兼容" },
 			{ "API key", "API 密钥" },
@@ -158,7 +158,7 @@ namespace HistoricalMap {
 			{ "Related:", "相关：" },
 			{ "Nearby events (%zu within ±200 years):", "附近事件（±200年内共 %zu 个）：" },
 			{ "(none in the local database)",           "（本地数据库无记录）" },
-			{ "Local AI for events here, then",  "问本地AI：此地此时发生了什么" },
+			{ "Ask AI for events here, then",  "询问AI：此地此时发生了什么" },
 			{ "AI briefing loading...",        "AI简报加载中..." },
 			{ "AI briefing:",                  "AI简报：" },
 			{ "AI briefing failed: %s",        "AI简报失败：%s" },
@@ -191,6 +191,25 @@ namespace HistoricalMap {
 			{ "Comparison (%zu in basket)", "对比（篮中 %zu 项）" },
 			{ "Use the Compare buttons to pick two events/people, then compare.", "用各处的“对比”按钮选入两个事件/人物，再进行对比。" },
 			{ "Similarities & differences", "相似与不同" },
+			{ "Perspectives",        "左右证据###Perspectives" },
+			{ "Left vs right",       "左右两面" },
+			{ "Intent - how to split it (who benefits? who supports?)", "理解意图——想从哪个角度分两边（谁获益？谁支持？）" },
+			{ "supporters vs opponents (default)", "默认：支持方 vs 反对方" },
+			{ "Re-judge",            "重新判定" },
+			{ "Judge both sides",    "判定两面" },
+			{ "Run Analyze on any event, person or search result.", "在任意事件、人物或搜索结果上点“分析”即可。" },
+			{ "(offline report - configure AI in Settings for synthesis)", "（离线报告——在设置里配置AI可获得综合判断）" },
+			{ "Ask about these materials... (empty = overview)", "对这些材料提问……（留空=综合概述）" },
+			// M135: Simiducer conversation
+			{ "You:",                "你：" },
+			{ "AI:",                 "AI：" },
+			{ "Clear chat",          "清空对话" },
+			{ "(no local matches - configure AI in Settings for full dialogue)", "（本地无匹配——在设置中配置AI可完整对话）" },
+			{ "AI viz on globe",     "AI可视化（地球仪）" },
+			{ "Refresh",             "刷新" },
+			{ "Judging both sides of: ", "正在判定两方：" },
+			{ "intent: %s",          "意图：%s" },
+			{ "Click evidence to fly there; gold = left, blue = right.", "点击证据飞到现场；金色=左方，蓝色=右方。" },
 			{ "+ Simiducer",         "+ 异同分析器" },
 			{ "(in Simiducer)",      "（已在异同分析器）" },
 			{ "Simiducer (%zu in basket)", "异同分析器（篮中 %zu 项）" },
@@ -274,7 +293,7 @@ namespace HistoricalMap {
 			{ "Windows dock to fixed positions on screen.", "窗口停靠在屏幕上的固定位置。" },
 
 			// --- Ask AI / selection context menu ---
-			{ "Local AI",        "本地AI###AskAI" },
+			{ "Ask AI",          "询问AI###AskAI" },
 			{ "Ask",             "提问" },
 			{ "Search",          "搜索" },
 			{ "Add to notes",    "添加到笔记" },
@@ -405,10 +424,10 @@ namespace HistoricalMap {
 			{ "Type a topic into the search box above.", "在上方搜索框输入题目。" },
 			{ "no local matches - searching the web...", "本地无结果——正在搜索网络..." },
 
-			// --- M111: auto-analyze on search ---
-			{ "Auto-analyze",       "自动分析" },
-			{ "Pressing Enter also runs the relationship analysis on\nthe query: involved countries, people, related events,\ncausal chain - shown in the Information window and on\nthe globe.",
-			  "回车的同时自动对搜索词运行关系分析：牵涉国家、\n人物、相关事件、因果链——显示在信息窗口和地球仪上。" },
+			// --- M136: explicit analysis + the Analyze bracket ---
+			{ "Analysis source:",   "分析来源：" },
+			{ "bracket: %zu",       "分析篮：%zu" },
+			{ " (not run yet)",     "（尚未运行）" },
 			{ "Show analysis",      "显示分析结果" },
 
 			// --- M114: person-centric views + affair timeline ---

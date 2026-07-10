@@ -518,4 +518,153 @@ namespace HistoricalMap {
 		finish();
 	}
 
+	// ------------------------------------------------------ perspectives (M127)
+
+	static std::string PerspectivesSystemPrompt()
+	{
+		return
+			"You judge one affair from TWO OPPOSING SIDES for an interactive globe.\n"
+			"The user names the affair and HOW they want it split (their intent):\n"
+			"supporters vs opponents, beneficiaries vs harmed, and so on.\n"
+			"Reply with JSON ONLY - one object, no prose, no code fences. Schema:\n"
+			"{\"side_a\":string, \"side_b\":string,\n"
+			" \"evidence\":[{\"side\":\"a\", \"claim\":string, \"title\":string, \"weight\":number}]}\n"
+			"Rules:\n"
+			"- side_a / side_b: short labels (at most 5 words), named from the\n"
+			"  user's intent. side_a is the first/left side of the intent.\n"
+			"- evidence: 6 to 14 items total, covering BOTH sides as far as the\n"
+			"  facts allow. side is \"a\" or \"b\".\n"
+			"- claim: at most 20 words - ONE concrete argument or fact.\n"
+			"- title: the exact English Wikipedia article title that documents\n"
+			"  the claim (an event, treaty, report, organization, person). Every\n"
+			"  title must exist - omit anything you are unsure of.\n"
+			"- weight: 0.0..1.0 - how strongly this evidence supports its side.\n"
+			"- Base everything on the provided article text. Do not invent facts.\n"
+			"- Do NOT include coordinates or dates anywhere - they are looked up\n"
+			"  in a database; anything you invent will be discarded.";
+	}
+
+	void EventAnalysis::PerspectivesAsync(std::string topic, std::string intent,
+	                                      PerspectivesCallback cb)
+	{
+		Stop();
+		m_Running.store(true);
+		m_Thread = std::thread(&EventAnalysis::RunPerspectivesWorker, this,
+			std::move(topic), std::move(intent), std::move(cb));
+	}
+
+	void EventAnalysis::RunPerspectivesWorker(std::string topic, std::string intent,
+	                                          PerspectivesCallback cb)
+	{
+		PerspectivesResult res;
+		res.Topic  = topic;
+		res.Intent = intent;
+
+		auto finish = [&]()
+		{
+			if (m_Cancel.load()) { m_Running.store(false); return; }
+			auto payload = std::make_shared<PerspectivesResult>(std::move(res));
+			auto done    = std::make_shared<PerspectivesCallback>(std::move(cb));
+			Hazel::Application::Get().SubmitToMainThread([payload, done]() { (*done)(std::move(*payload)); });
+			m_Running.store(false);
+		};
+
+		if (!m_Llm) { res.Error = "No AI key configured."; finish(); return; }
+
+		// 1. The article — the judgement must be grounded in real text.
+		std::string title, text;
+		if (!FetchArticle(topic, &m_Http, title, text))
+		{
+			res.Error = "No Wikipedia article found for this topic.";
+			finish();
+			return;
+		}
+		res.Topic = title;
+		if (text.size() > 12000) text.resize(12000);
+		if (m_Cancel.load()) { finish(); return; }
+
+		// 2. Judgement: the two sides + evidence, along the user's intent.
+		if (intent.empty()) intent = "supporters versus opponents";
+		res.Intent = intent;
+		const LlmResult lr = m_Llm->Complete(PerspectivesSystemPrompt(),
+			"Affair: " + title + "\nIntent: " + intent + "\n\nArticle:\n" + text,
+			&m_Http);
+		if (!lr.Ok)
+		{
+			res.Error = lr.Error.empty() ? "AI request failed." : lr.Error;
+			finish();
+			return;
+		}
+
+		JsonStr(lr.Text, "side_a", 0, res.SideA);
+		JsonStr(lr.Text, "side_b", 0, res.SideB);
+		if (res.SideA.empty()) res.SideA = "Side A";
+		if (res.SideB.empty()) res.SideB = "Side B";
+
+		for (const std::string& obj : SplitObjects(lr.Text, ArrayStart(lr.Text, "evidence")))
+		{
+			EvidenceItem e;
+			std::string side;
+			JsonStr(obj, "side", 0, side);
+			e.Side = (Lower(side) == "b") ? 2 : 1;
+			if (JsonStr(obj, "title", 0, e.Hit.Title) == std::string::npos || e.Hit.Title.empty())
+				continue;
+			JsonStr(obj, "claim", 0, e.Claim);
+			double w = 0.5;
+			if (JsonNum(obj, "weight", 0, w))
+				e.Weight = (float)std::min(1.0, std::max(0.0, w));
+			e.Hit.Channel  = Channel_Ai;      // the SELECTION is the model's judgement
+			e.Hit.Provider = "perspectives";  // grounding appends "+wikidata"
+			e.Hit.Snippet  = e.Claim;
+			res.Evidence.push_back(std::move(e));
+			if (res.Evidence.size() >= 14) break;
+		}
+		if (res.Evidence.empty())
+		{
+			res.Error = "The model produced no usable evidence.";
+			finish();
+			return;
+		}
+		if (m_Cancel.load()) { finish(); return; }
+
+		// 3. Ground every piece of evidence — the same M104 funnel as a search
+		//    result, so each inherits Save / navigation / honesty about gaps.
+		{
+			std::vector<SearchHit> hits;
+			hits.reserve(res.Evidence.size());
+			for (const auto& e : res.Evidence) hits.push_back(e.Hit);
+			GroundHits(hits, &m_Http);
+			for (size_t i = 0; i < hits.size(); ++i)
+				res.Evidence[i].Hit = std::move(hits[i]);
+		}
+		if (m_Cancel.load()) { finish(); return; }
+
+		// 4. The affair's own anchor point, for the globe arcs.
+		{
+			std::vector<SearchHit> self(1);
+			self[0].Title    = title;
+			self[0].Channel  = Channel_Web;
+			self[0].Provider = "perspectives";
+			GroundHits(self, &m_Http);
+			if (self[0].HasCoords)
+			{
+				res.Epicenter    = LatLon{ self[0].Lat, self[0].Lon };
+				res.HasEpicenter = true;
+			}
+		}
+
+		// Strongest evidence first, within each side.
+		std::stable_sort(res.Evidence.begin(), res.Evidence.end(),
+			[](const EvidenceItem& x, const EvidenceItem& y)
+			{
+				if (x.Side != y.Side) return x.Side < y.Side;
+				return x.Weight > y.Weight;
+			});
+
+		res.Ok = true;
+		HZ_INFO("EventAnalysis: perspectives '{}' ({}) -> {} evidence item(s).",
+			res.Topic, res.Intent, res.Evidence.size());
+		finish();
+	}
+
 } // namespace HistoricalMap
