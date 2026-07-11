@@ -73,6 +73,10 @@ namespace HistoricalMap {
 			HistoricalPerson pr;
 			const YAML::Node p = feat["properties"];
 			pr.Prov          = PropProvenance(p);
+			// M143: optional "kind":"organization" — absent (every curated file
+			// today) parses as an individual, so nothing breaks.
+			pr.Kind          = (PropString(p, "kind") == "organization")
+			                     ? PersonKind::Organization : PersonKind::Individual;
 			pr.Name          = PropString(p, "name");
 			pr.AlternateName = PropString(p, "altName");
 			pr.BirthYear     = PropInt   (p, "birthYear", 0);

@@ -1,0 +1,264 @@
+entries:
+  - topic: Russian Empire
+    ok: true
+    resultTopic: Russian Empire
+    summary: The Russian Empire was established in 1721 and grew under successive tsars, transforming from an Orthodox-led state into a European powerhouse through military conquests and cultural modernization. Catherine the Great strengthened its borders, while Alexander I and II preserved stability but faced resistance leading to revolutions.
+    provider: ai+wikidata
+    year: 1721
+    epiLat: 58.6500015
+    epiLon: 70.1166992
+    hasEpi: true
+    countries:
+      - name: Poland-Lithuania
+        role: Wedge of resistance to Russian expansion
+        strength: 0
+        lat: 52
+        lon: 19
+        hasLoc: true
+        camp: 0
+        chainDone: false
+        chainError: ""
+        chain:
+          []
+      - name: Swedish Empire
+        role: Key opponent in Great Northern War
+        strength: 0
+        lat: 0
+        lon: 0
+        hasLoc: false
+        camp: 0
+        chainDone: true
+        chainError: ""
+        chain:
+          - link: Russian_Tsarist_Empire
+            hit:
+              title: Establishment of the Russian Tsardom
+              snippet: Russian_Tsarist_Empire
+              url: ""
+              provider: analysis
+              channel: 4
+              kind: 0
+              year: -2147483648
+              lat: 0
+              lon: 0
+              hasCoords: false
+              saved: false
+              grounded: false
+          - link: Russian_Participation_(July_Steppe_Wars)
+            hit:
+              title: Partition of Poland (1772)
+              snippet: Russian_Participation_(July_Steppe_Wars)
+              url: ""
+              provider: analysis
+              channel: 4
+              kind: 0
+              year: -2147483648
+              lat: 0
+              lon: 0
+              hasCoords: false
+              saved: false
+              grounded: false
+          - link: Russian_Government_of_Slavics,_Christians_and_Democrats
+            hit:
+              title: First Partition of Poland (1772)
+              snippet: Russian_Government_of_Slavics,_Christians_and_Democrats
+              url: ""
+              provider: analysis
+              channel: 4
+              kind: 0
+              year: -2147483648
+              lat: 0
+              lon: 0
+              hasCoords: false
+              saved: false
+              grounded: false
+          - link: Imperial_Russia#Third_Empire_(1762-1801)
+            hit:
+              title: Second Partition of Poland (1793)
+              snippet: Imperial_Russia#Third_Empire_(1762-1801)
+              url: ""
+              provider: analysis
+              channel: 4
+              kind: 0
+              year: -2147483648
+              lat: 0
+              lon: 0
+              hasCoords: false
+              saved: false
+              grounded: false
+          - link: Imperial_Russia
+            hit:
+              title: Foundation of the Russian Empire
+              snippet: Imperial_Russia
+              url: ""
+              provider: analysis
+              channel: 4
+              kind: 0
+              year: -2147483648
+              lat: 0
+              lon: 0
+              hasCoords: false
+              saved: false
+              grounded: false
+    people:
+      - title: Pavel Golitsyn
+        snippet: Reformer under Peter I and Catherine the Great
+        url: ""
+        provider: analysis
+        channel: 4
+        kind: 0
+        year: -2147483648
+        lat: 0
+        lon: 0
+        hasCoords: false
+        saved: false
+        grounded: false
+      - title: Alexander Menshikov
+        snippet: Military Governor of St Petersburg (c. 1724-39) during Peter III's reign
+        url: https://en.wikipedia.org/wiki/Alexander_Menshikov
+        provider: analysis+wikidata
+        channel: 4
+        kind: 0
+        year: -2147483648
+        lat: 0
+        lon: 0
+        hasCoords: false
+        saved: false
+        grounded: true
+    related:
+      - title: Great Northern War
+        snippet: Secured borders, initiated Peter the Great reforms
+        url: https://en.wikipedia.org/wiki/Great_Northern_War
+        provider: analysis+wikidata
+        channel: 4
+        kind: 2
+        year: 1700
+        lat: 49
+        lon: 31
+        hasCoords: true
+        saved: true
+        grounded: true
+      - title: Crimean Khanate War
+        snippet: Reduced Ottomans' influence after victories with Russia becoming regional hegemon.
+        url: ""
+        provider: analysis
+        channel: 4
+        kind: 0
+        year: -2147483648
+        lat: 0
+        lon: 0
+        hasCoords: false
+        saved: false
+        grounded: false
+    topicChain:
+      []
+    topicEffects:
+      []
+  - topic: Great Northern War
+    ok: true
+    resultTopic: Great Northern War
+    summary: The Great Northern War (1700-1721) saw a coalition including Russia, Denmark-Norway, Saxony, and later Britain's Hanover rise against Sweden which had an alliance with Holstein-Gottorp and Polish-Lithuanian Commonwealth. Key battles included the destruction of Charles XII’s army at Poltava, forcing Sweden to cede territories and ending its dominance in the Baltic.
+    provider: ai+wikidata
+    year: 1700
+    epiLat: 49
+    epiLon: 31
+    hasEpi: true
+    countries:
+      - name: Russia
+        role: Initiator/primary ally of the coalition
+        strength: 1
+        lat: 60
+        lon: 90
+        hasLoc: true
+        camp: 1
+        chainDone: false
+        chainError: ""
+        chain:
+          []
+      - name: Denmark-Norway
+        role: Formed part of initial alliance and later rejoined at critical point
+        strength: 0.699999988
+        lat: 56
+        lon: 10
+        hasLoc: true
+        camp: 0
+        chainDone: false
+        chainError: ""
+        chain:
+          []
+      - name: Saxony-Poland-Lithuania
+        role: Part of coalition early on, then ally
+        strength: 1
+        lat: 52
+        lon: 19
+        hasLoc: true
+        camp: 2
+        chainDone: false
+        chainError: ""
+        chain:
+          []
+      - name: Great Britain (Hanover)
+        role: Joined in late stages for its benefit and influence over Sweden's minor territories
+        strength: 0.800000012
+        lat: 0
+        lon: 0
+        hasLoc: false
+        camp: 0
+        chainDone: false
+        chainError: ""
+        chain:
+          []
+    people:
+      - title: Peter the Great
+        snippet: Leadership/initially initiated coalition against Charles XII, later leadership of Russia army
+        url: https://en.wikipedia.org/wiki/Peter_the_Great
+        provider: analysis+wikidata
+        channel: 4
+        kind: 3
+        year: 1672
+        lat: 55.7505569
+        lon: 37.6175003
+        hasCoords: true
+        saved: true
+        grounded: true
+      - title: Charles XII of Sweden
+        snippet: Primary Swedish leader and commander until his fatal defeat at Poltava
+        url: https://en.wikipedia.org/wiki/Charles_XII_of_Sweden
+        provider: analysis+wikidata
+        channel: 4
+        kind: 3
+        year: 1682
+        lat: 59.3294449
+        lon: 18.0686111
+        hasCoords: true
+        saved: true
+        grounded: true
+    related:
+      - title: Battle of Narva (1700)
+        snippet: Decisive battle for strategic territories, starting the war
+        url: https://en.wikipedia.org/wiki/Battle_of_Narva_%281700%29
+        provider: analysis+wikidata
+        channel: 4
+        kind: 2
+        year: 1700
+        lat: 59.375
+        lon: 28.1800003
+        hasCoords: true
+        saved: true
+        grounded: true
+      - title: Poland-Lithuania after Charles XII
+        snippet: ""
+        url: ""
+        provider: analysis
+        channel: 4
+        kind: 0
+        year: -2147483648
+        lat: 0
+        lon: 0
+        hasCoords: false
+        saved: false
+        grounded: false
+    topicChain:
+      []
+    topicEffects:
+      []

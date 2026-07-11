@@ -8,6 +8,7 @@
 #include "PersonLoader.h"
 
 #include <Hazel/Core/Log.h>
+#include <yaml-cpp/yaml.h>   // M142: the pending queue is YAML
 
 #include <chrono>
 #include <climits>   // INT_MIN — "year unknown"
@@ -198,6 +199,10 @@ namespace HistoricalMap {
 	{
 		std::string f = "{\"type\":\"Feature\",\"geometry\":" + PointGeometry(h.Lat, h.Lon) +
 			",\"properties\":{\"name\":\"" + JsonEsc(h.Title) + "\",";
+		// M143: an organization is a people-kind — same file, tagged so the
+		// loader and the UI can tell it apart from an individual.
+		if (h.Kind == HitKind::Organization)
+			f += "\"kind\":\"organization\",";
 		f += "\"description\":\"" + JsonEsc(h.Snippet) + "\",";
 		f += "\"civ\":\"\",";
 		if (h.Year != INT_MIN) f += "\"birthYear\":" + std::to_string(h.Year) + ",";
@@ -245,7 +250,9 @@ namespace HistoricalMap {
 				case HitKind::City:   cities.emplace_back(h.Title, CityFeature(h, owner));            break;
 				case HitKind::Event:  events.emplace_back(h.Title, EventFeature(h, "event", owner));  break;
 				case HitKind::Policy: events.emplace_back(h.Title, EventFeature(h, "policy", owner)); break;
-				case HitKind::Person: people.emplace_back(h.Title, PersonFeature(h, owner));          break;
+				case HitKind::Person:
+				case HitKind::Organization:   // M143: stored as a people-kind
+					people.emplace_back(h.Title, PersonFeature(h, owner));          break;
 				// Regions and countries need polygons, which neither Wikipedia's
 				// single coordinate nor the model can supply. A point is not a
 				// border — we skip them rather than fabricate a shape. (Persistable()
@@ -489,6 +496,130 @@ namespace HistoricalMap {
 		}
 		HZ_INFO("SearchIngest: ingest layer cleared (curated data untouched).");
 		return ok;
+	}
+
+	// ================== M142: the PENDING queue ==============================
+	// YAML (yaml-cpp is already linked) because a pending hit may lack
+	// coordinates and so cannot be a GeoJSON feature yet. Atomic writes,
+	// lenient reads — same contract as every other cache in the app.
+
+	bool SearchIngest::LoadPending(std::vector<SearchHit>& out)
+	{
+		std::error_code ec;
+		if (!std::filesystem::exists(PendingPath(), ec))
+			return false;
+		std::ifstream in(PendingPath(), std::ios::binary);
+		if (!in) return false;
+		std::stringstream ss; ss << in.rdbuf();
+
+		YAML::Node root;
+		try { root = YAML::Load(ss.str()); }
+		catch (const std::exception& e)
+		{
+			HZ_WARN("SearchIngest: pending parse error: {}", e.what());
+			return false;
+		}
+		const YAML::Node items = root["pending"];
+		if (!items || !items.IsSequence()) return false;
+
+		const auto asStr = [](const YAML::Node& n) {
+			try { return n ? n.as<std::string>() : std::string{}; } catch (...) { return std::string{}; }
+		};
+		const auto asInt = [](const YAML::Node& n, int fb) {
+			try { return n ? n.as<int>() : fb; } catch (...) { return fb; }
+		};
+		const auto asFloat = [](const YAML::Node& n, float fb) {
+			try { return n ? n.as<float>() : fb; } catch (...) { return fb; }
+		};
+		const auto asBool = [](const YAML::Node& n, bool fb) {
+			try { return n ? n.as<bool>() : fb; } catch (...) { return fb; }
+		};
+
+		for (const auto& it : items)
+		{
+			SearchHit h;
+			h.Title = asStr(it["title"]);
+			if (h.Title.empty()) continue;
+			h.Snippet   = asStr(it["snippet"]);
+			h.Url       = asStr(it["url"]);
+			h.Provider  = asStr(it["provider"]);
+			h.Channel   = asInt(it["channel"], h.Channel);
+			h.Kind      = (HitKind)asInt(it["kind"], (int)HitKind::Article);
+			h.Year      = asInt(it["year"], INT_MIN);
+			h.Lat       = asFloat(it["lat"], 0.0f);
+			h.Lon       = asFloat(it["lon"], 0.0f);
+			h.HasCoords = asBool(it["hasCoords"], false);
+			h.Grounded  = asBool(it["grounded"], false);
+			out.push_back(std::move(h));
+		}
+		return true;
+	}
+
+	void SearchIngest::WritePending(const std::vector<SearchHit>& all)
+	{
+		YAML::Emitter e;
+		e << YAML::BeginMap;
+		e << YAML::Key << "pending" << YAML::Value << YAML::BeginSeq;
+		for (const auto& h : all)
+		{
+			e << YAML::BeginMap;
+			e << YAML::Key << "title"     << YAML::Value << h.Title;
+			e << YAML::Key << "snippet"   << YAML::Value << h.Snippet;
+			e << YAML::Key << "url"       << YAML::Value << h.Url;
+			e << YAML::Key << "provider"  << YAML::Value << h.Provider;
+			e << YAML::Key << "channel"   << YAML::Value << h.Channel;
+			e << YAML::Key << "kind"      << YAML::Value << (int)h.Kind;
+			e << YAML::Key << "year"      << YAML::Value << h.Year;
+			e << YAML::Key << "lat"       << YAML::Value << h.Lat;
+			e << YAML::Key << "lon"       << YAML::Value << h.Lon;
+			e << YAML::Key << "hasCoords" << YAML::Value << h.HasCoords;
+			e << YAML::Key << "grounded"  << YAML::Value << h.Grounded;
+			e << YAML::EndMap;
+		}
+		e << YAML::EndSeq;
+		e << YAML::EndMap;
+
+		std::error_code ec;
+		const std::string tmp = std::string(PendingPath()) + ".tmp";
+		{
+			std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+			if (!out) { HZ_WARN("SearchIngest: cannot write {}", tmp); return; }
+			out << e.c_str();
+		}
+		std::filesystem::rename(tmp, PendingPath(), ec);
+		if (ec)
+			HZ_WARN("SearchIngest: pending rename failed: {}", ec.message());
+	}
+
+	int SearchIngest::SavePending(const std::vector<SearchHit>& hits)
+	{
+		std::vector<SearchHit> all;
+		LoadPending(all);
+
+		std::set<std::string> known;
+		for (const auto& h : all) known.insert(h.Title);
+
+		int added = 0;
+		for (const auto& h : hits)
+		{
+			if (h.Title.empty() || known.count(h.Title)) continue;
+			known.insert(h.Title);
+			all.push_back(h);
+			++added;
+		}
+		if (added > 0)
+		{
+			WritePending(all);
+			HZ_INFO("SearchIngest: {} hit(s) filed in the pending queue.", added);
+		}
+		return added;
+	}
+
+	int SearchIngest::PendingCount()
+	{
+		std::vector<SearchHit> all;
+		LoadPending(all);
+		return (int)all.size();
 	}
 
 } // namespace HistoricalMap

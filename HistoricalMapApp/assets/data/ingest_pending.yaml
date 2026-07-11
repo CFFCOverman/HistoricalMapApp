@@ -1,0 +1,826 @@
+pending:
+  - title: Esarhaddon
+    snippet: King of Assyria (8th cenutury BCE u2013 669 BCE)
+    url: https://en.wikipedia.org/wiki/Esarhaddon
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 3
+    year: -800
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Hassan al-Turabi
+    snippet: Sudanese religious and political leader (1932u20132016)
+    url: https://en.wikipedia.org/wiki/Hassan_al-Turabi
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 3
+    year: 1932
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Army
+    snippet: military branch for ground warfare
+    url: https://en.wikipedia.org/wiki/Army
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2021
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Makuria
+    snippet: Nubian kingdom in present-day Northern Sudan and Southern Egypt
+    url: https://en.wikipedia.org/wiki/Makuria
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 4
+    year: 500
+    lat: 18.2244453
+    lon: 30.7425003
+    hasCoords: true
+    grounded: true
+  - title: Arabic
+    snippet: Semitic language and lingua franca of the Arab world
+    url: https://en.wikipedia.org/wiki/Arabic
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2008
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Irrigation
+    snippet: artificial application of water to cultivated land
+    url: https://en.wikipedia.org/wiki/Irrigation
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2022
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Hunting
+    snippet: human activity of searching for, pursuing, and catching wild animals
+    url: https://en.wikipedia.org/wiki/Hunting
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2021
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Anglo-Egyptian Sudan
+    snippet: Joint British and Egyptian rule between 1899-1956
+    url: https://en.wikipedia.org/wiki/Anglo-Egyptian_Sudan
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 4
+    year: 1899
+    lat: 15.6330557
+    lon: 32.5330544
+    hasCoords: true
+    grounded: true
+  - title: Famine
+    snippet: widespread scarcity of food followed by regional malnutrition, starvation, epidemic, and increased mortality
+    url: https://en.wikipedia.org/wiki/Famine
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2022
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Granite
+    snippet: common type of intrusive, felsic, igneous rock with grained texture
+    url: https://en.wikipedia.org/wiki/Granite
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2018
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Bronze Age
+    snippet: prehistoric period and age studied in archaeology, part of the Holocene Epoch
+    url: https://en.wikipedia.org/wiki/Bronze_Age
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2022
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Ethiopia–Sudan Border Disputes
+    snippet: Ethiopia%E2%80%93Sudan_border_conflict
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Ethiopian-Eritrean Independence Crisis
+    snippet: Ethiopian-Eritrean_Independence_Crisis
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Chad–Sudan border conflicts
+    snippet: Chad%E2%80%93United_Arab_Emirates_cooperative_relations_and_conflicts
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: First Anglo-Egyptian War (1839-1840)
+    snippet: Anglo-Egyptian_War_of_1839%E2%80%9340
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Sudanese Civil War
+    snippet: /w/index.php?search=Sudanese_Civil_War
+    url: https://en.wikipedia.org/wiki/Sudanese_Civil_War
+    provider: analysis+wikidata
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Partition of Nigeria (1913)
+    snippet: /wiki/Partition_of_Nigeria#Areas_remainining_within_the_Sudan
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Congo Crisis (Western Africa Confrontation), 1964–1965
+    snippet: /wiki/Congo_Crisis
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Ethiopian Civil War, 1974-1991
+    snippet: /wiki/Ethiopian_Civil_War
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Treaty of Wullundry
+    snippet: Treaty_of_Wullundry
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Union of Belgium and the United Provinces
+    snippet: Union_of_Belgium_and_the_United_Provinces
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Ghyan Expedition by the Egyptians
+    snippet: Ghyan_Expedition_by_the_Egyptians
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Anglo-Egyptian Agreement (1902)
+    snippet: Agricultural_Protection_Act_and_Anglo-Egyptian_Grantin_23_of_1465
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Strategic Petroleum Reserve (Iran)
+    snippet: Strategic_Petroleum_Reserve_(Iran)peria
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Soviet Union–United States rivalry
+    snippet: Soviet_Union%E2%80%93United_States_relations_peria
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Nasserist diplomacy in the 1950s and early 1960s
+    snippet: Nasserism_economy_panacea_peria
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: British Mandate for Syria and Lebanon (1923–1943)
+    snippet: British_Mandates_operations_in_the_World_War_II_period_pali
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Libyan Civil War (1977-1994)
+    snippet: Libyan Civil War
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Chad's independence from France in 1960
+    snippet: Chadian independence
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Egypt's occupation of Suez Canal zone in 1956
+    snippet: Suez Crisis aftermath
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Ethiopian-Eritrean War (1961–1991)
+    snippet: Northern region border tensions with Sudan
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: North–South Sudan dispute
+    snippet: North%E2%80%93South_Sudan_dispute
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Helmuth von Moltke the Younger
+    snippet: Chief of the German General Staff (1848u20131916)
+    url: https://en.wikipedia.org/wiki/Helmuth_von_Moltke_the_Younger
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 3
+    year: 1848
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Russian Empire
+    snippet: former empire in Eurasia and North America (1721u20131917)
+    url: https://en.wikipedia.org/wiki/Russian_Empire
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 4
+    year: 1721
+    lat: 58.6500015
+    lon: 70.1166992
+    hasCoords: true
+    grounded: true
+  - title: Democracy
+    snippet: system in which sovereignty resides in the people and their will is reflected in governance
+    url: https://en.wikipedia.org/wiki/Democracy
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2022
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Militarism
+    snippet: belief of government that it should maintain a strong military and be prepared to use it
+    url: https://en.wikipedia.org/wiki/Militarism
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2022
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Hauptmann
+    snippet: officer's rank in the German, Austrian, and Swiss armies
+    url: https://en.wikipedia.org/wiki/Hauptmann
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2026
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Little Ice Age
+    snippet: period of cooling that occurred after the Medieval Warm Period, usually defined as between the 14th (or the 16th) to the 19th centuries
+    url: https://en.wikipedia.org/wiki/Little_Ice_Age
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 1303
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Shun dynasty
+    snippet: 17th-century Chinese dynasty
+    url: https://en.wikipedia.org/wiki/Shun_dynasty
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 4
+    year: 1644
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Buddhism
+    snippet: Indian religion
+    url: https://en.wikipedia.org/wiki/Buddhism
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2008
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Constitutional monarchy
+    snippet: type of monarchy in which power is restricted by a constitution
+    url: https://en.wikipedia.org/wiki/Constitutional_monarchy
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2022
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Absolute monarchy
+    snippet: form of government in which the monarch has absolute power
+    url: https://en.wikipedia.org/wiki/Absolute_monarchy
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2022
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Chinese Empire
+    snippet: imperial period of China from 220 BCE to 1912 CE
+    url: https://en.wikipedia.org/wiki/Chinese_Empire
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 4
+    year: -220
+    lat: 40
+    lon: 110
+    hasCoords: true
+    grounded: true
+  - title: Canton System
+    snippet: Chinese policy in which all foreign trade was restricted to Canton/Guangzhou (1757-1842)
+    url: https://en.wikipedia.org/wiki/Canton_System
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 1757
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Later Jin (1616-1636)
+    snippet: Jurchen-led dynasty in Manchuria
+    url: https://en.wikipedia.org/wiki/Later_Jin_%281616-1636%29
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 4
+    year: 1616
+    lat: 43
+    lon: 125
+    hasCoords: true
+    grounded: true
+  - title: Ethanol
+    snippet: chemical compound
+    url: https://en.wikipedia.org/wiki/Ethanol
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2022
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Baptists
+    snippet: evangelical Christian movement
+    url: https://en.wikipedia.org/wiki/Baptists
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2022
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Fertilizer
+    snippet: material of natural or synthetic origin (other than liming materials) applied to soils or to plants to supply essential nutrients
+    url: https://en.wikipedia.org/wiki/Fertilizer
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2022
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Foreign policy
+    snippet: government's strategy in relating with other nations
+    url: https://en.wikipedia.org/wiki/Foreign_policy
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2022
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Africa Cup of Nations
+    snippet: African association football tournament for men's national teams
+    url: https://en.wikipedia.org/wiki/Africa_Cup_of_Nations
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 1962
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Commonwealth realm of Malawi
+    snippet: African country from 1964 to 1966
+    url: https://en.wikipedia.org/wiki/Commonwealth_realm_of_Malawi
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 0
+    year: 1964
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Empire
+    snippet: geographically extensive group of states and peoples united and ruled either by a central authority or a central figure
+    url: https://en.wikipedia.org/wiki/Empire
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2022
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Emperor
+    snippet: type of monarch
+    url: https://en.wikipedia.org/wiki/Emperor
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2021
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Colony
+    snippet: territory under the political control of an overseas state, generally with its own subordinate colonial government
+    url: https://en.wikipedia.org/wiki/Colony
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2022
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Kingdom of Imereti
+    snippet: former kingdom in Georgia
+    url: https://en.wikipedia.org/wiki/Kingdom_of_Imereti
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 4
+    year: 1260
+    lat: 42.25
+    lon: 42.7000008
+    hasCoords: true
+    grounded: true
+  - title: Tsardom of Russia
+    snippet: Russian state from 1547 to 1721
+    url: https://en.wikipedia.org/wiki/Tsardom_of_Russia
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 5
+    year: 1547
+    lat: 55.7505569
+    lon: 37.6175003
+    hasCoords: true
+    grounded: true
+  - title: Kingdom of Poland
+    snippet: puppet state proposed in 1916 by Germany and Austria-Hungary
+    url: https://en.wikipedia.org/wiki/Kingdom_of_Poland
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 4
+    year: 1916
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Russian Republic
+    snippet: Sep 1917 u2013 Oct 1917 short-lived republic in Eurasia
+    url: https://en.wikipedia.org/wiki/Russian_Republic
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 5
+    year: 1917
+    lat: 59.9500008
+    lon: 30.3166676
+    hasCoords: true
+    grounded: true
+  - title: Anton Denikin
+    snippet: Russian military and political leader (1872u20131947)
+    url: https://en.wikipedia.org/wiki/Anton_Denikin
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 3
+    year: 1872
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Civil war
+    snippet: war between organized groups within the same sovereign state or republic
+    url: https://en.wikipedia.org/wiki/Civil_war
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2022
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Cossacks
+    snippet: Military estate of East Slavic people
+    url: https://en.wikipedia.org/wiki/Cossacks
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2022
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Russian Soviet Federative Socialist Republic
+    snippet: constituent republic of the Soviet Union (1922u20131991)
+    url: https://en.wikipedia.org/wiki/Russian_Soviet_Federative_Socialist_Republic
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 4
+    year: 1917
+    lat: 62
+    lon: 100
+    hasCoords: true
+    grounded: true
+  - title: Dictatorship
+    snippet: form of government which is ruled by a sole leader
+    url: https://en.wikipedia.org/wiki/Dictatorship
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2022
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Ukrainian People's Republic
+    snippet: country in Eastern Europe (1917u20131921); government in exile (1921u20131992)
+    url: https://en.wikipedia.org/wiki/Ukrainian_People%27s_Republic
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 4
+    year: 1917
+    lat: 50.4500008
+    lon: 30.5
+    hasCoords: true
+    grounded: true
+  - title: Cholera
+    snippet: bacterial infection of the small intestine
+    url: https://en.wikipedia.org/wiki/Cholera
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 1846
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Drought
+    snippet: extended period when a region notes a deficiency in its water supply
+    url: https://en.wikipedia.org/wiki/Drought
+    provider: wikipedia+wikidata
+    channel: 2
+    kind: 2
+    year: 2024
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Pavel Golitsyn
+    snippet: Reformer under Peter I and Catherine the Great
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Alexander Menshikov
+    snippet: Military Governor of St Petersburg (c. 1724-39) during Peter III's reign
+    url: https://en.wikipedia.org/wiki/Alexander_Menshikov
+    provider: analysis+wikidata
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: true
+  - title: Crimean Khanate War
+    snippet: Reduced Ottomans' influence after victories with Russia becoming regional hegemon.
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Establishment of the Russian Tsardom
+    snippet: Russian_Tsarist_Empire
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Partition of Poland (1772)
+    snippet: Russian_Participation_(July_Steppe_Wars)
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: First Partition of Poland (1772)
+    snippet: Russian_Government_of_Slavics,_Christians_and_Democrats
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Second Partition of Poland (1793)
+    snippet: Imperial_Russia#Third_Empire_(1762-1801)
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Foundation of the Russian Empire
+    snippet: Imperial_Russia
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Poland-Lithuania after Charles XII
+    snippet: ""
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false

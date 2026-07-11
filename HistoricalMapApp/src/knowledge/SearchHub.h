@@ -61,6 +61,9 @@ namespace HistoricalMap {
 		Region,    // empire / dynasty / historical polity (needs a polygon)
 		Country,   // modern sovereign state (needs a polygon)
 		Policy,    // treaty, act, edict, doctrine, constitution — an event with no battle
+		Organization, // M143: company / church / league / guild / university —
+		              // an actor with a lifespan at a place. Rides the Person
+		              // category (point + founded/dissolved span); persistable.
 	};
 
 	const char* HitKindName(HitKind k);
@@ -108,6 +111,7 @@ namespace HistoricalMap {
 				case HitKind::Event:
 				case HitKind::Person:
 				case HitKind::Policy:
+				case HitKind::Organization:   // M143: stored as a people-kind
 					return true;
 				default:
 					return false;   // Article / Region / Country

@@ -42,7 +42,51 @@ namespace HistoricalMap {
 		if (q == std::string::npos) return std::string::npos;
 		for (size_t i = q + 1; i < j.size(); ++i)
 		{
-			if (j[i] == '\\') { if (i + 1 < j.size()) out += j[++i]; continue; }
+			if (j[i] == '\\')
+			{
+				if (i + 1 >= j.size()) break;
+				const char e = j[++i];
+				switch (e)
+				{
+					case 'n':  out += '\n'; break;
+					case 't':  out += '\t'; break;
+					case 'r':  out += '\r'; break;
+					case 'b':  out += '\b'; break;
+					case 'f':  out += '\f'; break;
+					case '/':  out += '/';  break;
+					case '"':  out += '"';  break;
+					case '\\': out += '\\'; break;
+					case 'u':
+					{
+						auto hx = [](char c)->int {
+							if (c >= '0' && c <= '9') return c - '0';
+							if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+							if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+							return -1; };
+						if (i + 4 < j.size())
+						{
+							int a0 = hx(j[i+1]), a1 = hx(j[i+2]), a2 = hx(j[i+3]), a3 = hx(j[i+4]);
+							if (a0 >= 0 && a1 >= 0 && a2 >= 0 && a3 >= 0)
+							{
+								unsigned cp = (a0<<12)|(a1<<8)|(a2<<4)|a3; i += 4;
+								if (cp >= 0xD800 && cp <= 0xDBFF && i + 6 < j.size() && j[i+1]=='\\' && j[i+2]=='u')
+								{
+									int b0=hx(j[i+3]),b1=hx(j[i+4]),b2=hx(j[i+5]),b3=hx(j[i+6]);
+									if (b0>=0&&b1>=0&&b2>=0&&b3>=0)
+									{ unsigned lo=(b0<<12)|(b1<<8)|(b2<<4)|b3; cp=0x10000+((cp-0xD800)<<10)+(lo-0xDC00); i+=6; }
+								}
+								if      (cp < 0x80)    out += (char)cp;
+								else if (cp < 0x800) { out += (char)(0xC0|(cp>>6));  out += (char)(0x80|(cp&0x3F)); }
+								else if (cp < 0x10000){ out += (char)(0xE0|(cp>>12)); out += (char)(0x80|((cp>>6)&0x3F)); out += (char)(0x80|(cp&0x3F)); }
+								else { out += (char)(0xF0|(cp>>18)); out += (char)(0x80|((cp>>12)&0x3F)); out += (char)(0x80|((cp>>6)&0x3F)); out += (char)(0x80|(cp&0x3F)); }
+							}
+						}
+						break;
+					}
+					default: out += e; break;
+				}
+				continue;
+			}
 			if (j[i] == '"') return k;
 			out += j[i];
 		}
@@ -163,21 +207,37 @@ namespace HistoricalMap {
 	static std::string AnalyzeSystemPrompt()
 	{
 		return
-			"You analyze one affair (current or historical) for an interactive globe.\n"
+			"You explain one subject - an event, a person, a civilization, or a\n"
+			"city (current or historical) - for an interactive learning globe.\n"
 			"Reply with JSON ONLY - one object, no prose, no code fences. Schema:\n"
 			"{\"summary\": string,\n"
+			" \"development\": string,\n"
 			" \"countries\":[{\"name\":string, \"role\":string, \"strength\":number}],\n"
 			" \"people\":[{\"title\":string, \"role\":string}],\n"
 			" \"related\":[{\"title\":string, \"role\":string}]}\n"
 			"Rules:\n"
-			"- summary: at most 60 words - what is happening and why it matters.\n"
+			"- summary: at most 40 words - the one-paragraph gist.\n"
+			"- development: the RICH, STRUCTURED explanation a curious learner\n"
+			"  wants - how this subject arose, unfolded, and why it mattered.\n"
+			"  Write it as SEVERAL SECTIONS. Each section is a short heading line\n"
+			"  ENDING WITH A COLON, then 2-5 sentences (or a few lines each\n"
+			"  starting with \"- \"). Separate lines with real newlines (\\n).\n"
+			"  Choose headings that fit the subject. For an EVENT: Background,\n"
+			"  Key actors / factions, How it unfolded, Why it turned out this way,\n"
+			"  Human cost, Consequences, and a Timeline (one \"YEAR - what\" per\n"
+			"  line). For a PERSON: Origins, Rise, Key acts, Legacy. For a\n"
+			"  CIVILIZATION: Origins, Expansion, Institutions, Decline, Legacy.\n"
+			"  For a CITY: Founding, Growth, Turning points, Significance today.\n"
+			"  300-600 words. Ground every claim in the article; invent nothing.\n"
 			"- countries: every country meaningfully involved, most central first,\n"
 			"  at most 10. name = the country's exact English Wikipedia title.\n"
 			"  role = at most 10 words on its part. strength = your judgement of\n"
 			"  how central its involvement is, 0.0..1.0 (1.0 = a principal party).\n"
-			"- people: at most 8 key actors. title = exact English Wikipedia title.\n"
-			"- related: at most 8 related events / treaties / policies / historical\n"
-			"  parallels. title = exact English Wikipedia title.\n"
+			"- people: EVERY concrete person you named in development, at most 12.\n"
+			"  title = exact English Wikipedia title.\n"
+			"- related: EVERY concrete event / treaty / faction / organization /\n"
+			"  movement / policy you named in development, at most 14. title =\n"
+			"  exact English Wikipedia title.\n"
 			"- Do NOT include coordinates or dates anywhere. They are looked up in\n"
 			"  a database; anything you invent will be discarded.\n"
 			"- Base everything on the provided article text. Do not invent\n"
@@ -292,6 +352,7 @@ namespace HistoricalMap {
 		}
 
 		JsonStr(lr.Text, "summary", 0, res.Summary);
+		JsonStr(lr.Text, "development", 0, res.Development);
 
 		for (const std::string& obj : SplitObjects(lr.Text, ArrayStart(lr.Text, "countries")))
 		{
@@ -320,8 +381,8 @@ namespace HistoricalMap {
 				if (out.size() >= cap) break;
 			}
 		};
-		parseHits("people",  res.People,  8);
-		parseHits("related", res.Related, 8);
+		parseHits("people",  res.People,  12);
+		parseHits("related", res.Related, 14);
 
 		if (res.Countries.empty() && res.People.empty() && res.Related.empty())
 		{

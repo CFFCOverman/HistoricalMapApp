@@ -24,6 +24,7 @@ namespace HistoricalMap {
 			case HitKind::Region:  return "region";
 			case HitKind::Country: return "country";
 			case HitKind::Policy:  return "policy";
+			case HitKind::Organization: return "organization";   // M143
 			default:               return "article";
 		}
 	}

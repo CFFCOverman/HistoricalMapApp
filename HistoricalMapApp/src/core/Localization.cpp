@@ -167,6 +167,9 @@ namespace HistoricalMap {
 			{ "Favorite",    "收藏" },
 			{ "Unfavorite",  "取消收藏" },
 			{ "Fetch from Wikipedia", "从维基百科获取" },
+			{ "Development",       "发展" },
+			{ "Add to AI library", "加入 AI 库" },
+			{ "(in AI library)",   "（已在 AI 库）" },
 			{ "Loading...",           "加载中..." },
 			{ "Wikipedia summary:",   "维基百科摘要：" },
 			{ "Fetch failed: %s",     "获取失败：%s" },
@@ -210,8 +213,32 @@ namespace HistoricalMap {
 			{ "Judging both sides of: ", "正在判定两方：" },
 			{ "intent: %s",          "意图：%s" },
 			{ "Click evidence to fly there; gold = left, blue = right.", "点击证据飞到现场；金色=左方，蓝色=右方。" },
-			{ "+ Simiducer",         "+ 异同分析器" },
-			{ "(in Simiducer)",      "（已在异同分析器）" },
+			// M143: organizations as a Person sub-kind.
+			{ "All",                    "全部" },
+			{ "Individuals",            "个人" },
+			{ "Organizations",          "组织" },
+			{ "[org] ",                 "[组织] " },
+			{ "organization",           "组织" },
+			{ "founded %s -- %s",       "成立 %s -- %s" },
+			// M142: the four-category pipeline + relations + tidy pass.
+			{ "Relations",              "关联" },
+			{ "Same era (horizontal):", "同时代（横向）：" },
+			{ "Timeline (vertical):",   "时间线（纵向）：" },
+			{ "- (this) -",             "——（当前元素）——" },
+			{ "Element classification", "元素归类" },
+			{ "pending: %d",            "待归类：%d" },
+			{ "Tidy up (AI)",           "AI 整理" },
+			{ "tidying...",             "整理中……" },
+			{ "Nothing pending.",       "没有待归类的元素。" },
+			{ "tidy: %d promoted, %d already known, %d still pending",
+			  "整理：%d 条已归档，%d 条已存在，%d 条仍待处理" },
+			{ " filed for tidy-up",     " 条已收入待归类队列" },
+			// M141: the Simiducer is gone — Ask AI carries the bracket now.
+			{ "+ Ask AI",            "+ 问AI" },
+			{ "(in Ask AI)",         "（已在问AI）" },
+			{ "materials: %zu",      "材料：%zu" },
+			{ "Ask anything - the materials and the database ground the answer.",
+			  "随便问——AI 基于收集的材料和本地数据库回答。" },
 			{ "Simiducer (%zu in basket)", "异同分析器（篮中 %zu 项）" },
 			{ "Use the + Simiducer buttons to pick two events/people, then compare.", "用各处的“+ 异同分析器”按钮选入两个事件/人物，再进行对比。" },
 			{ "Use local model (Ollama / LM Studio)", "使用本地模型（Ollama / LM Studio）" },
@@ -424,10 +451,17 @@ namespace HistoricalMap {
 			{ "Type a topic into the search box above.", "在上方搜索框输入题目。" },
 			{ "no local matches - searching the web...", "本地无结果——正在搜索网络..." },
 
-			// --- M136: explicit analysis + the Analyze bracket ---
+			// --- M136/M137: explicit analysis + the Analyze bracket ---
 			{ "Analysis source:",   "分析来源：" },
 			{ "bracket: %zu",       "分析篮：%zu" },
 			{ " (not run yet)",     "（尚未运行）" },
+			{ " (analyzing...)",    "（分析中……）" },
+			// (window title: T() strips the ### suffix for lookup and
+			// re-appends it, so the value is the bare name)
+			{ "Analyze bracket",    "分析篮" },
+			{ "Bracket",            "分析篮" },
+			{ "Empty. Click Analyze on any event, person,\ncivilization or search result to collect it here.",
+			  "空。点击任意事件、人物、文明或搜索结果上的\n“分析”即可收集到这里。" },
 			{ "Show analysis",      "显示分析结果" },
 
 			// --- M114: person-centric views + affair timeline ---

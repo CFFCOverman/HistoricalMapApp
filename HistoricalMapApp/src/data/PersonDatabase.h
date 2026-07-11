@@ -20,13 +20,27 @@ namespace HistoricalMap {
 		std::string Text;
 	};
 
+	// M143: people are actors with a lifespan at a place. So are ORGANIZATIONS
+	// (the Church, the Hanseatic League, the East India Company, a guild, a
+	// university) — a founded→dissolved span, a headquarters, an affiliation.
+	// Rather than open a fifth top-level category, an organization rides the
+	// Person abstraction as a sub-kind: same storage, same globe placement,
+	// same relations, same Ask AI — distinguished only by Kind. The four
+	// canonical categories (M142) stay four; organizations are people-kind.
+	enum class PersonKind
+	{
+		Individual,
+		Organization,
+	};
+
 	struct HistoricalPerson
 	{
 		Provenance  Prov;           // M102: curated / ingested / verified
+		PersonKind  Kind = PersonKind::Individual;   // M143
 		std::string Name;           // primary display name (e.g. "Qin Shi Huang")
 		std::string AlternateName;  // native / other-script name (e.g. "秦始皇")
-		int         BirthYear = 0;
-		int         DeathYear = 0;
+		int         BirthYear = 0;  // organizations: founded year
+		int         DeathYear = 0;  // organizations: dissolved year (0 = ongoing)
 		LatLon      BirthPlace{ 0.0f, 0.0f };
 		LatLon      DeathPlace{ 0.0f, 0.0f };
 		std::string CivName;        // affiliated civilization for chip navigation

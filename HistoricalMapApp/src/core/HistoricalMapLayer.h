@@ -34,6 +34,7 @@
 #include "WorldEnrichment.h"
 #include "SearchHub.h"
 #include "SearchIngest.h"
+#include "Elements.h"
 #include "EntityExtractor.h"
 #include "EventAnalysis.h"
 #include "WebEntityGraph.h"
@@ -140,13 +141,10 @@ namespace HistoricalMap {
 		// click opens the in-app Reader for that word. `id` scopes ImGui IDs.
 		void DrawLinkedText(const std::string& text, const char* id);
 
-		// Offline "AI" analysis of the comparison basket: pairwise time
-		// overlap, distance, shared themes, similarity scores.
+		// Offline digest of the Ask-AI materials bracket: pairwise time
+		// overlap, distance, shared themes, similarity scores. It is the
+		// grounding context of the Ask AI conversation (M141).
 		std::string ComposeComparisonAnalysis() const;
-		void RunAiComparison();   // M130: thin wrapper — re-asks the current question
-		// M130: the basket is MATERIAL; the AI answers the user's question
-		// about it (empty question = open synthesis of what it reveals).
-		void RunBasketAsk(const std::string& question);
 
 		// M130: the AI's globe tool (an MCP-style single-turn tool call). The
 		// model appends [[VIZ]] {"viz":[...]} after its prose; the app resolves
@@ -288,6 +286,9 @@ namespace HistoricalMap {
 		bool m_SearchAi        = false;
 		bool m_SearchUseGoogle = false;   // widen Web beyond Wikipedia (needs key)
 		bool m_SearchAutoSave  = false;
+		// M142: set for a 发展/询问AI/+AI deep dive — its discovered
+		// elements are saved to disk automatically, no toggle needed.
+		bool m_DeepDiveFile    = false;
 		bool m_SearchBusy      = false;
 		std::string m_SearchStatus;       // per-channel errors, shown under the bar
 		std::string m_SearchLastQuery;    // what m_RemoteHits corresponds to
@@ -388,6 +389,47 @@ namespace HistoricalMap {
 		std::vector<AnalyzeItem> m_AnalyzeBracket;
 		int  m_AnalyzeSel = -1;         // bracket entry m_AnalysisResult belongs to
 		void StashCurrentAnalysis();    // save m_AnalysisResult into its entry
+		// M138: the bracket REMEMBERS — topics and finished results persist
+		// to assets/data/analysis_history.yaml (loaded in LazyInit, written
+		// after every finished analysis / chain batch, on removals, on exit).
+		// M139: the YAML emit + disk write run on their own worker thread —
+		// a large history was hitching the UI on every completion.
+		void SaveAnalyzeBracket();
+		void LoadAnalyzeBracket();
+		std::thread m_HistThread;   // reaped before each save and in OnDetach
+		// M137: the bracket is its OWN window, separate from the Analysis
+		// (result) window — collection on one surface, information on the
+		// other, like the Simiducer's basket-vs-answer split.
+		bool m_ShowAnalyzeBracket = false;
+
+		// M142: ambient HORIZONTAL / VERTICAL relations of the current
+		// selection — the data layer's own association, no analysis run
+		// needed. Horizontal = same-era neighbours across the four
+		// categories (civilization / city / person / event), weighted by
+		// time + distance (+ TF-IDF similarity for events). Vertical = the
+		// element's own timeline: what led up to it and what followed.
+		// Shown in the Information window; drawn on the globe as category-
+		// coloured spokes + a gold time chain.
+		struct ElemRef
+		{
+			ElementCategory Cat = ElementCategory::Unclassified;
+			std::string Name;
+			int         Year = INT_MIN;
+			LatLon      Loc{ 0.0f, 0.0f };
+			bool        HasLoc = false;
+			int         EventIndex = -1;   // when Cat == Event
+			float       Weight = 0.0f;
+		};
+		std::vector<ElemRef> m_RelHorizontal;   // same era, all categories
+		std::vector<ElemRef> m_RelBefore;       // vertical: leading up to it
+		std::vector<ElemRef> m_RelAfter;        // vertical: following it
+		std::string m_RelKey;                   // focus fingerprint (rebuild gate)
+		LatLon      m_RelFocusLoc{ 0.0f, 0.0f };
+		bool        m_RelFocusHasLoc = false;
+		bool        m_ShowRelViz = true;
+		void RefreshElementRelations();         // rebuild when the focus changed
+		void DrawElementRelations();            // Information window section
+		void NavigateToElem(const ElemRef& e);  // click a relation row
 
 		// M127: two-sided evidence — the affair's "left vs right", split
 		// along the user's intent, every claim grounded via Wikidata.
@@ -411,7 +453,10 @@ namespace HistoricalMap {
 		struct SaveOutcome
 		{
 			int Written = 0, Existed = 0, Conflicts = 0;
-			bool Any() const { return Written || Existed || Conflicts; }
+			// M142: hits that could not be persisted yet and were FILED in
+			// the pending queue for the AI tidy pass (nothing is dropped).
+			int Pending = 0;
+			bool Any() const { return Written || Existed || Conflicts || Pending; }
 		};
 		SaveOutcome  SaveHitsChecked(std::vector<SearchHit>& hits);
 		std::string  SaveOutcomeText(const SaveOutcome& o) const;
@@ -434,10 +479,10 @@ namespace HistoricalMap {
 		// WebEntityGraph.h). Needs no API key; results land in the SAME
 		// m_AnalysisResult and the same globe overlay.
 		Hazel::Scope<WebEntityGraph> m_WebGraph;
-		int  m_AnalysisSource = 0;            // 0 = Web data (no AI), 1 = AI judgement
+		int  m_AnalysisSource = 1;            // 0 = Web data (no AI), 1 = AI judgement (default: the deep answer needs the LLM)
 		void RunWebAnalysis(const std::string& topic);
 		// Route a topic to the selected pipeline (Deepen buttons use this).
-		void RunAnalysisDispatch(const std::string& topic);
+		void RunAnalysisDispatch(const std::string& topic, bool autoFile = false);
 
 		// M107 — Reader entity annotation: the web pipeline run over the open
 		// article; recognized entity phrases are coloured by kind inside
@@ -464,7 +509,6 @@ namespace HistoricalMap {
 		void DrawRemoteResults();
 		// Jump the globe to a hit and select it if it maps to a real entity.
 		void NavigateToHit(const SearchHit& h);
-		bool m_ShowComparison    = false;
 		// M101: `Web` covers any remote hit (Wikipedia / Google / AI). It is
 		// resolved out of m_PinnedHits rather than the databases, because a web
 		// result need not exist locally — that is the whole point of the channel.
@@ -475,6 +519,14 @@ namespace HistoricalMap {
 			std::string Name;
 		};
 		std::vector<BasketItem> m_Basket;
+		// M141: every "+ Ask AI" goes through here — dedup by kind+name and
+		// pop the Ask AI window so the user sees the collection grow.
+		void AddToAskBasket(BasketItem item);
+		void AddToLibrary(BasketItem item);   // M142: file into the AI library, no window pop
+		// M142: the unified deep-dive behind 发展 / 询问AI / +AI — one rich
+		// LLM answer about `subject`, its subject filed into the AI library,
+		// its elements classified + saved to disk + landed on the globe.
+		void RunDeepDive(const std::string& subject, BasketKind kind, bool openLibrary);
 		std::string m_ProfileName;
 		bool        m_ShowLoginModal = true;
 		std::vector<std::string> m_Favorites;   // civilization names
@@ -540,13 +592,27 @@ namespace HistoricalMap {
 		FetchState            m_LocalModelsState = FetchState::Idle;
 		std::string           m_LocalModelsMsg;
 
-		// M128: Simiducer AI pass state. M129: m_CmpSig fingerprints the
-		// basket so the AI pass re-runs itself whenever the contents change.
-		FetchState            m_CmpAiState = FetchState::Idle;
-		std::string           m_CmpSig;
-		char                  m_CmpAskBuf[224] = {};   // M130: the user's question
+		// M142: the AI TIDY pass — the classification pipeline's janitor.
+		// Everything acquired that could not be persisted sits in the pending
+		// queue (SearchIngest::PendingPath); this pass grounds each item via
+		// the Wikidata funnel, lets the AI pick a CATEGORY for what the
+		// ontology couldn't type (judgement only — facts stay Wikidata's),
+		// and promotes whatever became persistable into the four category
+		// files. Standard background-task quartet.
+		std::thread        m_TidyThread;
+		std::atomic<bool>  m_TidyCancel{ false };
+		HttpAbortSlot      m_TidyHttp{ nullptr };
+		FetchState         m_TidyState = FetchState::Idle;
+		std::string        m_TidyMsg;
+		int                m_PendingCount = 0;   // queue size (Settings/Data)
+		void RunTidyUp();
+		void StopTidyUp();
 
-		// M135: the Simiducer is a CONVERSATION now. The AI keeps the thread
+		// M129/M141: m_CmpSig fingerprints the materials bracket — when it
+		// changes, the Ask AI conversation starts a fresh thread.
+		std::string           m_CmpSig;
+
+		// M135/M141: Ask AI is a CONVERSATION. The AI keeps the thread
 		// over the chosen materials — follow-up questions carry the whole
 		// transcript — and every reply may redraw the globe ([[VIZ]]), so
 		// dialogue and visualization advance together. A basket change starts
@@ -596,13 +662,8 @@ namespace HistoricalMap {
 		AIEventResponse   m_AIResult;
 		std::atomic<uint64_t> m_AIToken{ 0 };
 
-		// AI comparison analysis text (M37); regenerated on demand.
-		std::string m_ComparisonAnalysis;
-		// M119: the same similarities-and-differences report, shown inline in
-		// the analysis (Information window) rather than in the Simiducer.
-		std::string m_AnalysisComparison;
-		// Simiducer → Notes: the user's own thoughts appended to the saved
-		// analysis (M60).
+		// Ask AI → Notes: the user's own thoughts appended to the saved
+		// conversation (M60/M141).
 		char m_CmpNoteBuf[512] = {};
 
 		// Phrase-selection state for DrawLinkedText (M40/M49): drag selects
@@ -629,6 +690,9 @@ namespace HistoricalMap {
 		// Anchored windows (M54): info windows dock to fixed on-screen slots
 		// so they can never be dragged out of the app. Persisted.
 		bool m_AnchorWindows = true;
+
+		// M143: People tab kind filter — 0 all, 1 individuals only, 2 orgs only.
+		int  m_PeopleKindFilter = 0;
 
 		// Relation-network tuning (M55/M56). M133: the standalone Event tree
 		// window is gone — the studybar button runs the ANALYSIS engine now.

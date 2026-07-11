@@ -89,6 +89,7 @@ namespace HistoricalMap {
 
 		std::string Topic;              // canonical article title of the affair
 		std::string Summary;            // ≤60-word model summary of the article
+		std::string Development;        // M141: the rich, sectioned “Development” narrative
 		LatLon      Epicenter{ 0.0f, 0.0f };
 		bool        HasEpicenter = false;
 		int         Year = INT_MIN;     // the affair's own grounded year, if any

@@ -76,6 +76,27 @@ namespace HistoricalMap {
 		static bool SetLocked(IngestFile file, const std::string& name, bool locked,
 		                      const std::string& claimOwner = {});
 
+		// ---- M142: the PENDING queue ---------------------------------------
+		// Everything acquired is archived. A hit that cannot be persisted yet
+		// (unclassified kind, or no coordinates) is FILED here instead of
+		// dropped; the AI tidy pass later classifies + grounds these and
+		// promotes them into the four category files. YAML because a pending
+		// hit may have no coordinates, so it cannot be a GeoJSON feature yet.
+
+		static const char* PendingPath() { return "assets/data/ingest_pending.yaml"; }
+
+		// Append hits to the queue, de-duplicated by title (against the queue
+		// AND idempotently across calls). Returns how many were newly filed.
+		static int  SavePending(const std::vector<SearchHit>& hits);
+
+		// Read the whole queue. Missing file → false (empty queue, first run).
+		static bool LoadPending(std::vector<SearchHit>& out);
+
+		// Overwrite the queue (the tidy pass writes back what it kept).
+		static void WritePending(const std::vector<SearchHit>& all);
+
+		static int  PendingCount();
+
 		// How many records each ingest file currently holds (for the Settings
 		// page and the "clear" confirmation).
 		static int Count();

@@ -117,6 +117,17 @@ namespace HistoricalMap {
 		    qid == "Q164950"  || qid == "Q7270"    || qid == "Q99541706")
 			return HitKind::Region;
 
+		// M143: organizations — company / enterprise / corporation /
+		// international org / political party / university / educational &
+		// religious org / guild / nonprofit / NGO. An actor with a lifespan
+		// at a place, stored as a people-kind (not a bordered polity).
+		if (qid == "Q43229"   || qid == "Q783794"  || qid == "Q4830453" ||
+		    qid == "Q6881511" || qid == "Q167037"  || qid == "Q484652"  ||
+		    qid == "Q7278"    || qid == "Q3918"    || qid == "Q2385804" ||
+		    qid == "Q1530022" || qid == "Q2742167" || qid == "Q1412224" ||
+		    qid == "Q163740"  || qid == "Q79913")
+			return HitKind::Organization;
+
 		// Instruments: treaty / law / statute / constitution / international agreement
 		if (qid == "Q131569"  || qid == "Q7748"    || qid == "Q820655"  ||
 		    qid == "Q7755"    || qid == "Q625298"  || qid == "Q1128608" ||
