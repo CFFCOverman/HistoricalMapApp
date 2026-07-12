@@ -58,7 +58,11 @@ namespace HistoricalMap {
 		// one is ever in flight. `cb` runs on the main thread.
 		void AskAsync(const std::string& systemPrompt,
 		              const std::string& userMessage,
-		              Callback cb);
+		              Callback cb,
+		              // M152: optional raw JSON "response_format" fragment (e.g. a
+		              // json_schema) - forces structured JSON on local/OpenAI
+		              // endpoints. Empty = free-form prose (the default).
+		              const std::string& responseFormat = std::string());
 
 		// M135: multi-turn chat — same contract as AskAsync (single in-flight
 		// request, main-thread callback, disk cache keyed on the WHOLE

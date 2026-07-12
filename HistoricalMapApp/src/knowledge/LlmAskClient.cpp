@@ -159,10 +159,16 @@ namespace HistoricalMap {
 
 	// OpenAI chat/completions: system + user as two messages.
 	static std::string BuildOpenAiBody(const std::string& model, const std::string& sys,
-	                                   const std::string& user)
+	                                   const std::string& user,
+	                                   const std::string& responseFormat = std::string())
 	{
 		std::string b = "{\"model\":\"" + JsonEscape(model) + "\",";
 		b += "\"max_tokens\":1024,";
+		// M152: strong constraint - a raw JSON "response_format" fragment (e.g.
+		// a json_schema) forces the local/OpenAI-compatible server to emit only
+		// structurally valid JSON. Empty for prose requests (deep answer).
+		if (!responseFormat.empty())
+			b += "\"response_format\":" + responseFormat + ",";
 		b += "\"messages\":[{\"role\":\"system\",\"content\":\"" + JsonEscape(sys) + "\"},";
 		b += "{\"role\":\"user\",\"content\":\"" + JsonEscape(user) + "\"}]}";
 		return b;
@@ -185,9 +191,12 @@ namespace HistoricalMap {
 	                          unsigned short& port, bool& secure, std::wstring& path)
 	{
 		std::string u = url;
-		secure = true; port = 443;
-		if (u.rfind("http://", 0) == 0)       { secure = false; port = 80; u = u.substr(7); }
-		else if (u.rfind("https://", 0) == 0) { u = u.substr(8); }
+		// Local model endpoints are plaintext HTTP by default. Only an explicit
+		// "https://" opts into TLS - otherwise a scheme-less "127.0.0.1:1234"
+		// would wrongly try a TLS handshake against a plaintext port and fail.
+		secure = false; port = 80;
+		if (u.rfind("https://", 0) == 0)     { secure = true;  port = 443; u = u.substr(8); }
+		else if (u.rfind("http://", 0) == 0) { secure = false; port = 80;  u = u.substr(7); }
 
 		std::string hostport = u, p = "/v1/chat/completions";
 		const size_t slash = u.find('/');
@@ -204,6 +213,10 @@ namespace HistoricalMap {
 			const int prt = std::atoi(hostport.c_str() + colon + 1);
 			if (prt > 0 && prt < 65536) port = (unsigned short)prt;
 		}
+		// Force IPv4 loopback: on Windows "localhost" often resolves to IPv6
+		// ::1 first, but Ollama / LM Studio bind to 127.0.0.1 (IPv4) only, so a
+		// "localhost" endpoint yields ERROR_WINHTTP_CANNOT_CONNECT (12029).
+		if (h == "localhost") h = "127.0.0.1";
 		host = AsciiToWide(h);
 		path = AsciiToWide(p);
 	}
@@ -274,12 +287,13 @@ namespace HistoricalMap {
 	static void PrepareRequest(const AiConfig& cfg, const std::string& sys, const std::string& user,
 	                           std::wstring& host, unsigned short& port, bool& secure,
 	                           std::wstring& path,
-	                           std::wstring& headers, std::string& body)
+	                           std::wstring& headers, std::string& body,
+	                           const std::string& responseFormat = std::string())
 	{
 		const bool anthropic = PrepareTransport(cfg, host, port, secure, path, headers);
 		const std::string model = cfg.EffectiveModel();
 		body = anthropic ? BuildAnthropicBody(model, sys, user)
-		                 : BuildOpenAiBody(model, sys, user);
+		                 : BuildOpenAiBody(model, sys, user, responseFormat);
 	}
 
 	// --- M135: multi-turn chat bodies ---
@@ -373,7 +387,8 @@ namespace HistoricalMap {
 
 	void LlmAskClient::AskAsync(const std::string& systemPrompt,
 	                            const std::string& userMessage,
-	                            Callback cb)
+	                            Callback cb,
+	                            const std::string& responseFormat)
 	{
 		// Reap any previous request first (only one in flight at a time).
 		Stop();
@@ -381,11 +396,12 @@ namespace HistoricalMap {
 
 		const std::string key = CacheKey((m_Cfg.UseLocal ? std::string("local")
 		                                                 : m_Cfg.Provider) +
-		                                 ":" + m_Cfg.EffectiveModel(),
+		                                 ":" + m_Cfg.EffectiveModel() +
+		                                 (responseFormat.empty() ? "" : "#json"),
 		                                 systemPrompt, userMessage);
 		AiConfig cfg = m_Cfg;   // snapshot for the worker
 
-		m_Thread = std::thread([this, key, cfg, systemPrompt, userMessage,
+		m_Thread = std::thread([this, key, cfg, systemPrompt, userMessage, responseFormat,
 		                        cb = std::move(cb)]() mutable
 		{
 			LlmResult r;
@@ -405,7 +421,7 @@ namespace HistoricalMap {
 			std::wstring host, path, headers; std::string body;
 			unsigned short port = 443; bool secure = true;
 			PrepareRequest(cfg, systemPrompt, userMessage, host, port, secure,
-			               path, headers, body);
+			               path, headers, body, responseFormat);
 
 			HttpResponse resp;
 			HttpPostEx(host, port, secure, path, headers, body, resp, &m_Http);

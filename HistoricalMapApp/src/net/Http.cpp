@@ -22,6 +22,43 @@ namespace HistoricalMap {
 	static const wchar_t* kUserAgent =
 		L"HistoricalMapApp/1.0 (https://github.com/; educational; contact: app@example.com)";
 
+	// M151: WinHTTP with AUTOMATIC_PROXY routes EVERY request through the system
+	// proxy - including 127.0.0.1 - so a local AI model (Ollama / LM Studio) fails
+	// with "WinHttpSendRequest failed" whenever a proxy/WPAD is configured. For
+	// loopback + private-LAN + dotless hosts we open the session with NO_PROXY so
+	// the local endpoint is reached directly.
+	static bool IsLocalHost(const std::wstring& host)
+	{
+		if (host == L"localhost" || host == L"127.0.0.1" ||
+		    host == L"::1"       || host == L"0.0.0.0") return true;
+		if (host.find(L'.') == std::wstring::npos) return true;      // dotless service name
+		if (host.rfind(L"127.", 0) == 0) return true;
+		if (host.rfind(L"10.",  0) == 0) return true;
+		if (host.rfind(L"192.168.", 0) == 0) return true;
+		if (host.rfind(L"172.", 0) == 0)                             // 172.16-31.x.x
+		{
+			const int second = _wtoi(host.c_str() + 4);
+			if (second >= 16 && second <= 31) return true;
+		}
+		return false;
+	}
+
+	static DWORD ProxyAccessFor(const std::wstring& host)
+	{
+		return IsLocalHost(host) ? WINHTTP_ACCESS_TYPE_NO_PROXY
+		                         : WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY;
+	}
+
+	// Append the live Win32/WinHTTP error code so failures are diagnosable
+	// (12029 = cannot connect, 12002 = timeout, 12007 = name not resolved,
+	// 12175 = TLS failure, 12030 = connection reset). Call IMMEDIATELY after
+	// the failing API, before any other Win32 call clobbers GetLastError().
+	static std::string WinErr(const char* what)
+	{
+		const DWORD e = GetLastError();
+		return std::string(what) + " (err " + std::to_string((unsigned long)e) + ")";
+	}
+
 	void HttpAbort(HttpAbortSlot* slot)
 	{
 		if (!slot) return;
@@ -38,7 +75,7 @@ namespace HistoricalMap {
 
 		HINTERNET session = WinHttpOpen(
 			kUserAgent,
-			WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+			ProxyAccessFor(host),
 			WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
 		if (!session) { out.Error = "WinHttpOpen failed"; return false; }
 
@@ -46,13 +83,13 @@ namespace HistoricalMap {
 		HINTERNET connect = WinHttpConnect(session, host.c_str(),
 			(INTERNET_PORT)port, 0);
 		HINTERNET request = nullptr;
-		if (!connect) out.Error = "WinHttpConnect failed";
+		if (!connect) out.Error = WinErr("WinHttpConnect failed");
 		else
 		{
 			request = WinHttpOpenRequest(connect, L"GET", path.c_str(),
 				nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
 				secure ? WINHTTP_FLAG_SECURE : 0);
-			if (!request) out.Error = "WinHttpOpenRequest failed";
+			if (!request) out.Error = WinErr("WinHttpOpenRequest failed");
 		}
 
 		if (request)
@@ -65,9 +102,9 @@ namespace HistoricalMap {
 
 			if (!WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
 					WINHTTP_NO_REQUEST_DATA, 0, 0, 0))
-				out.Error = "WinHttpSendRequest failed (offline?)";
+				out.Error = WinErr("WinHttpSendRequest failed");
 			else if (!WinHttpReceiveResponse(request, nullptr))
-				out.Error = "WinHttpReceiveResponse failed";
+				out.Error = WinErr("WinHttpReceiveResponse failed");
 			else
 			{
 				DWORD status = 0, statusSize = sizeof(status);
@@ -129,20 +166,20 @@ namespace HistoricalMap {
 	{
 		out = HttpResponse{};
 
-		HINTERNET session = WinHttpOpen(kUserAgent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+		HINTERNET session = WinHttpOpen(kUserAgent, ProxyAccessFor(host),
 			WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
 		if (!session) { out.Error = "WinHttpOpen failed"; return false; }
 
 		bool ok = false;
 		HINTERNET connect = WinHttpConnect(session, host.c_str(), (INTERNET_PORT)port, 0);
 		HINTERNET request = nullptr;
-		if (!connect) out.Error = "WinHttpConnect failed";
+		if (!connect) out.Error = WinErr("WinHttpConnect failed");
 		else
 		{
 			request = WinHttpOpenRequest(connect, L"POST", path.c_str(), nullptr,
 				WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
 				secure ? WINHTTP_FLAG_SECURE : 0);
-			if (!request) out.Error = "WinHttpOpenRequest failed";
+			if (!request) out.Error = WinErr("WinHttpOpenRequest failed");
 		}
 
 		if (request)
@@ -155,9 +192,9 @@ namespace HistoricalMap {
 			DWORD hdrLen = headers.empty() ? 0 : (DWORD)-1L;   // -1 = null-terminated
 			if (!WinHttpSendRequest(request, hdr, hdrLen,
 					(LPVOID)body.data(), (DWORD)body.size(), (DWORD)body.size(), 0))
-				out.Error = "WinHttpSendRequest failed (offline?)";
+				out.Error = WinErr("WinHttpSendRequest failed");
 			else if (!WinHttpReceiveResponse(request, nullptr))
-				out.Error = "WinHttpReceiveResponse failed";
+				out.Error = WinErr("WinHttpReceiveResponse failed");
 			else
 			{
 				DWORD status = 0, sz = sizeof(status);

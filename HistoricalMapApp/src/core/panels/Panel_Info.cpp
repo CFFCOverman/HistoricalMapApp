@@ -94,11 +94,19 @@ namespace HistoricalMap {
 					break;
 				}
 
-		if (!ev.Description.empty())
+		// Show the short stored description ONLY while the full Wikipedia
+		// article isn't loaded — otherwise the article (a superset) would
+		// repeat the same opening sentences right below it.
 		{
-			ImGui::Separator();
-			DrawLinkedText(LD(ev.Description), "einfdesc");
+			auto __w = m_WikiBody.find(ev.Name);
+			const bool wikiReady = (__w != m_WikiBody.end() && !__w->second.empty());
+			if (!wikiReady && !ev.Description.empty())
+			{
+				ImGui::Separator();
+				DrawLinkedText(LD(ev.Description), "einfdesc");
+			}
 		}
+		DrawWikiBody(ev.Name);
 
 		// People mentioned — one click to their card (M115: and the People tab
 		// mirrors this list while the event stays selected).
@@ -125,6 +133,10 @@ namespace HistoricalMap {
 
 		ImGui::Separator();
 		if (ImGui::SmallButton(T("Read here##einf")))  OpenReader(ev.Name);
+		ImGui::SameLine();
+		if (ImGui::SmallButton(T("AI deep answer##einf"))) RunDeepAnswer(ev.Name);
+		ImGui::SameLine();
+		if (ImGui::SmallButton(T("Concept lens##einf"))) RunConceptLens(ev.Name);
 
 		// M118: external links + comparison basket - the rest of what the old
 		// standalone Event window offered.
@@ -138,6 +150,7 @@ namespace HistoricalMap {
 			OpenUrl(StreetViewUrl(ev.Location.Latitude, ev.Location.Longitude));
 
 		DrawProvenance(ev.Prov, IngestFile::Events, ev.Name, "einf");
+		DrawDeepAnswerInline(ev.Name);
 
 
 	}
@@ -185,11 +198,16 @@ namespace HistoricalMap {
 			DrawEntityTimeline("##pinfotl", p.BirthYear, p.DeathYear, ticks);
 		}
 
-		if (!p.Description.empty())
 		{
-			ImGui::Separator();
-			DrawLinkedText(p.Description, "pinfodesc");
+			auto __w = m_WikiBody.find(p.Name);
+			const bool wikiReady = (__w != m_WikiBody.end() && !__w->second.empty());
+			if (!wikiReady && !p.Description.empty())
+			{
+				ImGui::Separator();
+				DrawLinkedText(p.Description, "pinfodesc");
+			}
 		}
+		DrawWikiBody(p.Name);   // full Wikipedia bio, collapsed by default
 
 		// How many events relate to this person — the Events tab lists them.
 		{
@@ -208,9 +226,14 @@ namespace HistoricalMap {
 
 		ImGui::Separator();
 		if (ImGui::SmallButton(T("Read here##pinf")))  OpenReader(p.Name);
+		ImGui::SameLine();
+		if (ImGui::SmallButton(T("AI deep answer##pinf"))) RunDeepAnswer(p.Name);
+		ImGui::SameLine();
+		if (ImGui::SmallButton(T("Concept lens##pinf"))) RunConceptLens(p.Name);
 
 		// M102/M105: ingested people are editable here too.
 		DrawProvenance(p.Prov, IngestFile::Persons, p.Name, "pinf");
+		DrawDeepAnswerInline(p.Name);
 	}
 
 
@@ -920,5 +943,291 @@ namespace HistoricalMap {
 			ImGui::EndPopup();
 		}
 	}
+
+	// M144: the element's Wikipedia article, fetched once (thread-per-call, so
+	// it never blocks the UI) and cached by name. Shown collapsed to an intro
+	// by default; "show more" reveals the rest inline. This is what fills the
+	// info card for ingested elements that otherwise only carry a one-liner.
+	void HistoricalMapLayer::DrawWikiBody(const std::string& name)
+	{
+		if (name.empty() || !m_Wiki) return;
+
+		// Lazy, once-per-name fetch.
+		if (m_WikiBody.find(name) == m_WikiBody.end() &&
+		    m_WikiPending.find(name) == m_WikiPending.end())
+		{
+			m_WikiPending.insert(name);
+			m_Wiki->FetchArticleAsync(name, [this, name](WikipediaArticle a)
+			{
+				m_WikiPending.erase(name);          // callback is on the main thread
+				m_WikiBody[name] = a.Ok ? a.Text : std::string();
+			});
+		}
+
+		auto it = m_WikiBody.find(name);
+		if (it == m_WikiBody.end())
+		{
+			ImGui::TextDisabled("%s", T("fetching Wikipedia..."));
+			return;
+		}
+		const std::string& full = it->second;
+		if (full.empty()) return;   // no article — the short description stands
+
+		ImGui::Separator();
+		const bool expanded = m_WikiExpanded.count(name) != 0;
+		const bool longEnough = full.size() > 500;
+
+		size_t cut = full.size();
+		if (!expanded && longEnough)
+		{
+			cut = 450;
+			// extend to the next paragraph break or sentence end (no mid-word cut)
+			const size_t nl  = full.find('\n', cut);
+			const size_t dot = full.find(". ", cut);
+			size_t a = (nl  == std::string::npos) ? full.size() : nl;
+			size_t b = (dot == std::string::npos) ? full.size() : dot + 1;
+			cut = std::min(a, b);
+			if (cut > full.size()) cut = full.size();
+		}
+		ImGui::TextWrapped("%s", full.substr(0, cut).c_str());
+		if (longEnough)
+		{
+			if (ImGui::SmallButton(expanded ? T("Show less##wk") : T("Show more##wk")))
+			{
+				if (expanded) m_WikiExpanded.erase(name);
+				else          m_WikiExpanded.insert(name);
+			}
+		}
+	}
+
+	// M143: the AI deep answer, rendered INLINE inside the Information window
+	// for whichever element it is about (subject match), sectioned; every named
+	// entity in the body is clickable.
+	void HistoricalMapLayer::DrawDeepAnswerInline(const std::string& subject)
+	{
+		if (m_DeepState == FetchState::Idle || m_DeepSubject != subject) return;
+		ImGui::Separator();
+		ImGui::TextColored(ImVec4(0.55f, 0.85f, 1.0f, 1.0f), "%s: %s", T("AI deep answer"), LD(m_DeepSubject).c_str());
+
+		if (m_DeepState == FetchState::Loading)
+			ImGui::TextDisabled("%s", T("thinking..."));
+		else if (m_DeepState == FetchState::Failed)
+			ImGui::TextWrapped("%s", m_DeepError.c_str());
+		else if (!m_DeepAnswer.empty())
+		{
+			std::string line;
+			int li = 0;
+			auto flush = [&]()
+			{
+				while (!line.empty() && line.back() == '\r') line.pop_back();
+				const size_t a = line.find_first_not_of(" \t");
+				if (a == std::string::npos) { ImGui::Spacing(); line.clear(); return; }
+				const std::string t = line.substr(a);
+				const bool heading = t.size() <= 42 && t.back() == ':' &&
+				                     t.find(". ") == std::string::npos;
+				if (heading)
+				{
+					ImGui::Spacing();
+					ImGui::TextColored(ImVec4(0.60f, 0.80f, 0.95f, 1.0f), "%s", t.c_str());
+				}
+				else
+				{
+					char id[24];
+					std::snprintf(id, sizeof(id), "da%d", li);
+					DrawLinkedText(line, id);
+				}
+				++li;
+				line.clear();
+			};
+			for (char ch : m_DeepAnswer) { if (ch == '\n') flush(); else line += ch; }
+			if (!line.empty()) flush();
+		}
+	}
+
+
+	// ==================================================================
+	//  M150: Concept Lens — one concept rendered as essence + timeline +
+	//  relation tree. Content comes from RunConceptLens (wiki + AI).
+	// ==================================================================
+	void HistoricalMapLayer::DrawConceptNode(const std::string& name, int depth,
+	                                         std::vector<std::string>& path)
+	{
+		if (depth > 5) return;
+		path.push_back(name);
+		int idx = 0;
+		for (const auto& e : m_Concept.Edges)
+		{
+			if (e.From != name) { ++idx; continue; }
+
+			// cycle guard: skip if this child already sits on the branch.
+			bool cycle = false;
+			for (const auto& pn : path) if (pn == e.To) { cycle = true; break; }
+
+			bool hasKids = false;
+			if (!cycle)
+				for (const auto& e2 : m_Concept.Edges)
+					if (e2.From == e.To) { hasKids = true; break; }
+
+			std::string lbl = LD(e.To);
+			if (!e.Rel.empty()) lbl += "  (" + e.Rel + ")";
+			lbl += "###cn" + std::to_string(depth) + "_" + std::to_string(idx);
+
+			ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_SpanAvailWidth |
+			                           ImGuiTreeNodeFlags_OpenOnArrow;
+			if (!hasKids) flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_Bullet;
+
+			const bool nodeOpen = ImGui::TreeNodeEx(lbl.c_str(), flags);
+
+			if (e.AiOnly)
+			{
+				ImGui::SameLine();
+				ImGui::TextColored(ImVec4(0.72f, 0.55f, 0.30f, 1.0f), "%s", T("(unverified)"));
+			}
+			// Drill-in: re-centre the lens on this node (deferred to after draw).
+			ImGui::SameLine();
+			const std::string dr = std::string(">>##dr") + std::to_string(depth) + "_" + std::to_string(idx);
+			if (ImGui::SmallButton(dr.c_str())) m_ConceptPending = e.To;
+
+			if (nodeOpen)
+			{
+				if (hasKids) DrawConceptNode(e.To, depth + 1, path);
+				ImGui::TreePop();
+			}
+			++idx;
+		}
+		path.pop_back();
+	}
+
+	void HistoricalMapLayer::DrawConceptWindow()
+	{
+		if (!m_ShowConcept) return;
+
+		ImGui::SetNextWindowSize(ImVec2(470.0f, 540.0f), ImGuiCond_FirstUseEver);
+		bool open = true;
+		const std::string title = std::string(T("Concept")) + ": " +
+		                          LD(m_Concept.Subject) + "###ConceptLens";
+		if (!ImGui::Begin(title.c_str(), &open))
+		{
+			ImGui::End();
+			if (!open) m_ShowConcept = false;
+			return;
+		}
+		if (!open) { m_ShowConcept = false; ImGui::End(); return; }
+
+		ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.95f, 0.78f, 0.35f, 1.0f));
+		ImGui::TextWrapped("%s", LD(m_Concept.Subject).c_str());
+		ImGui::PopStyleColor();
+
+		if (m_ConceptState == FetchState::Loading)
+		{
+			ImGui::Separator();
+			ImGui::TextDisabled("%s", T("thinking..."));
+			ImGui::End();
+			return;
+		}
+		if (m_ConceptState == FetchState::Failed)
+		{
+			ImGui::Separator();
+			ImGui::TextWrapped("%s", m_ConceptError.c_str());
+			if (ImGui::SmallButton(T("Retry##concept"))) m_ConceptPending = m_Concept.Subject;
+			ImGui::End();
+			if (!m_ConceptPending.empty())
+			{
+				std::string sub = m_ConceptPending; m_ConceptPending.clear();
+				RunConceptLens(sub);
+			}
+			return;
+		}
+		if (m_ConceptState != FetchState::Loaded) { ImGui::End(); return; }
+
+		ImGui::SameLine();
+		ImGui::TextDisabled("%s", T("(wiki + AI)"));
+
+		if (!m_Concept.Essence.empty())
+		{
+			ImGui::Separator();
+			ImGui::TextWrapped("%s", m_Concept.Essence.c_str());
+		}
+
+		ImGui::Separator();
+		auto tabBtn = [&](const char* label, int which)
+		{
+			const bool active = (m_ConceptTab == which);
+			if (active) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.30f, 0.45f, 0.65f, 1.0f));
+			if (ImGui::SmallButton(label)) m_ConceptTab = which;
+			if (active) ImGui::PopStyleColor();
+		};
+		tabBtn(T("Timeline##ctab"), 0);
+		ImGui::SameLine();
+		tabBtn(T("Relations##ctab"), 1);
+		ImGui::Separator();
+
+		if (m_ConceptTab == 0)
+		{
+			if (m_Concept.Timeline.empty())
+				ImGui::TextDisabled("%s", T("(no timeline)"));
+			else
+			{
+				int y0 = m_Concept.Timeline[0].Year, y1 = y0;
+				for (const auto& ms : m_Concept.Timeline)
+				{
+					if (ms.Year < y0) y0 = ms.Year;
+					if (ms.Year > y1) y1 = ms.Year;
+				}
+				if (y0 == y1) { y0 -= 1; y1 += 1; }
+				std::vector<std::pair<int, std::string>> ticks;
+				for (const auto& ms : m_Concept.Timeline)
+					ticks.push_back({ ms.Year, LD(ms.Title) });
+				DrawEntityTimeline("##concepttl", y0, y1, ticks);
+
+				if (ImGui::BeginChild("##conceptlist", ImVec2(0.0f, 0.0f), true))
+				{
+					for (size_t i = 0; i < m_Concept.Timeline.size(); ++i)
+					{
+						const auto& ms = m_Concept.Timeline[i];
+						const std::string dlbl = ms.Date.empty() ? FormatYear(ms.Year) : ms.Date;
+						const std::string head = dlbl + "  " + ms.Title + "##cms" + std::to_string(i);
+						ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.60f, 0.82f, 0.98f, 1.0f));
+						if (ImGui::Selectable(head.c_str())) m_Year = ms.Year;
+						ImGui::PopStyleColor();
+						if (ms.AiOnly)
+						{
+							ImGui::SameLine();
+							ImGui::TextColored(ImVec4(0.72f, 0.55f, 0.30f, 1.0f), "%s", T("(unverified)"));
+						}
+						if (!ms.Summary.empty())
+							ImGui::TextWrapped("%s", ms.Summary.c_str());
+						ImGui::Spacing();
+					}
+				}
+				ImGui::EndChild();
+			}
+		}
+		else
+		{
+			if (m_Concept.Edges.empty())
+				ImGui::TextDisabled("%s", T("(no relations)"));
+			else
+			{
+				if (ImGui::BeginChild("##concepttree", ImVec2(0.0f, 0.0f), true))
+				{
+					std::vector<std::string> path;
+					DrawConceptNode(m_Concept.Subject, 0, path);
+				}
+				ImGui::EndChild();
+			}
+		}
+
+		ImGui::End();
+
+		// Deferred drill-in (set by a node's ">>" button) — safe now that the
+		// draw pass that iterates m_Concept.Edges has finished.
+		if (!m_ConceptPending.empty())
+		{
+			std::string sub = m_ConceptPending; m_ConceptPending.clear();
+			RunConceptLens(sub);
+		}
+	}
+
 
 } // namespace HistoricalMap

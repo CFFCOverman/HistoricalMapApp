@@ -1021,6 +1021,156 @@ namespace HistoricalMap {
 				}
 	}
 
+	// M143: the AI deep answer. Gathers the clicked element's key related
+	// elements from the knowledge base (the same relations the Control view
+	// uses) and asks the LLM to WEAVE THEM into one grounded reading. It
+	// writes no data — the elements and relations already live on disk.
+	void HistoricalMapLayer::RunDeepAnswer(const std::string& subject)
+	{
+		if (subject.empty()) return;
+		if (!m_LlmAsk || !m_LlmAsk->Configured())
+		{
+			// Not offline as a bug — just no key/local model yet. Say so where
+			// the user is looking (the info card), and point at Settings.
+			m_DeepSubject = subject;
+			m_DeepError   = T("AI is not set up yet. Open Game Menu -> Settings -> AI and add an API key, or turn on a local model (Ollama / LM Studio).");
+			m_DeepState   = FetchState::Failed;
+			return;
+		}
+
+		// Pull the subject's related elements (contemporaries + before/after).
+		RefreshElementRelations();
+
+		std::string user = "Subject: " + subject + "\n\n";
+		auto listRel = [&](const char* label, const std::vector<ElemRef>& v)
+		{
+			if (v.empty()) return;
+			user += label; user += "\n";
+			int n = 0;
+			for (const auto& r : v)
+			{
+				if (r.Name.empty()) continue;
+				user += "- [";
+				user += ElementCategoryName(r.Cat);
+				user += "] ";
+				user += r.Name;
+				if (r.Year != INT_MIN) { user += " ("; user += FormatYear(r.Year); user += ")"; }
+				user += "\n";
+				if (++n >= 12) break;
+			}
+			user += "\n";
+		};
+		listRel("Contemporaries (same era):", m_RelHorizontal);
+		listRel("Leading up to it:",          m_RelBefore);
+		listRel("Following it:",              m_RelAfter);
+
+		const bool zh = (GetLanguage() == Language::Chinese);
+		std::string sys =
+			"You are a rigorous historian. You are given a SUBJECT and its KEY "
+			"RELATED ELEMENTS drawn from a curated knowledge base. Write a deep, "
+			"connected explanation of the subject that WEAVES THESE ELEMENTS "
+			"TOGETHER - show how they link to the subject and to one another: "
+			"what led to what, who influenced whom, what followed. Organise it "
+			"into a few short SECTIONS, each a heading line ending with ':' then "
+			"2-4 sentences. Ground every claim in the listed elements and "
+			"well-known history; do not invent specific elements that were not "
+			"provided. 250-500 words.";
+		sys += zh ? " Reply in Simplified Chinese (\xE7\xAE\x80\xE4\xBD\x93\xE4\xB8\xAD\xE6\x96\x87)."
+		          : " Reply in English.";
+
+		m_DeepSubject = subject;
+		m_DeepAnswer.clear();
+		m_DeepError.clear();
+		m_DeepState      = FetchState::Loading;
+		const uint64_t myToken = ++m_DeepToken;
+
+		m_LlmAsk->AskAsync(sys, user, [this, myToken](LlmResult r)
+		{
+			if (myToken != m_DeepToken) return;   // a newer deep answer superseded us
+			if (r.Ok) { m_DeepAnswer = std::move(r.Text); m_DeepState = FetchState::Loaded; }
+			else      { m_DeepError = r.Error.empty() ? std::string("AI request failed.") : r.Error;
+			            m_DeepState = FetchState::Failed; }
+		});
+	}
+
+	// M150: Concept Lens - one concept -> essence + timeline + relation graph,
+	// grounded on the Wikipedia body with AI allowed to add flagged extras.
+	void HistoricalMapLayer::RunConceptLens(const std::string& subject)
+	{
+		if (subject.empty()) return;
+		m_ShowConcept     = true;
+		m_ConceptTab      = 0;
+		m_Concept         = ConceptGraph{};
+		m_Concept.Subject = subject;
+		m_ConceptError.clear();
+
+		if (!m_LlmAsk || !m_LlmAsk->Configured())
+		{
+			m_ConceptError = T("AI is not set up yet. Open Game Menu -> Settings -> AI and add an API key, or turn on a local model (Ollama / LM Studio).");
+			m_ConceptState = FetchState::Failed;
+			return;
+		}
+
+		m_ConceptState       = FetchState::Loading;
+		const uint64_t myTok  = ++m_ConceptToken;
+		const bool zh         = (GetLanguage() == Language::Chinese);
+
+		// Fire the model once a reference body (possibly empty) is in hand.
+		auto launch = [this, subject, myTok, zh](const std::string& body)
+		{
+			if (myTok != m_ConceptToken) return;   // superseded
+			const std::string sys = ConceptSystemPrompt(zh);
+			const std::string usr = ConceptUserPrompt(subject, body);
+
+			// Attempt 1: STRONG constraint - json_schema forces the local model
+			// to emit exactly {essence,timeline[],edges[]} at the grammar level.
+			// Attempt 2 (fallback): if the endpoint rejects json_schema (older
+			// server), retry once unconstrained so the feature still works and
+			// the tolerant parser handles the reply.
+			m_LlmAsk->AskAsync(sys, usr, [this, myTok, subject, sys, usr](LlmResult r)
+			{
+				if (myTok != m_ConceptToken) return;
+				if (r.Ok)
+				{
+					ConceptGraph g = ParseConceptGraph(r.Text, subject);
+					if (g.Ok) { m_Concept = std::move(g); m_ConceptState = FetchState::Loaded; return; }
+				}
+				// Constrained attempt failed → retry once without the schema.
+				m_LlmAsk->AskAsync(sys, usr, [this, myTok, subject](LlmResult r2)
+				{
+					if (myTok != m_ConceptToken) return;
+					if (r2.Ok)
+					{
+						ConceptGraph g = ParseConceptGraph(r2.Text, subject);
+						if (g.Ok) { m_Concept = std::move(g); m_ConceptState = FetchState::Loaded; return; }
+						m_ConceptError = T("AI reply could not be parsed - try again.");
+					}
+					else
+						m_ConceptError = r2.Error.empty() ? std::string("AI request failed.") : r2.Error;
+					m_ConceptState = FetchState::Failed;
+				});
+			}, ConceptResponseFormat());
+		};
+
+		// Ground on the Wikipedia article: reuse the cached body if present,
+		// else fetch it first and then launch.
+		auto it = m_WikiBody.find(subject);
+		if (it != m_WikiBody.end())
+			launch(it->second);
+		else if (m_Wiki)
+		{
+			m_WikiPending.insert(subject);
+			m_Wiki->FetchArticleAsync(subject, [this, subject, launch](WikipediaArticle a)
+			{
+				m_WikiPending.erase(subject);
+				m_WikiBody[subject] = a.Ok ? a.Text : std::string();
+				launch(m_WikiBody[subject]);
+			});
+		}
+		else
+			launch(std::string());
+	}
+
 	void HistoricalMapLayer::RefreshElementRelations()
 	{
 		const NavEntry cur = CaptureNav();

@@ -1508,6 +1508,18 @@ namespace HistoricalMap {
 
 		ImGui::Separator();
 
+		// M150: Concept Lens — type any concept and visualize it (essence +
+		// timeline + relation tree), independent of whatever is on the globe.
+		ImGui::Text(T("Concept lens"));
+		ImGui::SetNextItemWidth(-70.0f);
+		const bool submit = ImGui::InputText("##conceptbox", m_ConceptInput,
+			sizeof(m_ConceptInput), ImGuiInputTextFlags_EnterReturnsTrue);
+		ImGui::SameLine();
+		if ((ImGui::Button(T("Visualize")) || submit) && m_ConceptInput[0] != '\0')
+			RunConceptLens(std::string(m_ConceptInput));
+
+		ImGui::Separator();
+
 		ImGui::Text(T("Year"));
 		ImGui::SliderInt("##year", &m_Year, m_YearMin, m_YearMax);
 		ImGui::SameLine();
@@ -2044,32 +2056,46 @@ namespace HistoricalMap {
 				DrawEntityTimeline("##civtl", civ.FirstYear(), civ.LastYear(), ticks);
 			}
 
-			if (!civ.Summary.empty())
-				DrawLinkedText(LD(civ.Summary), "civsum");   // every word links to the Reader
-			else if (civ.EnrichmentAttempted)
 			{
-				// Already tried and Wikipedia had no matching article — don't
-				// keep re-fetching (that only burns requests / hits HTTP 429).
-				ImGui::TextDisabled("%s", T("Community borders (historical-basemaps)"));
-				ImGui::TextDisabled("%s", T("No encyclopedia summary available."));
-			}
-			else
-			{
+				auto __w = m_WikiBody.find(civ.Name);
+				const bool wikiReady = (__w != m_WikiBody.end() && !__w->second.empty());
+				// The full Wikipedia body (rendered below) supersedes the short
+				// curated summary once it loads.
+				if (!civ.Summary.empty())
+				{
+					if (!wikiReady)
+						DrawLinkedText(LD(civ.Summary), "civsum");
+				}
+				else if (civ.EnrichmentAttempted)
+				{
+					// Already tried and Wikipedia had no matching article — don't
+					// keep re-fetching (that only burns requests / hits HTTP 429).
+					ImGui::TextDisabled("%s", T("Community borders (historical-basemaps)"));
+					ImGui::TextDisabled("%s", T("No encyclopedia summary available."));
+				}
+				else
+				{
 				// Community world-layer polity (M66): no curated summary yet, so
 				// fetch the Wikipedia summary once on selection. The result is
 				// shown in the "Wikipedia summary" section below.
 				ImGui::TextDisabled("%s", T("Community borders (historical-basemaps)"));
-				if (m_FetchState == FetchState::Idle)
-					StartFetch(civ);
+					if (m_FetchState == FetchState::Idle)
+						StartFetch(civ);
+				}
 			}
 			// M85: present-day country facts. If the selected polity's name
 			// matches a modern country, show its static baseline facts, grouped.
 			if (const Country* co = m_Countries.Find(civ.Name))
 				DrawCountryFacts(*co);
 
+			DrawWikiBody(civ.Name);
 			ImGui::TextWrapped(T("Source: %s"), civ.WikipediaUrl.c_str());
 			if (ImGui::SmallButton(T("Read here##civ")))
 				OpenReader(civ.Name);
+			ImGui::SameLine();
+			if (ImGui::SmallButton(T("AI deep answer##civ"))) RunDeepAnswer(civ.Name);
+			ImGui::SameLine();
+			if (ImGui::SmallButton(T("Concept lens##civ"))) RunConceptLens(civ.Name);
 			ImGui::SameLine();
 			if (ImGui::SmallButton(T("Open Wikipedia##civ")))
 				OpenUrl(civ.WikipediaUrl.empty() ? WikipediaSearchUrl(civ.Name) : civ.WikipediaUrl);
@@ -2080,6 +2106,7 @@ namespace HistoricalMap {
 				OpenUrl(GoogleMapsUrl((bb.MinLat + bb.MaxLat) * 0.5f,
 				                      (bb.MinLon + bb.MaxLon) * 0.5f));
 			}
+			DrawDeepAnswerInline(civ.Name);
 
 			// AI generation (M72/M73) — only when an LLM key is configured.
 			if (m_LlmAsk && m_LlmAsk->Configured())
@@ -2224,6 +2251,7 @@ namespace HistoricalMap {
 				ImGui::PopStyleColor();
 				ImGui::TextDisabled(T("Present-day country (no historical polity at year %d)"), m_Year);
 				DrawCountryFacts(*co);
+				DrawWikiBody(co->Name);
 				ImGui::Separator();
 				if (ImGui::SmallButton(T("Open Wikipedia##fco")))
 					OpenUrl(WikipediaSearchUrl(co->Name));
@@ -2235,10 +2263,17 @@ namespace HistoricalMap {
 				ImGui::TextWrapped("%s", LD(fcity->Name).c_str());
 				if (fcity->FoundedYear != 0)
 					ImGui::TextDisabled(T("Founded %s"), FormatYear(fcity->FoundedYear).c_str());
-				if (!fcity->Description.empty())
-					DrawLinkedText(LD(fcity->Description), "fctydesc");
+				{
+					auto __w = m_WikiBody.find(fcity->Name);
+					const bool wikiReady = (__w != m_WikiBody.end() && !__w->second.empty());
+					if (!wikiReady && !fcity->Description.empty())
+						DrawLinkedText(LD(fcity->Description), "fctydesc");
+				}
+				DrawWikiBody(fcity->Name);
 				ImGui::Separator();
 				if (ImGui::SmallButton(T("Read here##fcty")))       OpenReader(fcity->Name);
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("Concept lens##fcty"))) RunConceptLens(fcity->Name);
 				ImGui::SameLine();
 				if (ImGui::SmallButton(T("Open Wikipedia##fcty")))  OpenUrl(WikipediaSearchUrl(fcity->Name));
 				if (ImGui::SmallButton(T("Street View##fcty")))
@@ -2286,7 +2321,13 @@ namespace HistoricalMap {
 				ImGui::TextWrapped("%s", LD(city->Name).c_str());
 				if (city->FoundedYear != 0)
 					ImGui::TextDisabled(T("Founded %s"), FormatYear(city->FoundedYear).c_str());
-				DrawLinkedText(LD(city->Description), "ctydesc");
+				{
+					auto __w = m_WikiBody.find(city->Name);
+					const bool wikiReady = (__w != m_WikiBody.end() && !__w->second.empty());
+					if (!wikiReady && !city->Description.empty())
+						DrawLinkedText(LD(city->Description), "ctydesc");
+				}
+				DrawWikiBody(city->Name);
 				if (!city->Keywords.empty())
 				{
 					ImGui::TextDisabled(T("Related:"));
@@ -2517,12 +2558,20 @@ namespace HistoricalMap {
 				}
 
 				ImGui::Separator();
-				DrawLinkedText(p->Description, "biodesc");
+				{
+					auto __w = m_WikiBody.find(p->Name);
+					const bool wikiReady = (__w != m_WikiBody.end() && !__w->second.empty());
+					if (!wikiReady && !p->Description.empty())
+						DrawLinkedText(p->Description, "biodesc");
+				}
+				DrawWikiBody(p->Name);
 
 				// External links + in-app Reader + AI.
 				ImGui::Separator();
 				if (ImGui::SmallButton(T("Read here##bio")))
 					OpenReader(p->Name);
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("Concept lens##bio"))) RunConceptLens(p->Name);
 				ImGui::SameLine();
 				if (ImGui::SmallButton(T("Open Wikipedia##bio")))
 					OpenUrl(p->WikipediaUrl.empty() ? WikipediaSearchUrl(p->Name) : p->WikipediaUrl);
@@ -2596,6 +2645,9 @@ namespace HistoricalMap {
 				ImGui::End();
 			}
 		}
+
+		// M150: Concept Lens window (essence + timeline + relation tree).
+		DrawConceptWindow();
 
 		// ============================================================
 		//  Notes window (M44) — study notes with year/selection context.

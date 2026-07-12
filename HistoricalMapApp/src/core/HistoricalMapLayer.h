@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "RegionDatabase.h"
 #include "EventDatabase.h"
@@ -26,6 +27,7 @@
 #include "PlateDatabase.h"
 #include "NotesStore.h"
 #include "LlmAskClient.h"
+#include "ConceptLens.h"
 #include "WorldDataBootstrap.h"
 #include "WorldEnrichment.h"
 #include "SearchHub.h"
@@ -534,6 +536,42 @@ namespace HistoricalMap {
 
 		// Fetch UI state (Wikipedia).
 		enum class FetchState { Idle, Loading, Loaded, Failed };
+
+		// M143: AI deep answer — ONE grounded explanation that connects the
+		// clicked element's key related elements (already in the knowledge
+		// base) into a deep, sectioned reading. Uses the kept AI config.
+		std::string m_DeepSubject;
+		std::string m_DeepAnswer;
+		std::string m_DeepError;
+		FetchState  m_DeepState = FetchState::Idle;
+		uint64_t    m_DeepToken = 0;
+		void RunDeepAnswer(const std::string& subject);
+		void DrawDeepAnswerInline(const std::string& subject);
+
+		// M144: on-demand Wikipedia body for the info card — the full article
+		// fetched once per element (cached), shown collapsed to an intro by
+		// default with a "show more" toggle. Replaces the bare one-line snippet.
+		std::unordered_map<std::string, std::string> m_WikiBody;     // name -> full text ("" = none)
+		std::unordered_set<std::string>              m_WikiPending;  // names being fetched
+		std::unordered_set<std::string>              m_WikiExpanded; // names showing full text
+		void DrawWikiBody(const std::string& name);
+
+		// M150: Concept Lens - turn any concept into a compact structured view
+		// (one-line essence + chronological timeline + relation tree). Grounded
+		// on the fetched Wikipedia body, AI may add flagged (unverified) facts.
+		ConceptGraph m_Concept;
+		FetchState   m_ConceptState = FetchState::Idle;
+		std::string  m_ConceptError;
+		uint64_t     m_ConceptToken = 0;
+		bool         m_ShowConcept  = false;
+		int          m_ConceptTab   = 0;          // 0 = timeline, 1 = relations
+		std::string  m_ConceptPending;            // drill-in target (applied after draw)
+		char         m_ConceptInput[128] = { 0 }; // free-text concept box
+		void RunConceptLens(const std::string& subject);
+		void DrawConceptWindow();
+		// recursive relation-tree render (expands the edge list from a root)
+		void DrawConceptNode(const std::string& name, int depth,
+		                     std::vector<std::string>& path);
 		FetchState        m_FetchState = FetchState::Idle;
 		WikipediaSummary  m_FetchResult;
 		std::atomic<uint64_t> m_FetchToken{ 0 };

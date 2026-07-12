@@ -29,6 +29,22 @@ namespace HistoricalMap {
 			{ "Event",                       "事件###Event" },
 			{ "Reader",                      "阅读器###Reader" },
 			{ "Welcome to HistoricalMapApp", "欢迎使用历史地图###Welcome" },
+			// --- M143: AI deep answer ---
+			{ "AI deep answer",              "AI 深答" },
+			{ "AI is not set up yet. Open Game Menu -> Settings -> AI and add an API key, or turn on a local model (Ollama / LM Studio).", "AI 还没配置。打开 游戏菜单 → 设置 → AI,填入 API key,或开启本地模型(Ollama / LM Studio)。" },
+			{ "thinking...",                 "思考中……" },
+			{ "Concept",                     "概念" },
+			{ "Concept lens",                "概念可视化" },
+			{ "Visualize",                   "可视化" },
+			{ "(wiki + AI)",                 "(维基 + AI)" },
+			{ "(unverified)",               "(待核实)" },
+			{ "(no timeline)",              "(无时间线)" },
+			{ "(no relations)",             "(无关联)" },
+			{ "AI reply could not be parsed - try again.", "AI 回复无法解析——请重试。" },
+			{ "fetching Wikipedia...",       "抓取维基百科……" },
+			{ "Show more",                   "展开全文" },
+			{ "Show less",                   "收起" },
+			{ "Click \"AI deep answer\" on any element.", "在任意元素上点「AI 深答」。" },
 
 			// --- Login modal ---
 			{ "An interactive 3D history globe.", "一个可交互的3D历史地球仪。" },
