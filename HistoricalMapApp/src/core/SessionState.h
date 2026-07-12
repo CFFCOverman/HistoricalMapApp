@@ -30,7 +30,6 @@ namespace HistoricalMap {
 
 		// M24 profile state.
 		std::string              ProfileName;
-		std::vector<std::string> Favorites;
 
 		// M41: UI language (0 = English, 1 = Chinese).
 		int LanguageIdx = 0;

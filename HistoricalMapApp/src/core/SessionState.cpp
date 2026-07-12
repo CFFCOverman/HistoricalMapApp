@@ -56,12 +56,6 @@ namespace HistoricalMap {
 		out.AutoEnrich      = asBool(root["autoEnrich"], out.AutoEnrich);
 		out.DisplayMode     = asInt(root["displayMode"], out.DisplayMode);
 		out.SearchAutoSave  = asBool(root["searchAutoSave"], out.SearchAutoSave);
-		if (root["favorites"] && root["favorites"].IsSequence())
-		{
-			out.Favorites.clear();
-			for (const auto& f : root["favorites"])
-				try { out.Favorites.push_back(f.as<std::string>()); } catch (...) {}
-		}
 		return true;
 	}
 
@@ -84,9 +78,6 @@ namespace HistoricalMap {
 		e << YAML::Key << "autoEnrich"   << YAML::Value << in.AutoEnrich;
 		e << YAML::Key << "displayMode"  << YAML::Value << in.DisplayMode;
 		e << YAML::Key << "searchAutoSave" << YAML::Value << in.SearchAutoSave;
-		e << YAML::Key << "favorites"    << YAML::Value << YAML::BeginSeq;
-		for (const auto& f : in.Favorites) e << f;
-		e << YAML::EndSeq;
 		e << YAML::EndMap;
 
 		std::ofstream out(path);

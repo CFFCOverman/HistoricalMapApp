@@ -262,3 +262,137 @@ entries:
       []
     topicEffects:
       []
+  - topic: Battle of Narva (1700)
+    ok: true
+    resultTopic: Battle of Narva (1700)
+    summary: The Battle of Narva in 1700 was an early victory for Sweden in the Great Northern War, as a smaller Swedish army defeated a numerically superior Russian siege force led by inexperienced commanders.
+    provider: ai+wikidata
+    year: 1700
+    epiLat: 59.375
+    epiLon: 28.1800003
+    hasEpi: true
+    countries:
+      - name: Russia
+        role: Formed new regiments with inexperienced officers; Poorly drilled and faced command challenges.
+        strength: 0.899999976
+        lat: 60
+        lon: 90
+        hasLoc: true
+        camp: 0
+        chainDone: false
+        chainError: ""
+        chain:
+          []
+      - name: Sweden
+        role: Led by experienced commander, Charles XII, and supported by Swedish reinforcements.
+        strength: 1
+        lat: 62
+        lon: 15
+        hasLoc: true
+        camp: 0
+        chainDone: false
+        chainError: ""
+        chain:
+          []
+    people:
+      - title: Charles XII of Sweden
+        snippet: Commander during the battle.
+        url: https://en.wikipedia.org/wiki/Charles_XII_of_Sweden
+        provider: analysis+wikidata
+        channel: 4
+        kind: 3
+        year: 1682
+        lat: 59.3294449
+        lon: 18.0686111
+        hasCoords: true
+        saved: true
+        grounded: true
+      - title: August II (Polish-Lithuanian King)
+        snippet: Led forces against Charles XII but had no involvement in Narva Battle.
+        url: ""
+        provider: analysis
+        channel: 4
+        kind: 0
+        year: -2147483648
+        lat: 0
+        lon: 0
+        hasCoords: false
+        saved: false
+        grounded: false
+      - title: Peter the Great, Tsar of Russia
+        snippet: Formed new regiments and served as formal commander-in-chief temporarily.
+        url: ""
+        provider: analysis
+        channel: 4
+        kind: 0
+        year: -2147483648
+        lat: 0
+        lon: 0
+        hasCoords: false
+        saved: false
+        grounded: false
+      - title: Otto von Vellingk
+        snippet: Commander of an Estonian/Finnish regiment during Charles XII's Scanian War (1675-1679).
+        url: ""
+        provider: analysis
+        channel: 4
+        kind: 0
+        year: -2147483648
+        lat: 0
+        lon: 0
+        hasCoords: false
+        saved: false
+        grounded: false
+    related:
+      - title: Peace of Travendal
+        snippet: An alliance made between Denmark-Norway and Russia in 1698, before Narva Battle.
+        url: https://en.wikipedia.org/wiki/Peace_of_Travendal
+        provider: analysis+wikidata
+        channel: 4
+        kind: 6
+        year: 1700
+        lat: 53.8988876
+        lon: 10.3188887
+        hasCoords: true
+        saved: true
+        grounded: true
+      - title: Great Northern War
+        snippet: War between Sweden and several states which caused the battle of Narva.
+        url: https://en.wikipedia.org/wiki/Great_Northern_War
+        provider: analysis+wikidata
+        channel: 4
+        kind: 2
+        year: 1700
+        lat: 49
+        lon: 31
+        hasCoords: true
+        saved: true
+        grounded: true
+      - title: French-Italian Wars (1681 to 1697)
+        snippet: Where Johan Siöblad served as a Master-General of Ordnance and gained experience in artillery regulation.
+        url: ""
+        provider: analysis
+        channel: 4
+        kind: 0
+        year: -2147483648
+        lat: 0
+        lon: 0
+        hasCoords: false
+        saved: false
+        grounded: false
+      - title: Theatrum Boreale
+        snippet: A book by Alexander Zolotarev who may have provided Russian troops with some theoretical understanding about gunnery.
+        url: ""
+        provider: analysis
+        channel: 4
+        kind: 0
+        year: -2147483648
+        lat: 0
+        lon: 0
+        hasCoords: false
+        saved: false
+        grounded: false
+    topicChain:
+      []
+    topicEffects:
+      []

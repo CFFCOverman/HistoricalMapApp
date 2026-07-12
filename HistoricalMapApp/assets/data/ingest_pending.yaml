@@ -824,3 +824,58 @@ pending:
     lon: 0
     hasCoords: false
     grounded: false
+  - title: August II (Polish-Lithuanian King)
+    snippet: Led forces against Charles XII but had no involvement in Narva Battle.
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Peter the Great, Tsar of Russia
+    snippet: Formed new regiments and served as formal commander-in-chief temporarily.
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Otto von Vellingk
+    snippet: Commander of an Estonian/Finnish regiment during Charles XII's Scanian War (1675-1679).
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: French-Italian Wars (1681 to 1697)
+    snippet: Where Johan Siöblad served as a Master-General of Ordnance and gained experience in artillery regulation.
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false
+  - title: Theatrum Boreale
+    snippet: A book by Alexander Zolotarev who may have provided Russian troops with some theoretical understanding about gunnery.
+    url: ""
+    provider: analysis
+    channel: 4
+    kind: 0
+    year: -2147483648
+    lat: 0
+    lon: 0
+    hasCoords: false
+    grounded: false

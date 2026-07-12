@@ -13,7 +13,6 @@
 #include "EventDatabase.h"
 #include "MapProjection.h"
 #include "WikipediaClient.h"
-#include "AIEventClient.h"
 #include "GlobeView.h"
 #include "CoastlineLoader.h"
 #include "OrbitCamera.h"
@@ -25,19 +24,13 @@
 #include "OpenUrl.h"
 #include "SimilarityIndex.h"
 #include "PlateDatabase.h"
-#include "MusicPlayer.h"
 #include "NotesStore.h"
-#include "AIService.h"
 #include "LlmAskClient.h"
-#include "AiCountryFacts.h"
 #include "WorldDataBootstrap.h"
 #include "WorldEnrichment.h"
 #include "SearchHub.h"
 #include "SearchIngest.h"
 #include "Elements.h"
-#include "EntityExtractor.h"
-#include "EventAnalysis.h"
-#include "WebEntityGraph.h"
 
 namespace HistoricalMap {
 
@@ -78,8 +71,6 @@ namespace HistoricalMap {
 		// a late callback from an earlier one.
 		void StartFetch(const Civilization& civ);
 		void CancelFetch();   // bumps the token so all in-flight callbacks no-op
-		void StartAIBriefing(const Civilization& civ);
-		void CancelAIBriefing();
 		void RenderGlobe();
 		void DrawGlobeLabels();    // city name labels projected onto the globe
 		void DrawCountryLabels();  // resident modern-country name labels (teal)
@@ -91,7 +82,6 @@ namespace HistoricalMap {
 		static float TierAlpha(float dist, float lo, float hi, float fade);
 		static int CityScore(const City& c);   // importance = pop, capitals boosted
 		void DrawCountryFacts(const Country& c);   // categorized present-day facts
-		void GenerateCountryFacts(const Country& c);   // AI-enrich facts on demand
 
 		// Navigation: replace the current selection, remembering the previous
 		// one so the Back button can return. `pushHistory=false` is used when
@@ -286,15 +276,11 @@ namespace HistoricalMap {
 		bool m_SearchAi        = false;
 		bool m_SearchUseGoogle = false;   // widen Web beyond Wikipedia (needs key)
 		bool m_SearchAutoSave  = false;
-		// M142: set for a 发展/询问AI/+AI deep dive — its discovered
-		// elements are saved to disk automatically, no toggle needed.
-		bool m_DeepDiveFile    = false;
 		bool m_SearchBusy      = false;
 		std::string m_SearchStatus;       // per-channel errors, shown under the bar
 		std::string m_SearchLastQuery;    // what m_RemoteHits corresponds to
 		std::vector<SearchHit> m_RemoteHits;
 		int m_IngestCount = 0;            // records currently in the ingest layer
-		Hazel::Scope<SearchHub> m_SearchHub;
 
 		// M101 — a remote hit the user opened or compared. m_RemoteHits is wiped
 		// by the next query, so anything the Information window or the comparison
@@ -339,9 +325,6 @@ namespace HistoricalMap {
 
 		// M103 — entity extraction from the article currently in the Reader.
 		// The LLM picks the entities; Wikidata supplies every fact.
-		Hazel::Scope<EntityExtractor> m_Extractor;
-		bool        m_ExtractBusy = false;
-		std::string m_ExtractStatus;
 		void ExtractFromReader();
 
 		// M104: run the current remote hits through the Wikidata grounding pass,
@@ -349,15 +332,12 @@ namespace HistoricalMap {
 		void GroundRemoteHits(bool thenSave);
 		// Persist whatever in m_RemoteHits is currently persistable.
 		void SaveRemoteHits();
-		bool m_GroundBusy = false;
 
 		// M106 — the current-affairs analysis loop (see EventAnalysis.h).
 		// Horizontal: countries involved in one affair, with strength + role.
 		// Vertical: each country's historical cause-and-effect chain into it.
 		// Every grounded node inherits Save-to-disk, so analysis feeds the
 		// ingest layer and the ingest layer feeds the next analysis — the loop.
-		Hazel::Scope<EventAnalysis> m_Analysis;
-		AnalysisResult m_AnalysisResult;
 		bool        m_AnalysisBusy = false;
 		std::string m_AnalysisStatus;
 		char        m_AnalysisTopicBuf[256] = {};
@@ -381,12 +361,6 @@ namespace HistoricalMap {
 		// Analysis window, and each entry keeps its finished result, so
 		// flipping between collected analyses is instant and nothing is
 		// lost when a new topic is analyzed.
-		struct AnalyzeItem
-		{
-			std::string    Topic;
-			AnalysisResult Result;   // last finished result (!Ok until done)
-		};
-		std::vector<AnalyzeItem> m_AnalyzeBracket;
 		int  m_AnalyzeSel = -1;         // bracket entry m_AnalysisResult belongs to
 		void StashCurrentAnalysis();    // save m_AnalysisResult into its entry
 		// M138: the bracket REMEMBERS — topics and finished results persist
@@ -428,12 +402,10 @@ namespace HistoricalMap {
 		bool        m_RelFocusHasLoc = false;
 		bool        m_ShowRelViz = true;
 		void RefreshElementRelations();         // rebuild when the focus changed
-		void DrawElementRelations();            // Information window section
 		void NavigateToElem(const ElemRef& e);  // click a relation row
 
 		// M127: two-sided evidence — the affair's "left vs right", split
 		// along the user's intent, every claim grounded via Wikidata.
-		PerspectivesResult m_Persp;
 		bool        m_PerspBusy    = false;
 		bool        m_ShowPersp    = false;   // the Perspectives window
 		bool        m_ShowAnalysisWin = false; // M134: the Analysis window
@@ -478,7 +450,6 @@ namespace HistoricalMap {
 		// M107 — the pure-data Web pipeline (wikilinks + Wikidata claims; see
 		// WebEntityGraph.h). Needs no API key; results land in the SAME
 		// m_AnalysisResult and the same globe overlay.
-		Hazel::Scope<WebEntityGraph> m_WebGraph;
 		int  m_AnalysisSource = 1;            // 0 = Web data (no AI), 1 = AI judgement (default: the deep answer needs the LLM)
 		void RunWebAnalysis(const std::string& topic);
 		// Route a topic to the selected pipeline (Deepen buttons use this).
@@ -499,7 +470,6 @@ namespace HistoricalMap {
 		std::string m_AnnotateStatus;
 		std::string m_AnnotatedTitle;         // which article the index belongs to
 		void AnnotateReader();                // run the web pipeline on the Reader article
-		void BuildReaderEntityIndex(const AnalysisResult& r);
 		void ClearReaderEntities();
 
 		// Fire the Web/AI channels for the current query. No-op when neither is
@@ -522,18 +492,15 @@ namespace HistoricalMap {
 		// M141: every "+ Ask AI" goes through here — dedup by kind+name and
 		// pop the Ask AI window so the user sees the collection grow.
 		void AddToAskBasket(BasketItem item);
-		void AddToLibrary(BasketItem item);   // M142: file into the AI library, no window pop
-		// M142: the unified deep-dive behind 发展 / 询问AI / +AI — one rich
-		// LLM answer about `subject`, its subject filed into the AI library,
-		// its elements classified + saved to disk + landed on the globe.
-		void RunDeepDive(const std::string& subject, BasketKind kind, bool openLibrary);
+		// M142: the deep answer behind 发展 / 询问AI — one rich LLM answer that
+		// connects the subject's key related elements. It writes no data: the
+		// elements and relations already live on disk and in the app.
+		void RunDeepDive(const std::string& subject);
 		std::string m_ProfileName;
 		bool        m_ShowLoginModal = true;
-		std::vector<std::string> m_Favorites;   // civilization names
 
 		// External info sources. Defaults = offline stubs.
 		Hazel::Scope<WikipediaClient> m_Wiki;
-		Hazel::Scope<AIEventClient>   m_AI;
 
 		// M71: real-LLM (Anthropic) Ask AI. Null/unconfigured → Ask AI falls
 		// back to the offline AIService. Answer = offline retrieval (EventRefs +
@@ -578,9 +545,6 @@ namespace HistoricalMap {
 
 		// AI country facts (M86): categorized present-day facts, generated on
 		// demand and cached in-memory (LlmAskClient disk-caches the raw reply).
-		std::unordered_map<std::string, std::vector<CountryFact>> m_CountryFactsCache;
-		FetchState            m_FactsState = FetchState::Idle;
-		std::string           m_FactsCountry;   // which country the state refers to
 		std::atomic<uint64_t> m_FactsToken{ 0 };
 
 		// AI-settings "Test connection" state (M71).
@@ -658,8 +622,6 @@ namespace HistoricalMap {
 		void WriteCurrentEventsFile() const;
 
 		// AI event briefing state (parallel to Wikipedia).
-		FetchState        m_AIState = FetchState::Idle;
-		AIEventResponse   m_AIResult;
 		std::atomic<uint64_t> m_AIToken{ 0 };
 
 		// Ask AI → Notes: the user's own thoughts appended to the saved
@@ -677,10 +639,8 @@ namespace HistoricalMap {
 		std::string m_LinkSelPhrase;                // the selected phrase
 
 		// Ask AI (M50) — app-wide offline AI facade.
-		AIService m_AIService;
 		bool      m_ShowAskAI = false;
 		char      m_AskAIBuf[256] = {};
-		AIAnswer  m_AskAIAnswer;
 
 		// Spatial popup (M51): windows opened by a globe click cascade from
 		// the clicked screen point.
@@ -704,17 +664,13 @@ namespace HistoricalMap {
 		// bottom-right launcher button. Root page is buttons-only; Settings
 		// and Soundtrack are detail pages you click into (M47).
 		enum class MenuPage {
-			Root, Settings, Soundtrack,
+			Root, Settings,
 			// Settings sub-pages (M68): each category gets its own screen.
 			SettingsLanguage, SettingsDisplay, SettingsData, SettingsAI
 		};
 		bool     m_ShowGameMenu = false;
 		MenuPage m_MenuPage     = MenuPage::Root;
 
-		// Soundtrack (M43) — backend-agnostic player (see MusicPlayer.h).
-		// Lives in the Game Menu; optional on-screen mini bar (M46).
-		std::unique_ptr<MusicPlayer> m_Music;
-		bool m_ShowMusicBar = true;
 
 		// Credits roll (M46) — WoW-style auto-scrolling credits window.
 		bool  m_ShowCredits   = false;

@@ -354,34 +354,21 @@ namespace HistoricalMap {
 	// M141: every "+ Ask AI" goes through here — dedup by kind+name, and
 	// pop the Ask AI window so the user sees the collection grow (same feel
 	// as the Analyze bracket).
-	// M142: file an item into the AI library WITHOUT popping the window — the
-	// silent half of AddToAskBasket, so a deep dive can collect its subject
-	// without stealing focus from the answer.
-	void HistoricalMapLayer::AddToLibrary(BasketItem item)
+	void HistoricalMapLayer::AddToAskBasket(BasketItem item)
 	{
 		for (const auto& b : m_Basket)
 			if (b.Kind == item.Kind && b.Name == item.Name) return;
 		m_Basket.push_back(std::move(item));
+		m_ShowAskAI = true;
 	}
 
-	void HistoricalMapLayer::AddToAskBasket(BasketItem item)
-	{
-		AddToLibrary(std::move(item));
-		m_ShowAskAI = true;   // the explicit "+ library" gesture opens the library
-	}
-
-	// M142: the one behavior behind 发展 / 询问AI / +AI. It produces ONE rich
-	// LLM answer about `subject` (background, actors, timeline, causes,
-	// consequences — the deep answer), files the subject into the AI library so
-	// it joins the pool the user later picks from for follow-up deep questions,
-	// and lets the analysis pass classify + save-to-disk + land its elements on
-	// the globe automatically. `openLibrary` pops the library for the
-	// collect-oriented entry points (+AI, 询问AI); 发展 leaves focus on the answer.
-	void HistoricalMapLayer::RunDeepDive(const std::string& subject, BasketKind kind, bool openLibrary)
+	// M142: the deep answer behind 发展 / 询问AI. One rich LLM answer that
+	// connects the clicked element's key related elements (background, actors,
+	// causes, consequences) and surfaces it. It writes NO data — the elements
+	// and their relations are already on disk and shown in the app.
+	void HistoricalMapLayer::RunDeepDive(const std::string& subject)
 	{
 		if (subject.empty()) return;
-		AddToLibrary({ kind, subject });
-		if (openLibrary) m_ShowAskAI = true;
 		RunAnalysisDispatch(subject, /*autoFile=*/true);
 	}
 
