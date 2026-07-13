@@ -1734,8 +1734,10 @@ namespace HistoricalMap {
 							// city and clear the other point selections.
 							m_SelectedPersonName.clear();
 							m_SelectedEventIndex = -1;
+							m_SelectedCountryName.clear();
 							m_SelectedCityName  = c->Name;
 							m_LastClickLatLon   = c->Location;
+							m_InfoFocus = InfoFocus::City;   // M154: the city owns Info
 							m_HasLastClick      = true;
 							m_PlaceAtClick      = false;
 							m_SelectedCountryName.clear();
@@ -1862,6 +1864,7 @@ namespace HistoricalMap {
 							m_SelectedEventIndex = -1;
 							m_SelectedPersonName = pr->Name;
 							m_LastClickLatLon    = pr->BirthPlace;
+							m_InfoFocus = InfoFocus::Person;   // M154
 							m_HasLastClick       = true;
 							m_PlaceAtClick       = false;
 							m_OrbitCamera.SetTargetYaw(pr->BirthPlace.Longitude);
@@ -1999,7 +2002,6 @@ namespace HistoricalMap {
 		//  Information window — selected civ + nav + events + AI + Wiki
 		// ============================================================
 		placeAtClick(0);   // pop from the clicked globe point
-		bool infoOwnsEvent = false;   // M118: set when the event card renders here
 		ImGui::Begin(T("Information"));
 
 		// Back button (always visible; disabled when stack is empty).
@@ -2024,7 +2026,8 @@ namespace HistoricalMap {
 			for (const auto& pr : m_People.All())
 				if (pr.Name == m_SelectedPersonName) { DrawPersonInfo(pr); break; }
 		}
-		else if (m_Selected.has_value())
+		else if (m_Selected.has_value() &&
+		         m_InfoFocus != InfoFocus::Event && m_InfoFocus != InfoFocus::City)
 		{
 			const Civilization&   civ  = m_Selected->Civ;
 			const RegionSnapshot& snap = m_Selected->Snapshot;
@@ -2042,19 +2045,6 @@ namespace HistoricalMap {
 				FormatYearRange(snap.StartYear, snap.EndYear).c_str());
 			ImGui::TextWrapped(T("Lifetime: %s"),
 				FormatYearRange(civ.FirstYear(), civ.LastYear()).c_str());
-
-			// Focused-empire timeline (M53): lifespan bar, event ticks,
-			// progress up to "now"; drag to scrub within this civ's era.
-			{
-				std::vector<std::pair<int, std::string>> ticks;
-				for (const auto& e : m_Events.All())
-					if (e.CivName == civ.Name)
-						ticks.push_back({ e.Year, LD(e.Name) });
-				for (const auto& pr : m_People.All())
-					if (pr.CivName == civ.Name)
-						ticks.push_back({ pr.BirthYear, pr.Name });
-				DrawEntityTimeline("##civtl", civ.FirstYear(), civ.LastYear(), ticks);
-			}
 
 			{
 				auto __w = m_WikiBody.find(civ.Name);
@@ -2230,7 +2220,6 @@ namespace HistoricalMap {
 			// M115: no civilization, country, city or person claims this spot —
 			// the selected EVENT is the highest available layer, so it takes
 			// the Information window.
-			infoOwnsEvent = true;   // M118: the separate Event window would be a duplicate
 			DrawEventInfoCard(m_Events.All()[m_SelectedEventIndex]);
 		}
 		else if (!m_SelectedCountryName.empty() || !m_SelectedCityName.empty() || m_HasLastClick)
@@ -2301,350 +2290,9 @@ namespace HistoricalMap {
 
 		ImGui::End();   // end Information
 
-		// ============================================================
-		//  City info window (M21) — the city is the lowest abstraction, so it
-		//  only gets its own popup when a HIGHER layer (civilization or country)
-		//  is also selected. When the city is the top layer, it shows inline in
-		//  the Information panel instead (M97).
-		// ============================================================
-		const bool cityHasUpper = m_Selected.has_value() ||
-		                          (m_Countries.Find(m_SelectedCountryName) != nullptr);
-		if (!m_SelectedCityName.empty() && cityHasUpper)
-		{
-			const City* city = nullptr;
-			for (const auto& c : m_Cities.All())
-				if (c.Name == m_SelectedCityName) { city = &c; break; }
-			if (city)
-			{
-				placeAtClick(1);   // cascade below the Information window
-				ImGui::Begin(T("City"));
-				ImGui::TextWrapped("%s", LD(city->Name).c_str());
-				if (city->FoundedYear != 0)
-					ImGui::TextDisabled(T("Founded %s"), FormatYear(city->FoundedYear).c_str());
-				{
-					auto __w = m_WikiBody.find(city->Name);
-					const bool wikiReady = (__w != m_WikiBody.end() && !__w->second.empty());
-					if (!wikiReady && !city->Description.empty())
-						DrawLinkedText(LD(city->Description), "ctydesc");
-				}
-				DrawWikiBody(city->Name);
-				if (!city->Keywords.empty())
-				{
-					ImGui::TextDisabled(T("Related:"));
-					for (size_t i = 0; i < city->Keywords.size(); ++i)
-					{
-						const std::string& k = city->Keywords[i];
-						const std::string lbl = k + "##ck" + std::to_string(i);
-						if (ImGui::SmallButton(lbl.c_str()))
-						{
-							// Try to navigate to a matching civ; else stuff into search.
-							bool jumped = false;
-							for (const auto& c : m_Regions.All())
-								if (c.Name == k) { NavigateTo(c, m_Year); jumped = true; break; }
-							if (!jumped)
-							{
-								OpenReader(k);   // Wikipedia-style read, then back to the globe
-							}
-						}
-						if ((i + 1) % 3 != 0 && i + 1 < city->Keywords.size())
-							ImGui::SameLine();
-					}
-				}
-				ImGui::Separator();
-				if (ImGui::Button(T("Street View")))
-					OpenUrl(StreetViewUrl(city->Location.Latitude, city->Location.Longitude));
-				ImGui::SameLine();
-				if (ImGui::Button(T("Open in Google Maps##city")))
-					OpenUrl(GoogleMapsUrl(city->Location.Latitude, city->Location.Longitude));
-				if (ImGui::Button(T("Read here##city")))
-					OpenReader(city->Name);
-				ImGui::SameLine();
-				if (ImGui::Button(T("Open Wikipedia##city")))
-					OpenUrl(WikipediaSearchUrl(city->Name));
-				ImGui::Separator();
-				if (ImGui::Button(T("Close"))) m_SelectedCityName.clear();
-				ImGui::End();
-			}
-		}
-
 		// (M96) The standalone "Country" popup was folded into the main
 		// Information panel — country facts now show there as the fallback layer
 		// when no historical polity is selected, so there's one place to look.
-
-		// ============================================================
-		//  Event window (M28) — event details + "most similar events".
-		//  The similarity list is the compare-similarities-and-differences
-		//  core: TF-IDF cosine over name/description/civ, top-5, clickable.
-		// ============================================================
-		if (m_SelectedEventIndex >= 0 && m_SelectedEventIndex < (int)m_Events.All().size() &&
-		    !infoOwnsEvent)   // M118: the Information window already shows THIS event
-		{
-			const HistoricalEvent& ev = m_Events.All()[m_SelectedEventIndex];
-			placeAtClick(3);   // anchored slot / click cascade
-			ImGui::Begin(T("Event"));
-			ImGui::TextWrapped("%s", LD(ev.Name).c_str());
-			ImGui::TextDisabled("%s", FormatYear(ev.Year).c_str());
-			if (!ev.Kind.empty() && ev.Kind != "event")
-			{
-				ImGui::SameLine();
-				ImGui::TextColored(ImVec4(0.55f, 0.62f, 0.42f, 1.0f), "[%s]", ev.Kind.c_str());
-			}
-			if (!ev.CivName.empty())
-				ImGui::TextDisabled(T("Civilization: %s"), LD(ev.CivName).c_str());
-			if (ev.FromAi)
-				ImGui::TextColored(ImVec4(0.72f, 0.55f, 0.30f, 1.0f), "%s",
-					T("AI-generated - verify before citing."));
-
-			// Context bar (M53): this event inside its civilization's era.
-			if (!ev.CivName.empty())
-				for (const auto& c : m_Regions.All())
-					if (c.Name == ev.CivName)
-					{
-						std::vector<std::pair<int, std::string>> ticks;
-						for (const auto& e2 : m_Events.All())
-							if (e2.CivName == c.Name)
-								ticks.push_back({ e2.Year, LD(e2.Name) });
-						DrawEntityTimeline("##evtl", c.FirstYear(), c.LastYear(), ticks);
-						break;
-					}
-
-			ImGui::Separator();
-			DrawLinkedText(LD(ev.Description), "evdesc");   // every word links to the Reader
-
-			// === People chips (M33) — anyone mentioned in this event is one
-			// click away from their full life story (Biography window).
-			{
-				const auto mentioned = PersonsMentionedIn(ev.Name + " " + ev.Description);
-				if (!mentioned.empty())
-				{
-					ImGui::Spacing();
-					ImGui::TextDisabled(T("People:"));
-					for (size_t i = 0; i < mentioned.size(); ++i)
-					{
-						const HistoricalPerson* pr = mentioned[i];
-						std::string lbl = pr->Name;
-						if (!pr->AlternateName.empty())
-							lbl += "  " + pr->AlternateName;
-						lbl += "##evp" + std::to_string(i);
-						ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.42f, 0.28f, 0.55f, 1.0f));
-						ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.58f, 0.40f, 0.75f, 1.0f));
-						ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.70f, 0.50f, 0.90f, 1.0f));
-						if (ImGui::SmallButton(lbl.c_str()))
-						{
-							PushNav();   // M117
-							m_SelectedPersonName = pr->Name;   // opens Biography
-						}
-						ImGui::PopStyleColor(3);
-						if ((i + 1) % 2 != 0 && i + 1 < mentioned.size())
-							ImGui::SameLine();
-					}
-				}
-			}
-
-			// External links + in-app Reader + AI.
-			ImGui::Separator();
-			if (ImGui::SmallButton(T("Read here##ev")))
-				OpenReader(ev.Name);
-			ImGui::SameLine();
-			if (ImGui::SmallButton(T("Open Wikipedia##ev")))
-				OpenUrl(WikipediaSearchUrl(ev.Name));
-			ImGui::SameLine();
-			if (ImGui::SmallButton(T("Open in Google Maps##ev")))
-				OpenUrl(GoogleMapsUrl(ev.Location.Latitude, ev.Location.Longitude));
-			ImGui::SameLine();
-			if (ImGui::SmallButton(T("Street View##ev")))
-				OpenUrl(StreetViewUrl(ev.Location.Latitude, ev.Location.Longitude));
-
-
-			// M102: ingested events (incl. policies) are editable here.
-			DrawProvenance(ev.Prov, IngestFile::Events, ev.Name, "ev");
-
-
-			ImGui::Separator();
-			if (ImGui::Button(T("Close##ev"))) m_SelectedEventIndex = -1;
-			ImGui::End();
-		}
-
-		// ============================================================
-		//  Reader window (M32) — full Wikipedia article, in-app.
-		//  Fetched over WinHTTP; no external browser needed.
-		// ============================================================
-		if (m_ShowReader)
-		{
-			ImGui::SetNextWindowSize(ImVec2(540.0f, 520.0f), ImGuiCond_FirstUseEver);
-			ImGui::Begin(T("Reader"), &m_ShowReader);
-
-			if (m_ReaderHistory.empty())
-				ImGui::TextDisabled(T("<- Back"));
-			else if (ImGui::SmallButton((std::string(T("<- Back")) + "##rdback").c_str()))
-				ReaderBack();
-			ImGui::SameLine();
-			if (!m_ReaderHistory.empty())
-			{
-				ImGui::TextDisabled(T("(history: %zu)"), m_ReaderHistory.size());
-				ImGui::SameLine();
-			}
-			ImGui::TextDisabled(T("Search: %s"), m_ReaderQuery.c_str());
-			ImGui::SameLine();
-			if (ImGui::SmallButton(T("Open in browser##rd")))
-				OpenUrl(WikipediaSearchUrl(m_ReaderQuery));
-
-
-			ImGui::Separator();
-
-			switch (m_ReaderState)
-			{
-				case FetchState::Loading:
-					ImGui::TextDisabled(T("Fetching article..."));
-					break;
-				case FetchState::Failed:
-					ImGui::TextWrapped("%s", m_ReaderResult.Error.c_str());
-					break;
-				case FetchState::Loaded:
-				{
-					ImGui::SetWindowFontScale(1.15f);
-					ImGui::TextWrapped("%s", m_ReaderResult.Title.c_str());
-					ImGui::SetWindowFontScale(1.0f);
-					ImGui::TextDisabled(T("Source: Wikipedia (CC BY-SA)"));
-					ImGui::Separator();
-					if (ImGui::BeginChild("##rdbody", ImVec2(0.0f, 0.0f), false))
-					{
-						// Every word of the article is itself a link — click
-						// any term to chain into a new Reader search.
-						DrawLinkedText(m_ReaderResult.Text, "rdbody");
-					}
-					ImGui::EndChild();
-					break;
-				}
-				case FetchState::Idle:
-				default:
-					ImGui::TextDisabled(T("Click 'Read here' on any civilization, event,"));
-					ImGui::TextDisabled(T("city, or person to load its article."));
-					break;
-			}
-			ImGui::End();
-		}
-
-		// ============================================================
-		//  Biography window (M26) — full life story of a person.
-		// ============================================================
-		if (!m_SelectedPersonName.empty())
-		{
-			const HistoricalPerson* p = nullptr;
-			for (const auto& pr : m_People.All())
-				if (pr.Name == m_SelectedPersonName) { p = &pr; break; }
-			if (p)
-			{
-				placeAtClick(2);   // cascade further
-				ImGui::Begin(T("Biography"));
-				ImGui::TextWrapped("%s", p->Name.c_str());
-				if (!p->AlternateName.empty())
-					ImGui::TextDisabled("%s", p->AlternateName.c_str());
-				ImGui::TextDisabled("%s -- %s",
-					FormatYear(p->BirthYear).c_str(),
-					FormatYear(p->DeathYear).c_str());
-				if (!p->CivName.empty())
-					ImGui::TextDisabled(T("Affiliated: %s"), LD(p->CivName).c_str());
-				if (p->FromAi)
-					ImGui::TextColored(ImVec4(0.72f, 0.55f, 0.30f, 1.0f), "%s",
-						T("AI-generated - verify before citing."));
-
-				// Life-progress bar (M53): birth → death, life events as ticks.
-				{
-					std::vector<std::pair<int, std::string>> ticks;
-					for (const auto& le : p->Timeline)
-						ticks.push_back({ le.Year, le.Text });
-					DrawEntityTimeline("##biotlbar", p->BirthYear, p->DeathYear, ticks);
-				}
-
-				ImGui::Separator();
-				{
-					auto __w = m_WikiBody.find(p->Name);
-					const bool wikiReady = (__w != m_WikiBody.end() && !__w->second.empty());
-					if (!wikiReady && !p->Description.empty())
-						DrawLinkedText(p->Description, "biodesc");
-				}
-				DrawWikiBody(p->Name);
-
-				// External links + in-app Reader + AI.
-				ImGui::Separator();
-				if (ImGui::SmallButton(T("Read here##bio")))
-					OpenReader(p->Name);
-				ImGui::SameLine();
-				if (ImGui::SmallButton(T("Concept lens##bio"))) RunConceptLens(p->Name);
-				ImGui::SameLine();
-				if (ImGui::SmallButton(T("Open Wikipedia##bio")))
-					OpenUrl(p->WikipediaUrl.empty() ? WikipediaSearchUrl(p->Name) : p->WikipediaUrl);
-				ImGui::SameLine();
-				if (ImGui::SmallButton(T("Birthplace on Maps")))
-					OpenUrl(GoogleMapsUrl(p->BirthPlace.Latitude, p->BirthPlace.Longitude));
-				ImGui::SameLine();
-				if (ImGui::SmallButton(T("Street View birthplace")))
-					OpenUrl(StreetViewUrl(p->BirthPlace.Latitude, p->BirthPlace.Longitude));
-
-				// M102: ingested people are editable here.
-				DrawProvenance(p->Prov, IngestFile::Persons, p->Name, "bio");
-
-				// Full timeline — each row is clickable and jumps the year slider.
-				ImGui::Separator();
-				ImGui::Text(T("Timeline:"));
-				if (ImGui::BeginChild("##biotl", ImVec2(0.0f, 220.0f), true))
-				{
-					for (size_t i = 0; i < p->Timeline.size(); ++i)
-					{
-						const auto& le = p->Timeline[i];
-						char row[512];
-						std::snprintf(row, sizeof(row), "%s -- %s##bt%zu",
-							FormatYear(le.Year).c_str(), le.Text.c_str(), i);
-						if (ImGui::Selectable(row))
-						{
-							m_Year = le.Year;
-							// Fly-to
-							m_OrbitCamera.SetTargetYaw(p->BirthPlace.Longitude);
-							m_OrbitCamera.SetTargetPitch(glm::clamp(p->BirthPlace.Latitude, -75.0f, 75.0f));
-							m_OrbitCamera.SetTargetDistance(150.0f);
-						}
-					}
-					if (p->Timeline.empty())
-						ImGui::TextDisabled(T("(no timeline entries)"));
-				}
-				ImGui::EndChild();
-
-				// Keyword chips — click to search / navigate.
-				if (!p->Keywords.empty())
-				{
-					ImGui::Separator();
-					ImGui::TextDisabled(T("Related:"));
-					for (size_t i = 0; i < p->Keywords.size(); ++i)
-					{
-						const std::string& k = p->Keywords[i];
-						const glm::vec3 chipCol = ColorForCiv(k);
-						ImGui::PushStyleColor(ImGuiCol_Button,
-							ImVec4(chipCol.r * 0.55f, chipCol.g * 0.55f, chipCol.b * 0.55f, 1.0f));
-						ImGui::PushStyleColor(ImGuiCol_ButtonHovered,
-							ImVec4(chipCol.r * 0.85f, chipCol.g * 0.85f, chipCol.b * 0.85f, 1.0f));
-						ImGui::PushStyleColor(ImGuiCol_ButtonActive,
-							ImVec4(chipCol.r, chipCol.g, chipCol.b, 1.0f));
-						const std::string lbl = k + "##pk" + std::to_string(i);
-						if (ImGui::SmallButton(lbl.c_str()))
-						{
-							bool jumped = false;
-							for (const auto& c : m_Regions.All())
-								if (c.Name == k) { NavigateTo(c, m_Year); jumped = true; break; }
-							if (!jumped)
-								OpenReader(k);   // Wikipedia-style read, then back to the globe
-						}
-						ImGui::PopStyleColor(3);
-						if ((i + 1) % 3 != 0 && i + 1 < p->Keywords.size())
-							ImGui::SameLine();
-					}
-				}
-
-				ImGui::Separator();
-				if (ImGui::Button(T("Close##bio"))) m_SelectedPersonName.clear();
-				ImGui::End();
-			}
-		}
 
 		// M150: Concept Lens window (essence + timeline + relation tree).
 		DrawConceptWindow();
@@ -2905,6 +2553,7 @@ namespace HistoricalMap {
 		// civ/city/country/person selections are recomputed just below.
 		m_SelectedEventIndex = -1;
 		m_SelectedPersonName.clear(); // M114: the civ takes the Information window
+		m_InfoFocus    = InfoFocus::Auto;   // M154: bare click - priority decides
 		m_Selected     = m_Regions.Lookup(m_LastClickLatLon, m_Year);
 		// Spatial popup (M51): remember where on screen the user clicked so
 		// the info windows can cascade from that exact point.
@@ -2992,55 +2641,6 @@ namespace HistoricalMap {
 	// disk ticked, each analysis grows the on-disk knowledge graph that the
 	// local channel of the NEXT search/analysis draws on.
 
-	// ================= M108: dedup / conflict gate before every save =========
-
-	// Is this hit already in the live databases (curated or ingested), and if
-	// so, does it AGREE with what we have? Name is the identity key (same rule
-	// the ingest layer and the loaders use); agreement is judged on year
-	// (±2 — sources disagree about exact dates) and position (±0.75°).
-	HistoricalMapLayer::DedupVerdict HistoricalMapLayer::CheckExisting(const SearchHit& h) const
-	{
-		auto nearDeg = [](float a, float b) { return std::fabs(a - b) <= 0.75f; };
-
-		switch (h.Kind)
-		{
-			case HitKind::City:
-				for (const auto& c : m_Cities.All())
-				{
-					if (c.Name != h.Title) continue;
-					const bool posOk = !h.HasCoords ||
-						(nearDeg(c.Location.Latitude, h.Lat) && nearDeg(c.Location.Longitude, h.Lon));
-					return posOk ? DedupVerdict::Exists : DedupVerdict::Conflict;
-				}
-				return DedupVerdict::New;
-
-			case HitKind::Event:
-			case HitKind::Policy:
-				for (const auto& e : m_Events.All())
-				{
-					if (e.Name != h.Title) continue;
-					const bool yearOk = (h.Year == INT_MIN) || (e.Year == 0) ||
-						std::abs(e.Year - h.Year) <= 2;
-					const bool posOk = !h.HasCoords ||
-						(nearDeg(e.Location.Latitude, h.Lat) && nearDeg(e.Location.Longitude, h.Lon));
-					return (yearOk && posOk) ? DedupVerdict::Exists : DedupVerdict::Conflict;
-				}
-				return DedupVerdict::New;
-
-			case HitKind::Person:
-				for (const auto& p : m_People.All())
-				{
-					if (p.Name != h.Title) continue;
-					const bool yearOk = (h.Year == INT_MIN) || (p.BirthYear == 0) ||
-						std::abs(p.BirthYear - h.Year) <= 2;
-					return yearOk ? DedupVerdict::Exists : DedupVerdict::Conflict;
-				}
-				return DedupVerdict::New;
-
-			default:
-				return DedupVerdict::New;
-		}
-	}
 
 	// The one funnel every persist goes through now. Fresh records are
 	// written (owner-stamped) and hot-merged; known-consistent ones are just

@@ -79,21 +79,6 @@ namespace HistoricalMap {
 			ImGui::TextColored(ImVec4(0.72f, 0.55f, 0.30f, 1.0f), "%s",
 				T("AI-generated - verify before citing."));
 
-		// M118: context bar - this event inside its civilization's era. Moved
-		// here from the old standalone Event window so nothing is lost when
-		// that window yields to this card.
-		if (!ev.CivName.empty())
-			for (const auto& c : m_Regions.All())
-				if (c.Name == ev.CivName)
-				{
-					std::vector<std::pair<int, std::string>> ticks;
-					for (const auto& e2 : m_Events.All())
-						if (e2.CivName == c.Name)
-							ticks.push_back({ e2.Year, LD(e2.Name) });
-					DrawEntityTimeline("##einftl", c.FirstYear(), c.LastYear(), ticks);
-					break;
-				}
-
 		// Show the short stored description ONLY while the full Wikipedia
 		// article isn't loaded — otherwise the article (a superset) would
 		// repeat the same opening sentences right below it.
@@ -189,14 +174,6 @@ namespace HistoricalMap {
 		if (p.FromAi)
 			ImGui::TextColored(ImVec4(0.72f, 0.55f, 0.30f, 1.0f), "%s",
 				T("AI-generated - verify before citing."));
-
-		// Lifespan bar with life-event ticks (scrubbable).
-		{
-			std::vector<std::pair<int, std::string>> ticks;
-			for (const auto& le : p.Timeline)
-				ticks.push_back({ le.Year, le.Text });
-			DrawEntityTimeline("##pinfotl", p.BirthYear, p.DeathYear, ticks);
-		}
 
 		{
 			auto __w = m_WikiBody.find(p.Name);
@@ -936,7 +913,6 @@ namespace HistoricalMap {
 			if (ImGui::Button(T("Cancel (leave AI off)")))
 			{
 				std::memset(m_AiKeyModalBuf, 0, sizeof(m_AiKeyModalBuf));
-				m_SearchAi       = false;
 				m_ShowAiKeyModal = false;
 				ImGui::CloseCurrentPopup();
 			}

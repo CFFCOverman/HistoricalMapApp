@@ -277,6 +277,7 @@ namespace HistoricalMap {
 		m_SelectedCountryName.clear();
 		m_SelectedHitName.clear();
 		m_SelectedEventIndex = -1;
+		m_InfoFocus          = InfoFocus::Auto;   // M154
 		m_AnalysisSelected   = false;   // M108: clicking a node shows the node
 
 		bool resolvedLocally = false;
@@ -561,7 +562,9 @@ namespace HistoricalMap {
 		// next to the civilization that owns it.)
 		m_SelectedPersonName.clear();
 		m_SelectedHitName.clear();
+		m_SelectedEventIndex = -1;          // M154: no lingering event
 		m_AnalysisSelected = false;
+		m_InfoFocus = InfoFocus::Civ;       // M154: the civilization owns Info
 
 		m_Year = year;
 		if (const auto* s = civ.SnapshotAt(year))
@@ -1000,6 +1003,7 @@ namespace HistoricalMap {
 
 		m_SelectedEventIndex = eventIndex;
 		m_AnalysisSelected   = false;   // M108: the event takes the window
+		m_InfoFocus          = InfoFocus::Event;   // M154: the event owns Info
 		m_Year = glm::clamp(e.Year, m_YearMin, m_YearMax);
 		m_LastClickLatLon = e.Location;
 		m_HasLastClick = true;
@@ -1415,10 +1419,13 @@ namespace HistoricalMap {
 			case ElementCategory::Person:
 				PushNav();
 				m_SelectedPersonName = e.Name;
+				m_InfoFocus = InfoFocus::Person;   // M154
 				break;
 			case ElementCategory::City:
 				PushNav();
+				m_SelectedCountryName.clear();
 				m_SelectedCityName = e.Name;
+				m_InfoFocus = InfoFocus::City;     // M154
 				if (e.HasLoc)
 				{
 					m_OrbitCamera.SetTargetYaw(e.Loc.Longitude);

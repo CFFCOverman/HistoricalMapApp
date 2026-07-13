@@ -43,16 +43,6 @@ namespace HistoricalMap {
 		// Returns the number of records added. Missing files are not an error.
 		static int LoadAll(CityDatabase& cities, EventDatabase& events, PersonDatabase& people);
 
-		// Append every persistable hit to the right file, skipping names already
-		// on disk. Returns how many were newly written. Non-persistable hits
-		// (unclassified, or with no coordinates) are silently ignored — they are
-		// reading links, not data points.
-		//
-		// M105: `owner` is stamped onto every record written (the profile name
-		// signed in at save time). Empty is allowed — the record is then
-		// "unowned" and anyone may later lock or edit it.
-		static int Save(const std::vector<SearchHit>& hits, const std::string& owner = {});
-
 		// ---- per-record edit surface (M102) --------------------------------
 		// These only ever touch the ingest files. A curated record is not in
 		// them, so it cannot be reached — that is the safety property.
@@ -76,34 +66,10 @@ namespace HistoricalMap {
 		static bool SetLocked(IngestFile file, const std::string& name, bool locked,
 		                      const std::string& claimOwner = {});
 
-		// ---- M142: the PENDING queue ---------------------------------------
-		// Everything acquired is archived. A hit that cannot be persisted yet
-		// (unclassified kind, or no coordinates) is FILED here instead of
-		// dropped; the AI tidy pass later classifies + grounds these and
-		// promotes them into the four category files. YAML because a pending
-		// hit may have no coordinates, so it cannot be a GeoJSON feature yet.
-
-		static const char* PendingPath() { return "assets/data/ingest_pending.yaml"; }
-
-		// Append hits to the queue, de-duplicated by title (against the queue
-		// AND idempotently across calls). Returns how many were newly filed.
-		static int  SavePending(const std::vector<SearchHit>& hits);
-
-		// Read the whole queue. Missing file → false (empty queue, first run).
-		static bool LoadPending(std::vector<SearchHit>& out);
-
-		// Overwrite the queue (the tidy pass writes back what it kept).
-		static void WritePending(const std::vector<SearchHit>& all);
-
-		static int  PendingCount();
-
 		// How many records each ingest file currently holds (for the Settings
 		// page and the "clear" confirmation).
 		static int Count();
 
-		// Delete all three ingest files. Used by "Clear ingested data".
-		// The curated datasets are never touched.
-		static bool ClearAll();
 	};
 
 } // namespace HistoricalMap

@@ -267,21 +267,7 @@ namespace HistoricalMap {
 		float m_DriftMa    = 0.0f;   // 0 = present day; >0 = Ma ago (ghost layer)
 
 		// M22/M23/M24 UI state — search, comparison basket, login/profile.
-		char m_SearchBuffer[128] = {};
 
-		// M100 — the three search channels. Local is the on-disk data and is on
-		// by default; Web and AI are opt-in and may be combined with it and with
-		// each other. `m_SearchAutoSave` writes every persistable remote hit into
-		// the ingest layer (separate files, same schema — see SearchIngest).
-		bool m_SearchLocal     = true;
-		bool m_SearchWeb       = false;
-		bool m_SearchAi        = false;
-		bool m_SearchUseGoogle = false;   // widen Web beyond Wikipedia (needs key)
-		bool m_SearchAutoSave  = false;
-		bool m_SearchBusy      = false;
-		std::string m_SearchStatus;       // per-channel errors, shown under the bar
-		std::string m_SearchLastQuery;    // what m_RemoteHits corresponds to
-		std::vector<SearchHit> m_RemoteHits;
 		int m_IngestCount = 0;            // records currently in the ingest layer
 
 		// M101 — a remote hit the user opened or compared. m_RemoteHits is wiped
@@ -290,10 +276,7 @@ namespace HistoricalMap {
 		std::vector<SearchHit> m_PinnedHits;
 		std::string            m_SelectedHitName;   // web entity shown in Information
 
-		const SearchHit* FindPinnedHit(const std::string& name) const;
 		void PinHit(const SearchHit& h);            // copy in, de-duped by title
-		// Render a remote hit as a first-class entity in the Information window.
-		void DrawWebHitInfo(const SearchHit& h);
 
 		// M102: badge + edit controls for an ingested record. Draws nothing for
 		// curated data — those are read-only in the app by construction.
@@ -417,24 +400,6 @@ namespace HistoricalMap {
 		std::string m_PerspStatus;
 		void RunPerspectives(const std::string& topic);
 		void PumpChainQueue();                // start the next queued chain, if any
-		// M108 — every save now goes through a dedup / conflict gate first.
-		// A hit whose name already lives in the databases with CONSISTENT
-		// facts is marked Saved without writing (we already know it); one
-		// whose facts CONFLICT (year/coords differ) is refused — the existing
-		// data is kept and the conflict is reported, never silently replaced.
-		enum class DedupVerdict { New, Exists, Conflict };
-		DedupVerdict CheckExisting(const SearchHit& h) const;
-		struct SaveOutcome
-		{
-			int Written = 0, Existed = 0, Conflicts = 0;
-			// M142: hits that could not be persisted yet and were FILED in
-			// the pending queue for the AI tidy pass (nothing is dropped).
-			int Pending = 0;
-			bool Any() const { return Written || Existed || Conflicts || Pending; }
-		};
-		SaveOutcome  SaveHitsChecked(std::vector<SearchHit>& hits);
-		std::string  SaveOutcomeText(const SaveOutcome& o) const;
-
 		void DrawAnalysisInfo();              // M108: result body, in Information
 		// M114: compact person card, rendered in the Information window when a
 		// person is the active selection (the Biography window stays richer).
@@ -679,6 +644,12 @@ namespace HistoricalMap {
 		// Ask AI (M50) — app-wide offline AI facade.
 		bool      m_ShowAskAI = false;
 		char      m_AskAIBuf[256] = {};
+
+		// M154: single info surface. Whatever the user explicitly clicks OWNS
+		// the Information window (no second pop-up). InfoFocus records what was
+		// clicked; Auto = a bare map click, let the abstraction priority decide.
+		enum class InfoFocus { Auto, Civ, Event, Person, City };
+		InfoFocus m_InfoFocus = InfoFocus::Auto;
 
 		// Spatial popup (M51): windows opened by a globe click cascade from
 		// the clicked screen point.
