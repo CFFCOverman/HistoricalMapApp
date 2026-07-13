@@ -947,7 +947,7 @@ namespace HistoricalMap {
 		    m_WikiPending.find(name) == m_WikiPending.end())
 		{
 			m_WikiPending.insert(name);
-			m_Wiki->FetchArticleAsync(name, [this, name](WikipediaArticle a)
+			m_Wiki->FetchArticleAsync(LD(name), [this, name](WikipediaArticle a)
 			{
 				m_WikiPending.erase(name);          // callback is on the main thread
 				m_WikiBody[name] = a.Ok ? a.Text : std::string();
@@ -961,7 +961,7 @@ namespace HistoricalMap {
 			return;
 		}
 		const std::string& full = it->second;
-		if (full.empty()) return;   // no article — the short description stands
+		if (full.empty()) { ImGui::TextDisabled("%s", T("No Wikipedia article found.")); return; }
 
 		ImGui::Separator();
 		const bool expanded = m_WikiExpanded.count(name) != 0;

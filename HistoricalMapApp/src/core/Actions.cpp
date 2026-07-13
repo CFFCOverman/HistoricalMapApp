@@ -706,7 +706,7 @@ namespace HistoricalMap {
 		m_ReaderState  = FetchState::Loading;
 		ClearReaderEntities();   // M107: annotation belongs to the OLD article
 
-		m_Wiki->FetchArticleAsync(query,
+		m_Wiki->FetchArticleAsync(LD(query),
 			[this, myToken](WikipediaArticle a)
 			{
 				if (myToken != m_ReaderToken.load(std::memory_order_relaxed)) return;
@@ -1226,7 +1226,7 @@ namespace HistoricalMap {
 		else if (m_Wiki)
 		{
 			m_WikiPending.insert(subject);
-			m_Wiki->FetchArticleAsync(subject, [this, subject, launch](WikipediaArticle a)
+			m_Wiki->FetchArticleAsync(LD(subject), [this, subject, launch](WikipediaArticle a)
 			{
 				m_WikiPending.erase(subject);
 				m_WikiBody[subject] = a.Ok ? a.Text : std::string();

@@ -183,46 +183,15 @@ namespace HistoricalMap {
 						return;
 					}
 				}
-				// 404 / no extract → fall through to search.
+				// 404 / no extract → not found (no fuzzy fallback).
 			}
 
-			// 2) Search fallback: resolve the best-matching article and pull its
-			//    intro. Recovers polities whose name isn't the exact page title.
-			{
-				const std::string p =
-					"/w/api.php?action=query&generator=search&gsrsearch=" + UrlEncodeSegment(title) +
-					"&gsrlimit=1&prop=extracts&exintro=1&explaintext=1&redirects=1"
-					"&format=json&formatversion=2";
-				HttpResponse resp;
-				HttpsGet(host, std::wstring(p.begin(), p.end()), resp);
-
-				std::string extract, niceTitle;
-				if (resp.Status == 200 &&
-				    ExtractJsonString(resp.Body, "extract", extract) && !extract.empty())
-				{
-					r.Ok      = true;
-					r.Extract = extract;
-					r.Title   = ExtractJsonString(resp.Body, "title", niceTitle) ? niceTitle : title;
-					std::string urlTitle = r.Title;
-					for (auto& c : urlTitle) if (c == ' ') c = '_';
-					r.PageUrl = "https://" + lang + ".wikipedia.org/wiki/" + UrlEncodeSegment(urlTitle);
-				}
-				else if (resp.Status == 429)
-				{
-					r.Ok    = false;
-					r.Error = "Wikipedia fetch failed: HTTP 429 (rate limited — try again shortly)";
-				}
-				else if (resp.Status == 0)
-				{
-					r.Ok    = false;
-					r.Error = "Wikipedia fetch failed: " + resp.Error;
-				}
-				else
-				{
-					r.Ok    = false;
-					r.Error = "No article found (HTTP 404).";
-				}
-			}
+			// No exact-title article - report "not found". No fuzzy search: the
+			// caller (the Concept-Lens ingest) treats a miss as "skip", so only an
+			// exact page-title match ever succeeds - search the event's own name,
+			// persist it if that page exists, otherwise nothing.
+			if (r.Error.empty())
+				r.Error = "No article found for '" + title + "'.";
 
 			submit(std::move(r));
 		}).detach();
@@ -239,44 +208,44 @@ namespace HistoricalMap {
 			const std::string hostUtf8 = lang + ".wikipedia.org";
 			std::wstring host(hostUtf8.begin(), hostUtf8.end());
 
-			// One round-trip: resolve the query via search AND pull the full
-			// plaintext extract of the best match. formatversion=2 keeps the
-			// JSON flat: query.pages[0].{title, extract}.
-			const std::string pathUtf8 =
-				"/w/api.php?action=query&generator=search"
-				"&gsrsearch=" + UrlEncodeSegment(query) +
-				"&gsrlimit=1&prop=extracts&explaintext=1&redirects=1"
-				"&format=json&formatversion=2";
-			std::wstring path(pathUtf8.begin(), pathUtf8.end());  // ASCII after encoding
-
-			std::string body, error;
-			if (!HttpsGetToString(host, path, body, error))
+			// Resolve the article. Prefer an EXACT title match (following
+			// redirects) so an entity name like "宋朝" returns the dynasty
+			// article, not a tangential search hit such as a TV drama about it.
+			// Only when there is no exact article do we fall back to fuzzy search.
+			auto tryPath = [&](const std::string& pth) -> bool
 			{
-				r.Ok    = false;
-				r.Error = "Article fetch failed: " + error;
-			}
-			else
-			{
+				std::string body, error;
+				if (!HttpsGetToString(host, std::wstring(pth.begin(), pth.end()), body, error))
+				{
+					r.Ok = false;
+					r.Error = "Article fetch failed: " + error;
+					return false;
+				}
 				std::string text, title;
-				if (ExtractJsonString(body, "extract", text) && !text.empty())
+				if (!ExtractJsonString(body, "extract", text) || text.empty())
+					return false;   // no article on this path
+				constexpr size_t kMaxChars = 60000;
+				if (text.size() > kMaxChars)
 				{
-					// Keep the Reader responsive on very long articles.
-					constexpr size_t kMaxChars = 60000;
-					if (text.size() > kMaxChars)
-					{
-						text.resize(kMaxChars);
-						text += "\n\n[Article truncated - use 'Open in browser' for the rest.]";
-					}
-					r.Ok    = true;
-					r.Text  = std::move(text);
-					r.Title = ExtractJsonString(body, "title", title) ? title : query;
+					text.resize(kMaxChars);
+					text += "\n\n[Article truncated - use 'Open in browser' for the rest.]";
 				}
-				else
-				{
-					r.Ok    = false;
-					r.Error = "No article found for '" + query + "'.";
-				}
-			}
+				r.Ok    = true;
+				r.Text  = std::move(text);
+				r.Title = ExtractJsonString(body, "title", title) ? title : query;
+				return true;
+			};
+
+			// 1) Exact title (redirects followed) — formatversion=2 flattens to
+			//    query.pages[0].{title, extract}. Missing title => no extract.
+			const std::string exactPath =
+				"/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1"
+				"&titles=" + UrlEncodeSegment(query) +
+				"&format=json&formatversion=2";
+			// No fuzzy-search fallback: a query with no exact article reports
+			// "not found" rather than risk a tangential wrong page.
+			if (!tryPath(exactPath) && r.Error.empty())
+				r.Error = "No article found for '" + query + "'.";
 
 			Hazel::Application::Get().SubmitToMainThread(
 				[cb = std::move(cb), r = std::move(r)]() mutable {

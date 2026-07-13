@@ -44,6 +44,7 @@ namespace HistoricalMap {
 			{ "(no relations)",             "(无关联)" },
 			{ "AI reply could not be parsed - try again.", "AI 回复无法解析——请重试。" },
 			{ "fetching Wikipedia...",       "抓取维基百科……" },
+			{ "No Wikipedia article found.", "维基百科没有该条目。" },
 			{ "Show more",                   "展开全文" },
 			{ "Show less",                   "收起" },
 			{ "Click \"AI deep answer\" on any element.", "在任意元素上点「AI 深答」。" },
