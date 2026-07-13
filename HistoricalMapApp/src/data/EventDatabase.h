@@ -38,6 +38,11 @@ namespace HistoricalMap {
 		// M74: a live current-affairs item (from the Wikipedia Current Events
 		// portal). Cleared and refreshed as a group; rendered distinctly.
 		bool        Current = false;
+		// M158: does Location carry a real geo-fix? Curated / loaded events are
+		// always placed, so this defaults true. Concept-lens events verified
+		// against Wikipedia may lack coordinates; those are listed as elements
+		// but must NOT draw a stray pin at (0,0).
+		bool        HasCoords = true;
 	};
 
 	class EventDatabase

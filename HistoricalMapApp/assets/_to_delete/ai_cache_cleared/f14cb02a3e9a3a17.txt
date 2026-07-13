@@ -1,0 +1,4 @@
+During the Great Northern War of 1700 CE:
+- [VIZ]{%3A{"viz":[{"op":"mark","target":"Saint Petersburg|Swedish Empire","color":"teal"},{"op":"link","from":"Saint Petersburg|Swedish Empire","to":"Peter the Great","note":"Established reforms"}],"op":"year","value":1700}}
+
+The war secured borders for both Peter the Great's domains, with a focus on Saint Petersburg and Sweden. This period also initiated significant reforms under Peter the Great, setting the stage for his later reign.

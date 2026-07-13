@@ -61,11 +61,16 @@ namespace HistoricalMap {
 			"{\n"
 			"  \"essence\": \"one or two sentence distillation of what this "
 			"concept fundamentally is\",\n"
-			"  \"timeline\": [ {\"year\": <int>, \"date\": \"short date label\", "
+			"  \"timeline\": [ {\"year\": <signed int, NEGATIVE for BCE e.g. 10 BCE = -10>, "
+			"\"date\": \"short date label\", "
 			"\"title\": \"short\", \"summary\": \"1-2 sentences\", \"ai\": <bool>} ],\n"
 			"  \"edges\": [ {\"from\": \"node\", \"to\": \"related node\", "
 			"\"rel\": \"short relation\", \"ai\": <bool>} ]\n"
 			"}\n"
+			"The \"year\" MUST be a signed integer: NEGATIVE for BCE (476 BCE -> "
+			"-476), positive for CE - never write a BCE year as a positive number. "
+			"Keep milestones inside the concept's OWN era; do not add tangential "
+			"far-off dates that would stretch the timeline. "
 			"Rules: give up to 12 major, chronological timeline milestones and up "
 			"to 16 edges. Ground every fact on the reference article when it is "
 			"present; set \"ai\":true for anything you add from your own knowledge "
@@ -291,6 +296,14 @@ namespace HistoricalMap {
 				FindNumber(obj, "year", y);
 				m.Year = (int)y;
 				FindString(obj, "date", m.Date);
+				// Defensive (M156): the model sometimes writes a BCE year as a
+				// positive number ("10 BCE" -> 10). If the date marks BC/BCE and
+				// the year came back positive, flip its sign so the timeline axis
+				// places it correctly instead of blowing up the span.
+				if (m.Year > 0 && (m.Date.find("BCE") != std::string::npos ||
+				                   m.Date.find("BC")  != std::string::npos ||
+				                   m.Date.find("bce") != std::string::npos))
+					m.Year = -m.Year;
 				FindString(obj, "title", m.Title);
 				FindString(obj, "summary", m.Summary);
 				FindBool(obj, "ai", m.AiOnly);

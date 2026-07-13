@@ -1,0 +1,3 @@
+[[VIZ][{"op":"mark","target":"清朝","color":"gold","size":1,"note":"1636-1912"}]]
+[[VIZ][{"op":"link","from":"清朝","to":"Qin","color":"gray"},{"op":"year","value":-201}]]
+清朝是最后一个中华帝国，由满人建立。

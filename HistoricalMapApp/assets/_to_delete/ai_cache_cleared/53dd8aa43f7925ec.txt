@@ -1,0 +1,89 @@
+{
+  "essence": "Cyrus the Great, also known as Cyrus the Great or Cyrus II of Persia, founded the Achaemenid Empire and expanded it into the largest empire in history at its peak.",
+  "timeline": [
+    {
+      "year": 600,
+      "date": "c. BC",
+      "title": "Cyrus's Birth",
+      "summary": "The date of Cyrus's birth is c. 600 BC, preceding the formation and expansion of his empire.",
+      "ai": false
+    },
+    {
+      "year": 585,
+      "date": "-495",
+      "title": "The Destruction of Babylon",
+      "summary": "Cyrus campaigns against Babylon and brings it under Persian control, starting a series of conquests that would eventually lead to the Achaemenid Empire.",
+      "ai": false
+    },
+    {
+      "year": 549,
+      "date": "-547 BC",
+      "title": "Cyrus's Conquest of Lydia",
+      "summary": "Following his victory over Babylon, Cyrus moves on to conquer Lydia, adding it to the Achaemenid Empire.",
+      "ai": false
+    },
+    {
+      "year": 539,
+      "date": "-538 BC",
+      "title": "Cyrus's Conquest of Neo-Babylonian Empire",
+      "summary": "Expanding the empire further, Cyrus conquers and annexes the Neo-Babylonian Empire in 539 BCE, gaining control over Mesopotamia.",
+      "ai": false
+    },
+    {
+      "year": 530,
+      "date": "December -485 BC",
+      "title": "Cyrus’s Final Expedition into Central Asia",
+      "summary": "While on a campaign in the steppe region, Cyrus encounters his death at the hands of the Massagetae. This event is narrated in different accounts, suggesting various outcomes like battle or non-battle related to his succession.",
+      "ai": false
+    },
+    {
+      "year": 530,
+      "date": "-529 BC",
+      "title": "Cyrus Dies Fighting with the Massagetae's Massaya",
+      "summary": "According to Xenophon, Cyrus did not die in battle but had already returned to Persia and Pasargadae. This narrative provides a different account of how he ended his life.",
+      "ai": true
+    },
+    {
+      "year": 529,
+      "date": "-527 BC",
+      "title": "Cyrus’s Son Cambyses II Takes Over",
+      "summary": "Cambyses II inherits the empire, leading further military campaigns across Egypt and Nubia before his early death.",
+      "ai": false
+    },
+    {
+      "year": 490,
+      "date": "-486 BC",
+      "title": "Cyrus’s Son Cambyses II Leads Expeditions in Egypt and Libya",
+      "summary": "Cambyses II's campaigns, including the conquest of Nubia and Cyrenaica, establish a broader empire along with new administrative systems.",
+      "ai": false
+    },
+    {
+      "year": 490,
+      "date": "-486 BC",
+      "title": "Cyrus III (The Baby) Seizes Power from Cambyses II",
+      "summary": "Cambyses II's reign is cut short when he dies on his expedition in Egypt, where Cyrus III (known as The Baby due to his premature birth) claims the throne.",
+      "ai": false
+    },
+    {
+      "year": 486,
+      "date": "-480 BC",
+      "title": "First Persian Empire Declared as the Achaemenid Regime",
+      "summary": "The first unified Persian Empire is declared under Cambyses II, marking a significant territorial expansion and administrative reform.",
+      "ai": false
+    },
+    {
+      "year": 485,
+      "date": "-480 BC",
+      "title": "Persian-Athenian Wars Begin",
+      "summary": "The First Persian–Athenian War marks the beginning of conflicts in the region, which would culminate in significant battles and establish the legacy of Persia as a global power.",
+      "ai": false
+    },
+    {
+      "year": 479,
+      "date": "-478 BC",
+      "title": "Second Persian–Athenian War Resolution",
+      "summary": "The second war ends with a resolute resolution, establishing the status quo and consolidating Persia's position among major powers in the ancient world.",
+      "ai": false
+    }
+  ],
+  "edges

@@ -1,0 +1,79 @@
+{
+  "essence": "Brunei is a sovereign state on Borneo, formerly a British protectorate and now fully independent, with significant influence from its petroleum and natural gas resources.",
+  "timeline": [
+    {
+      "year": 1400,
+      "date": "c.AD",
+      "title": "Founding of Brunei",
+      "summary": "According to local historiography, Brunei was founded by Awang Alak Betatar who established it at the Brunei River estuary and coined the name 'Brunei'.",
+      "ai": false
+    },
+    {
+      "year": 600,
+      "date": "c.",
+      "title": "Ancient Settlements",
+      "summary": "Areas that now comprise Brunei participated in the Maritime Jade Road, a trading network estimated to have existed for 3,000 years from early 2nd century BC to late 1st millennium AD. The settlement known as Vijayapura was under the control of Buddhist Srivijaya empire.",
+      "ai": false
+    },
+    {
+      "year": 700,
+      "date": "c.",
+      "title": "Establishment of Brunei",
+      "summary": "Vijayapura, a rump state of the Funan Civilization, is mentioned as one form of administration under the larger Srivijaya empire. Vijayapura was known to Arabic sources as 'Sribuza' and may be referred to as Brunei.",
+      "ai": false
+    },
+    {
+      "year": 1485,
+      "date": "May",
+      "title": "Tuan Hang's Reign",
+      "summary": "Tuan Hang, the grandson of Awang Alak Betatar and son of Sultan Muhammad Shah founded the Muslim Bolkiah Dynasty. He renamed Brunei from Barunai to 'Brunei Darussalam'.",
+      "ai": false
+    },
+    {
+      "year": 1528,
+      "date": "June 20, 1528",
+      "title": "Sultan Bolkiah's Death",
+      "summary": "Tuan Hang died and was succeeded by his son Tun Perak who became Sultan after defeating Tuan Hang in a succession war held at Sanggau, the first battle of the First Siege. He also expanded Bruneian territory, including modern-day Sarawak/Sabah.",
+      "ai": false
+    },
+    {
+      "year": 1846,
+      "date": "April 23",
+      "title": "British Annexation and Sultanate Cession",
+      "summary": "The British annexed Brunei after King Jai Singh of Kuching ceded his territory. It was later confirmed by Sultan Haji Abdul Aziz who ceded his land, including the town of Limbang to James Brooke (White Rajah).",
+      "ai": false
+    },
+    {
+      "year": 1847,
+      "date": "November 6",
+      "title": "British Annexation Process Continues",
+      "summary": "After negotiating several times with Sultan Abdul Rahman, Brunei was finally annexed in 1847, becoming a protectorate of the UK.",
+      "ai": false
+    },
+    {
+      "year": 1962,
+      "date": "",
+      "title": "Rebellion and Political Change",
+      "summary": "A small armed rebellion against the sultan was suppressed by British assistance. The revolt influenced Sultan Hashim not to join the Malaysian federation. Brunei became a fully sovereign state on January 1, 1984.",
+      "ai": false
+    },
+    {
+      "year": 1578,
+      "date": "",
+      "title": "Spanish Castilian War",
+      "summary": "Brunei fought against Spain in the Spanish–Barbary Wars (Castilian War) of 1572-1594, after a visit by surviving crew of Magellan Expedition.",
+      "ai": false
+    },
+    {
+      "year": 1967,
+      "date": "",
+      "title": "Sultan Hassanal Bolkiah's Reign",
+      "summary": "Sultan Hassanal Bolkiah took over the throne from his father Sultan Abdul Aziz and initiated a modernization process with help of British advisors. The government of Brunei is an absolute monarchy ruled by Sultans, following Islamic principles.",
+      "ai": false
+    },
+    {
+      "year": 1984,
+      "date": "",
+      "title": "Full Sovereignty",
+      "summary": "Brunei declared itself independent on January 1, 1984. It became a fully self-governing country.",
+      "ai

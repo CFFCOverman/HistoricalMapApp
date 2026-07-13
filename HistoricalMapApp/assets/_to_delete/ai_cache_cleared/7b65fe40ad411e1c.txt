@@ -1,0 +1,14 @@
+[[VIZ]{["op":"mark","target":"Chongzhen Emperor","color":"orangered","note":"明朝末帝","size":0.5,"viz":[{"op":"link","from":"明朝","to":"Chongzhen Emperor"},{"op":"year","value":1628}]}]
+]
+
+[[VIZ]{["op":"mark","target":"大顺起义","color":"azure","size":0.3,"note":"1644 年的农民起义","viz":[{"op":"link","from":"Chongzhen Emperor","to":"大顺起义"},{"op":"year","value":1628}]}]
+]
+
+[1628年]，明朝末帝崇祯皇帝面临国内的强烈不满。这一年，爆发了大规模的农民起义——“大顺军”。在连线和视窗标记之间，展现了崇祯皇帝统治期间的关键历史事件及其影响。
+
+[[VIZ]{["op":"mark","target":"北京失陷","color":"salmon","size":0.5,"note":"1644年初，明朝首都遭到叛军攻击。","viz":[{"op":"link","from":"Chongzhen Emperor","to":"北京失陷"},{"op":"year","value":-1644}]}]
+]
+
+崇祯皇帝面临的最后一段时期是伴随着致命的困难——他的都城 北京 在 1644 年初被叛军攻破。视图和连线连接，以展示这一悲剧时刻在明朝历史上的重要性。
+[[VIZ]{["op":"link","from":"Chongzhen Emperor","to":"北京失陷"],"viz":[{"op":"year","value":-1644},{"op":"flyto","target":"北京"}]}
+]

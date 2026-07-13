@@ -1,0 +1,111 @@
+{
+  "essence": "Namibia is a Southern African country with a rich history from prehistoric times, including colonization by European forces in the late 19th century.",
+  "timeline": [
+    {
+      "year": 850,
+      "date": "Before Common Era (BCE)",
+      "title": "Khoisan peoples settle",
+      "summary": "The region was inhabited by Khoi and San peoples, who were hunter-gatherers and pastoralists respectively.",
+      "ai": false
+    },
+    {
+      "year": 1400,
+      "date": "Before Common Era (BCE)",
+      "title": "Bantu people arrive",
+      "summary": "Around the 14th century, Bantu peoples began to enter Namibia as part of the Bantu expansion from central Africa.",
+      "ai": false
+    },
+    {
+      "year": 1600,
+      "date": "Before Common Era (BCE)",
+      "title": "Owambo kingdoms form",
+      "summary": "By the late 16th century, the Owambo people formed kingdoms such as Ondonga and Oukwanyama.",
+      "ai": false
+    },
+    {
+      "year": 1884,
+      "date": "Before Common Era (BCE)",
+      "title": "German colonization begins",
+      "summary": "In 1884, the German Empire established control over much of Namibia, founding a colony known as German South West Africa.",
+      "ai": false
+    },
+    {
+      "year": 1915,
+      "date": "After Common Era (CE)",
+      "title": "End of German rule",
+      "summary": "During World War I, German forces were defeated by South African troops who ended the German colony's governance.",
+      "ai": false
+    },
+    {
+      "year": 1920,
+      "date": "After Common Era (CE)",
+      "title": "League of Nations mandates administration",
+      "summary": "The League of Nations granted South Africa administration rights over Namibia following German defeat, a situation that lasted until the UN intervened.",
+      "ai": false
+    },
+    {
+      "year": 1948,
+      "date": "After Common Era (CE)",
+      "title": "Apartheid in Namibia",
+      "summary": "The National Party took control and applied apartheid to what was then known as South West Africa, leading to Uprisings.",
+      "ai": true
+    },
+    {
+      "year": 1966,
+      "date": "After Common Era (CE)",
+      "title": "UN takes direct responsibility",
+      "summary": "The United Nations took direct administration of South West Africa, recognizing SWAPO as the official representative.",
+      "ai": true
+    },
+    {
+      "year": 1990,
+      "date": "After Common Era (CE)",
+      "title": "Namibia gains independence",
+      "summary": "In March 1990, Namibia achieved self-governance as an independent state from South Africa.",
+      "ai": false
+    },
+    {
+      "year": 2004,
+      "date": "After Common Era (CE)",
+      "title": "Reconciliation with Germany",
+      "summary": "In 2021, German and Namibian diplomats signed an agreement to acknowledge historical injustices.",
+      "ai": true
+    },
+    {
+      "year": 2021,
+      "date": "After Common Era (CE)",
+      "title": "South West Africa becoming Namibia",
+      "summary": "Since gaining independence, North-West Province of South Africa officially became the province of Namibia in terms of international affairs and diplomatic relations.",
+      "ai": false
+    }
+  ],
+  "edges": [
+    {
+      "from": "Namibia",
+      "to": "German colonization in Southern Africa",
+      "rel": "Colonial rule",
+      "ai": false
+    },
+    {
+      "from": "Namibia",
+      "to": "Herero-Nama War",
+      "rel": "Conflict with indigenous peoples",
+      "ai": false
+    },
+    {
+      "from": "Namibia",
+      "to": "United Nations intervention in Namibia",
+      "rel": "Political change process",
+      "ai": true
+    },
+    {
+      "from": "Namibia",
+      "to": "Herero genocide",
+      "rel": "Genocide aftermath and reconciliation",
+      "ai": false
+    },
+    {
+      "from": "Namibia-PostIndependence",
+      "to": "SWAPO party establishment",
+      "rel": "Main political party formation",
+      "ai":

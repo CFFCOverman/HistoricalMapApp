@@ -1,0 +1,1 @@
+[VIZ]{ "viz":[{"op":"mark","target":"Li Zicheng","color":"maroon","size":0.5,"note":"1606-1645"},{"op":"link","from":"明代晚期","to":"李自成","color":"grey"},{"op":"flyto","target":"Li Zicheng"}]}

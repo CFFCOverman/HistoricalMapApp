@@ -1,0 +1,99 @@
+{
+  "essence": "Donald Trump implemented a series of tariffs on imported goods that reached record highs in his second term, leading to trade disputes with China and other countries.",
+  "timeline": [
+    {
+      "year": -476,
+      "date": "BC",
+      "title": "Ancient Trade",
+      "summary": "Before the modern era of tariffs and international trade laws, various nations engaged in trading activities across continents. The complexity of global interactions during this period would set the foundation for later tariff policies.",
+      "ai": false
+    },
+    {
+      "year": 1694,
+      "date": "AD",
+      "title": "Sugar Act",
+      "summary": "The Sugar Act was passed in 1694 by King William III and Queen Anne of England, marking the earliest known instance of a sugar duty imposed on imports.",
+      "ai": false
+    },
+    {
+      "year": 1765,
+      "date": "AD",
+      "title": "Stamp Act",
+      "summary": "The Stamp Act of 1765 imposed taxes on paper products, including printed maps and books in America. This act heightened tensions leading to the American Revolution.",
+      "ai": false
+    },
+    {
+      "year": 1863,
+      "date": "AD",
+      "title": "Tariff of 1861",
+      "summary": "This tariff, imposed during the Civil War, resulted in increased protectionist attitudes among Union states and contributed to a growing sectional divide.",
+      "ai": false
+    },
+    {
+      "year": 1862,
+      "date": "AD",
+      "title": "Homestead Act of 1862",
+      "summary": "While not explicitly a tariff, this act increased wheat imports by providing subsidies for agricultural exports in the United States.",
+      "ai": false
+    },
+    {
+      "year": 1930,
+      "date": "AD",
+      "title": "Smoot–Hawley Tariff Act of 1930",
+      "summary": "This tariff, passed during the Great Depression by President Herbert Hoover, significantly raised rates to protect American farmers and industries at a time when international trade was already contracting.",
+      "ai": false
+    },
+    {
+      "year": -476,
+      "date": "CE",
+      "title": "The Norman Conquest of England",
+      "summary": "A decisive event leading to the development of mercantilism, which emphasized state control over commerce and encouraged protectionist policies.",
+      "ai": false
+    },
+    {
+      "year": 1823,
+      "date": "AD",
+      "title": "The Monroe Doctrine",
+      "summary": "This statement declared a U.S. policy stance against European colonialism expansion in the Americas, contributing to more isolationist and protectionist foreign relations.",
+      "ai": false
+    },
+    {
+      "year": 1920,
+      "date": "AD",
+      "title": "The Fordney-McCumber Tariff Act of 1922",
+      "summary": "This act imposed the highest tariff levels on manufacturing imports, reflecting a protectionist backlash to the Great Depression.",
+      "ai": false
+    },
+    {
+      "year": 1962,
+      "date": "AD",
+      "title": "Trade Expansion Act of 1962",
+      "summary": "The law codified Section 232, which later allowed Trump to impose high tariffs under the guise of national security.",
+      "ai": false
+    },
+    {
+      "year": 1789,
+      "date": "AD",
+      "title": "U.S Constitution Signing",
+      "summary": "The Constitution grants congressional authority over taxes, including tariffs, while allowing the President legislative powers under emergencies like national security.",
+      "ai": false
+    },
+    {
+      "year": 1784,
+      "date": "AD",
+      "title": "First US Tariff Act (Tariff of 1789)",
+      "summary": "Passed in June 1789, this tariff act established the United States' first tariff system to generate revenue and regulate international trade. It protected U.S.-made goods from foreign competition.",
+      "ai": false
+    },
+    {
+      "year": -476,
+      "date": "AD",
+      "title": "The American Revolution",
+      "summary": "This conflict led to the formation of a United States intent on controlling its own trade and defense, setting the stage for protectionist policies against European nations.",
+      "ai": false
+    }
+  ],
+  "edges": [
+    {
+      "from": "trump trade war",
+      "to

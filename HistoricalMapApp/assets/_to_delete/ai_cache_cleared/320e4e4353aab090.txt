@@ -1,0 +1,90 @@
+{
+  "essence": "The significant economic conflict between China and the United States, initiated by US President Donald Trump's imposition of tariffs in January 2018 to pressure China on trade practices and intellectual property.",
+  "timeline": [
+    {
+      "year": 2017,
+      "date": "January 2017",
+      "title": "Imbalanced Trade",
+      "summary": "The US-China bilateral trade deficit stands at $375.6 billion, driven by high saving rates in China and structural differences between their economic systems.",
+      "ai": false
+    },
+    {
+      "year": 2018,
+      "date": "January 2018",
+      "title": "Tariffs Imposed",
+      "summary": "US President Donald Trump initiates tariffs on Chinese goods as part of an ongoing trade conflict.",
+      "ai": true
+    },
+    {
+      "year": 2020,
+      "date": "January 2020",
+      "title": "Phase One Agreement",
+      "summary": "The US and China reach a phase-one agreement aimed at reducing the US-CHina trade deficit.",
+      "ai": true
+    },
+    {
+      "year": 2024,
+      "date": "August 2024",
+      "title": "Increased Tariffs and Countermeasures",
+      "summary": "The Biden administration extends existing tariffs and imposes new ones on Chinese goods, responding to earlier US tariffs.",
+      "ai": true
+    },
+    {
+      "year": 2025,
+      "date": "June 2025",
+      "title": "Escalation of Conflict",
+      "summary": "Both countries impose retaliatory tariffs, leading to losses in global trade with significant market impacts.",
+      "ai": true
+    }
+  ],
+  "edges": [
+    {
+      "from": "China–United States trade war",
+      "to": "US–China Relations Act of 2000",
+      "rel": "Influenced By Historical Context",
+      "ai": false
+    },
+    {
+      "from": "China–United States trade war",
+      "to": "US government criticism of Chinese economic policies",
+      "rel": "Subject to US Government Criticism",
+      "ai": true
+    },
+    {
+      "from": "China–United States trade war",
+      "to": "US manufacturing job losses",
+      "rel": "Consequences for US Manufacturing Industry",
+      "ai": false
+    },
+    {
+      "from": "Phase One Agreement",
+      "to": "US–China Economic and Political Relationship Summit (2021)",
+      "rel": "Outcome of Negotiations",
+      "ai": true
+    },
+    {
+      "from": "Phase One Agreement",
+      "to": "US economic analysis of the agreement's impact on China's economy",
+      "rel": "Economic Analysis and Expected Outcomes",
+      "ai": false
+    },
+    {
+      "from": "China–United States trade war",
+      "to": "US President Donald Trump campaign promises for tariffs",
+      "rel": "Catalyst for Economic Policies",
+      "ai": true
+    },
+    {
+      "from": "China–United States trade war",
+      "to": "2019 economic impact assessment of the trade war's consequences",
+      "rel": "Current Assessment of Trade War Impact",
+      "ai": false
+    },
+    {
+      "from": "Phase One Agreement",
+      "to": "US–China Economic and Political Relationship Summit (2021)",
+      "rel": "Negotiations to Resolve Future Conflicts",
+      "ai": true
+    }
+  ]
+}

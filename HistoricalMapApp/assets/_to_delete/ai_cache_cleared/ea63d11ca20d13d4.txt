@@ -1,0 +1,2 @@
+[[VIZ]["op":"mark","target":"威斯康辛州", "color":"teal","size":0.3,"note":"选区"},{"op":"link","from":"威斯康辛州", "to":"2025 Wisconsin Supreme Court election","color":"gold"}]
+2025年威斯康辛州最高法院选举将与州内其它地方选举同期进行。

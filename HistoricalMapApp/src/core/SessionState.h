@@ -50,6 +50,9 @@ namespace HistoricalMap {
 		// wants every searched result written to the ingest layer keeps that
 		// behaviour across runs without re-ticking it.
 		bool SearchAutoSave = false;
+
+		// M159: console toggle key (Hazel keycode; 96 = backtick GraveAccent).
+		int  ConsoleHotkey = 96;
 	};
 
 	// Returns true on success. Missing file is treated as "no saved session"

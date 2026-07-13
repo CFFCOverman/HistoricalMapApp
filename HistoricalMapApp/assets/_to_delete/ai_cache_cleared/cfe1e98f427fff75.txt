@@ -1,0 +1,21 @@
+{
+  "essence": "South Sudan is a landlocked East African country that became independent from Sudan on July 9, 2011, following widespread support for its independence referendum and subsequent negotiations.",
+  "timeline": [
+    {"year": -456, "date": "BCE", "title": "Ancient Emergence", "summary": "Arab traders first called the region Sudan (Land of Darkness), with Nilotic peoples entering South Sudan prior to the tenth century.", "ai": false},
+    {"year": 1800, "date": "CE", "title": "Muhammad Ali's Occupation", "summary": "Egypt occupied Sudan under Muhammad Ali Dynasty starting in the early 19th century and governed as an Anglo-Egyptian condominium from 1899 to 1956.", "ai": false},
+    {"year": -476, "date": "BCE", "title": "Sudanese Civil Wars Begin", "summary": "The First Sudanese Civil War began in the 16th century and ended with the formation of Southern Sudan Autonomous Region in 1972.", "ai": false},
+    {"year": -34, "date": "BCE", "title": "Zande Migration and Establishment", "summary": "The Zande entered South Sudan in the 16th century and established their largest southern state of Equatoria Region in the region's geographical center from then until present.", "ai": false},
+    {"year": -0, "date": "CE", "title": "Anglo-Egyptian Condominium Ends", "summary": "Sudan gained independence from England and Egypt in 1956 with Khartoum as the capital city. The Anglo-Egyptian condominium ended in Sudan.", "ai": false},
+    {"year": 1972, "date": "CE", "title": "Autonomous Region Formation", "summary": "The Southern Sudan Autonomous Region was formed from a peace agreement that lasted until it was abolished by the government of North Sudan in 1983.", "ai": false},
+    {"year": -504, "date": "BCE", "title": "First Civil War Ending", "summary": "The First Civil War concluded with a peace agreement signed in 1972. However, another civil war broke out in 1983.", "ai": false},
+    {"year": -26, "date": "BCE", "title": "Mahdist Revolt and Ottoman Egypt's Effort to Control Region", "summary": "'The Mahdist Revolution' of the early nineteenth century destabilized Sudan, which remained a province under Egyptian rule until its abolishment in 1889 by Ottoman-Egyptian relations.", "ai": false},
+    {"year": -36, "date": "BCE", "title": "Zande Expansion and Independence Protection", "summary": "The Zande kingdom expanded to safeguard their independence from neighbors. Their most famous king, Gbudwe, protected them by expanding the influence of his region.", "ai": false},
+    {"year": 1872, "date": "CE", "title": "British Policies and Muslim Spread Containment", "summary": "The Closed District Ordinance (CDO)-in-1922 allowed Christian missionaries to spread in Sudan. The CDO was against the Islamic establishment in the southern region during British rule.", "ai": false},
+    {"year": 1956, "date": "CE", "title": "Sudan Independence", "summary": "A referendum on whether or not Sudan should be independent came about after a decade of fighting. The war was followed by peace. South Sudan voted in favor of its independence.", "ai": true}
+  ],
+  "edges": [
+    {"from": "South Sudan", "to": "Anglo-Egyptian Condominium of Sudan", "rel": "Colonial Administration Succession", "ai": false},
+    {"from": "Anglo-Egyptian Condominium of Sudan", "to": "First Civil War (Sudan)", "rel": "Civil War Precedent", "ai": true},
+    {"from": "South Sudan", "to": "Autonomous Government of Southern Sudan", "rel": "Political Succession After First Independence Attempt", "ai": false},
+    {"from": "Second Civil War (Sudan)", "to": "Comprehensive Peace Agreement (CPA) - South Sudan", "rel": "Negotiated Peace Ending of 2nd Rebellion", "ai": true},
+    {"from": "Comprehensive Peace Agreement (CPA) - South Sudan", "to": "South Sudanese Civil War (Post-CPA)", "rel": "Rebellion and Post-War Conflict After CPA

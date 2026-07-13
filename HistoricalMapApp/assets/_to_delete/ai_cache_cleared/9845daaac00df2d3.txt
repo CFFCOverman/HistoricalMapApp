@@ -1,0 +1,4 @@
+苏丹自1920年以来一直是非洲东北部的一个国家。它与中非共和国、乍得、利比亚、埃及和埃塞俄比亚等国接壤，位于红海沿岸。它还与南苏丹相邻。
+
+[[VIZ]{% 
+{"viz":[{"op":"mark","target":"Sudan","color":"gold"},{"op":"link","from":"Sudan","to":"Egypt"},{"op":"link","from":"Sudan","to":"Ethiopia"},{"op":"link","from":"Sudan","to":"Libya"},{"op":"link","from":"Sudan","to":"Chad"},{"op":"link","from":"Sudan","to":"Central African Republic"}],"target":"Sudan"}%}

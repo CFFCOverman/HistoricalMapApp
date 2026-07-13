@@ -19,6 +19,9 @@
 #include <fstream>
 #include <set>
 #include <sstream>
+#include <cstdio>
+
+#include "EventDatabase.h"
 
 namespace HistoricalMap {
 
@@ -132,36 +135,15 @@ namespace HistoricalMap {
 
 	// ------------------------------------------------------------------ Load
 
-	int SearchIngest::LoadAll(CityDatabase& cities, EventDatabase& events, PersonDatabase& people)
+	void SearchIngest::ParseAll(CityDatabase& outCities, EventDatabase& outEvents,
+	                            PersonDatabase& outPeople)
 	{
-		int total = 0;
-
 		if (std::filesystem::exists(CitiesPath()))
-		{
-			CityDatabase tmp;
-			if (CityLoader::LoadGeoJsonFile(CitiesPath(), tmp))
-			{
-				// CityDatabase::Add already skips names that exist — curated wins.
-				const size_t before = cities.All().size();
-				cities.Add(tmp.All());
-				total += (int)(cities.All().size() - before);
-			}
-		}
+			CityLoader::LoadGeoJsonFile(CitiesPath(), outCities);
 		if (std::filesystem::exists(EventsPath()))
-		{
-			EventDatabase tmp;
-			if (EventLoader::LoadGeoJsonFile(EventsPath(), tmp))
-				total += events.Append(tmp.All());
-		}
+			EventLoader::LoadGeoJsonFile(EventsPath(), outEvents);
 		if (std::filesystem::exists(PersonsPath()))
-		{
-			PersonDatabase tmp;
-			if (PersonLoader::LoadGeoJsonFile(PersonsPath(), tmp))
-				total += people.Append(tmp.All());
-		}
-
-		if (total > 0) HZ_INFO("SearchIngest: merged {} ingested record(s).", total);
-		return total;
+			PersonLoader::LoadGeoJsonFile(PersonsPath(), outPeople);
 	}
 
 	// ------------------------------------------------- per-record edit surface
@@ -334,6 +316,43 @@ namespace HistoricalMap {
 		});
 		if (ok) HZ_INFO("SearchIngest: '{}' {}.", name, locked ? "locked" : "unlocked");
 		return ok;
+	}
+
+	// ------------------------------------------------------------- append (M158)
+
+	bool SearchIngest::AppendEvent(const HistoricalEvent& e)
+	{
+		if (e.Name.empty()) return false;
+
+		const char* path = EventsPath();
+		const std::string inner = FeaturesInner(ReadFile(path));
+		if (ExistingNames(inner).count(e.Name)) return false;   // idempotent by name
+
+		// Abstract milestones carry no coordinates; write (0,0) + a "nogeo" flag so
+		// the loader marks HasCoords=false (no stray pin) instead of skipping them.
+		const bool nogeo = !e.HasCoords;
+		char coords[64];
+		std::snprintf(coords, sizeof(coords), "[%.5f,%.5f]",
+			nogeo ? 0.0f : e.Location.Longitude,
+			nogeo ? 0.0f : e.Location.Latitude);
+
+		std::string f = "{\"type\":\"Feature\",\"geometry\":{\"type\":\"Point\",\"coordinates\":";
+		f += coords;
+		f += "},\"properties\":{";
+		f += "\"name\":\""        + JsonEsc(e.Name) + "\",";
+		f += "\"description\":\"" + JsonEsc(e.Description) + "\",";
+		f += "\"civ\":\""         + JsonEsc(e.CivName) + "\",";
+		f += "\"kind\":\""        + JsonEsc(e.Kind.empty() ? std::string("event") : e.Kind) + "\",";
+		f += "\"year\":"           + std::to_string(e.Year) + ",";
+		f += "\"ingest\":true,\"verified\":false,";
+		f += "\"source\":\""      + JsonEsc(e.Prov.Source.empty() ? std::string("wikipedia") : e.Prov.Source) + "\",";
+		f += "\"sourceUrl\":\""   + JsonEsc(e.Prov.SourceUrl) + "\",";
+		f += "\"owner\":\"\",\"locked\":false";
+		if (nogeo) f += ",\"nogeo\":true";
+		f += "}}";
+
+		const std::string features = inner.empty() ? f : (inner + "," + f);
+		return WriteAtomic(path, "{\"type\":\"FeatureCollection\",\"features\":[" + features + "]}");
 	}
 
 	int SearchIngest::Count()

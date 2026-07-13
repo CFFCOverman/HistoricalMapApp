@@ -81,6 +81,7 @@ namespace HistoricalMap {
 				try { e.Current = props["current"].as<bool>(); } catch (...) {}
 			e.Location.Longitude = coords[0].as<float>();
 			e.Location.Latitude  = coords[1].as<float>();
+			e.HasCoords = !PropBool(props, "nogeo", false);   // M158: no-geo round-trip
 			if (e.Name.empty()) continue;
 			events.push_back(std::move(e));
 		}

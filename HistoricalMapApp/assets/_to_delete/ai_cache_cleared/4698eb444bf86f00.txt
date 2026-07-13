@@ -1,0 +1,7 @@
+两者都在不同历史背景下发生重大转变。清代与中原军阀时期分别是大清帝国末期和中国内战时期的两种状况。与此同时，在另一个遥远的地方，牛顿在英国发表了他的《自然哲学的数学原理》，标志着科学革命的重要时刻，这一文献确立了一套全新的物理学法则。
+
+[VIZ]{%22viz%22:%5B%7B%22op%22:%22mark%22,%22target%22:%22牛顿发表《原理》-1687%E2%80%A6%E4%B8%9C%E4%B8%AD%E6%9C%8D%E5%B0%8F%E5%AF%86%E5%BA%A6%E6%96%B0%E8%AE%8B%E7%AC%A6%E5%AD%90-%E8%BD%A8%E5%85%B1%E4%BC%A0%E7%AB%9F%E6%B0%B4%E8%AF%BB%E4%BA%BA%E5%BC%8F&color:red&size:0.5&note:%22%E5%B8%B3%E6%B7%B7%E6%9C%AC%E4%B8%96%E6%9B%B4%E6%A1%A3%EF%BC%88%E9%AB%98%E5%AF%B9-%E6%AD%A2%E6%8A%A5%E4%B8%8D%E7%BB%A1%E5%BA%94%E7%A8%8B%EF%BC%89%20-%E6%9C%AA%E6%83%85%E5%B0%8F%E7%BD%91%E5%AD%A6%E8%AF%81%E5%AE%A4%E4%B8%8D%E4%B8%80%E5%8D%9E%E7%BB%82%E6%8A%A5%E4%BC%9A%E6%B2%BF-%22%7D,%7B%22op%22:%22link%22,%22from%22:%22牛顿发表《原理》-1687%E2%80%A6%E4%B8%9C%E4%B8%AD%E6%9C%8D%E5%B0%8F%E5%AF%86%E5%BA%A6%E6%96%B0%E8%AE%8B%E7%AC%A6%E5%AD%90-%E8%BD%A8%E5%85%B1%E4%BC%A0%E7%AB%9F%E6%B0%B4%E8%AF%BB%E4%BA%BA%E5%BC%8F&to:%22Other Events...&color:white%22,,%7B%22op%22:%22flyto%22,%22target%22:%22牛顿发表《原理》-1687%E2%80%A6%E4%B8%9C%E4%B8%AD%E6%9C%8D%E5%B0%8F%E5%AF%86%E5%BA%A6%E6%96%B0%E8%AE%8B%E7%AC%A6%E5%AD%90-%E8%BD%A8%E5%85%B1%E4%BC%A0%E7%AB%9F%E6%B0%B4%E8%AF%BB%E4%BA%BA%E5%BC%8F&color:yellow%22,%7D
+
+在清代与中原军阀时期，这两个历史阶段分别有着显著的政治和军事影响。而在1687年英国发生的牛顿事件则代表了早期科学革命的一个重要里程碑。
+
+[VIZ]{%22viz%22:%5B%7B%22op%22:%22mark%22,%22target%22:%22牛顿发表《原理》-1687%E2%80%A6%E4%B8%9C%E4%B8%AD%E6%9C%8D%E5%B0%8F%E5%AF%86%E5%BA%A6%E6%96%B0%E8%AE%8B%E7%AC%A6%E5%AD%90-%E8%BD%A8%E5%85%B1%E4%BC%A0%E7%AB%9F%E6%B

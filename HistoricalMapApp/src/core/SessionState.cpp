@@ -56,6 +56,7 @@ namespace HistoricalMap {
 		out.AutoEnrich      = asBool(root["autoEnrich"], out.AutoEnrich);
 		out.DisplayMode     = asInt(root["displayMode"], out.DisplayMode);
 		out.SearchAutoSave  = asBool(root["searchAutoSave"], out.SearchAutoSave);
+		out.ConsoleHotkey   = asInt(root["consoleHotkey"], out.ConsoleHotkey);
 		return true;
 	}
 
@@ -78,6 +79,7 @@ namespace HistoricalMap {
 		e << YAML::Key << "autoEnrich"   << YAML::Value << in.AutoEnrich;
 		e << YAML::Key << "displayMode"  << YAML::Value << in.DisplayMode;
 		e << YAML::Key << "searchAutoSave" << YAML::Value << in.SearchAutoSave;
+		e << YAML::Key << "consoleHotkey" << YAML::Value << in.ConsoleHotkey;
 		e << YAML::EndMap;
 
 		std::ofstream out(path);

@@ -1,0 +1,6 @@
+[[VIZ>{"op":"mark","target":"Oman","color":"brown|grey","size":0.7,"note":"Arabian Peninsula country"}]
+[[VIZ>{"op":"link","from":"Battle of Romani","to":"1916 CE","color":"turquoise"}
+[[VIZ>{"op":"mark","target":"Romani","color":"indigo|green","size":1.0,"note":"Ground attack location"}
+[[VIZ>{"op":"year","value":1916}]
+
+The Battle of Romani, which occurred in 1916 during the First World War, took place at Romani, a ground attack location. Meanwhile, Oman, an entity located on the southeastern Arabian Peninsula in West Asia, spans from 1530 to 2025 CE.

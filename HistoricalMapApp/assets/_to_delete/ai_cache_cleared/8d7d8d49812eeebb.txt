@@ -1,0 +1,100 @@
+{
+  "essence": "Egypt is a country spanning Africa and Asia, known for its rich history dating back thousands of years with influence across multiple continents through various empires and cultures.",
+  "timeline": [
+    {
+      "year": 6000,
+      "date": "Before Common Era",
+      "title": "Ancient Origins",
+      "summary": "Predynastic civilisation emerges in the Nile Valley, laying the groundwork for future Egyptian culture and power.",
+      "ai": false
+    },
+    {
+      "year": 3150,
+      "date": "Third Millennium BCE",
+      "title": "Early Dynasties",
+      "summary": "Egypt becomes united under pharaoh Narmer, forming a common state with Upper Egypt (Ta-Mehew) and Lower Egypt (Taweret), marking what would eventually become the First Dynasty of Egypt.",
+      "ai": false
+    },
+    {
+      "year": 2920,
+      "date": "Second Millennium BCE",
+      "title": "Unification Completed",
+      "summary": "The country becomes centralized and known as Kemet (Culte), with further unifications and consolidation of Egyptian society under a single leader.",
+      "ai": false
+    },
+    {
+      "year": 639,
+      "date": "Sixth Century CE",
+      "title": "Foreign Rule Begins",
+      "summary": "Egypt falls under foreign control, initially by the Ayyubid ruler Saladin in the 12th century and later under Ottoman rule until its declaration as an autonomous country.",
+      "ai": true
+    },
+    {
+      "year": 525,
+      "date": "Fifth Century BCE",
+      "title": "Persian Occupation",
+      "summary": "Egypt was conquered by the Persian Empire led by Cambyses II, ending nearly six centuries of Ancient Egyptian rule.",
+      "ai": true
+    },
+    {
+      "year": 390,
+      "date": "Fourth Century CE",
+      "title": "Roman Rule",
+      "summary": "Roman Emperor Augustus conquered Egypt in 30 BCE and governed the province as a satrapy, consolidating its status within the Roman Empire.",
+      "ai": true
+    },
+    {
+      "year": 642,
+      "date": "Late Seventh Century CE",
+      "title": "Ottoman Expansion",
+      "summary": "Following centuries of Persian-Seljuk rule, Egypt came under Ottoman control with Saladin’s final defeat.",
+      "ai": true
+    },
+    {
+      "year": 1922,
+      "date": "Twentieth Century",
+      "title": "Modern Egypt Declaration",
+      "summary": "Egypt declares itself a republic after its revolution and establishes independence from the British Empire, although it remains part of an autonomous Khedivate under Ahmed Fakhry Ali.",
+      "ai": true
+    },
+    {
+      "year": 1958,
+      "date": "",
+      "title": "United Arab Republic",
+      "summary": "Egypt merged with Syria to form the United Arab Republic, a short-lived political union that eventually dissolved in 1961.",
+      "ai": true
+    },
+    {
+      "year": 2011,
+      "date": "",
+      "title": "Arab Spring",
+      "summary": "Pro-democracy protests ignite led by the Egyptian Revolution of 2011, resulting in Hosni Mubarak's overthrow and establishing a new democratic government.",
+      "ai": true
+    },
+    {
+      "year": 1517,
+      "date": "",
+      "title": "Ottoman Rule",
+      "summary": "Egypt becomes part of the Sultanate of Egypt within the Ottoman Empire, a geopolitical entity created by the local ruler Muhammad Ali in the early 19th century.",
+      "ai": true
+    },
+    {
+      "year": 1867,
+      "date": "",
+      "title": "Autonomous Khedivate",
+      "summary": "Muhammad Ali's successor, Isma'il Pasha, establishes an autonomous khedivate with the title of Khedive; this status lasts until 1914 when Egypt declares itself a dominion of Great Britain.",
+      "ai": true
+    },
+    {
+      "year": 2014,
+      "date": "",
+      "title": "Abdel Fattah el-Sisi Elected",
+      "summary": "'El-Sisi is elected president amid post-revolution Egypt's transition to democracy, initially governed under a Muslim Brotherhood-aligned government before leading military rule.",
+      "ai": true
+    }
+  ],
+  "edges": [
+    {
+      "from": "Egypt",
+      "to": "Cairo",
+      "rel": "Capital City",

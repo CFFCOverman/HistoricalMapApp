@@ -148,10 +148,23 @@ namespace HistoricalMap {
 
 	// Aspect ratio matches equirectangular map (2:1). The controller will
 	// recompute as the window resizes via the orthographic camera's projection.
+	// M159: human-readable name for a key code (console hotkey UI).
+	static std::string ConsoleKeyName(int k)
+	{
+		if (k == Hazel::Key::Space)       return "Space";
+		if (k == Hazel::Key::GraveAccent) return "` (backtick)";
+		if (k >= Hazel::Key::A  && k <= Hazel::Key::Z)   return std::string(1, (char)('A' + (k - Hazel::Key::A)));
+		if (k >= Hazel::Key::D0 && k <= Hazel::Key::D9)  return std::string(1, (char)('0' + (k - Hazel::Key::D0)));
+		if (k >= Hazel::Key::F1 && k <= Hazel::Key::F12) return "F" + std::to_string(1 + (k - Hazel::Key::F1));
+		return "Key " + std::to_string(k);
+	}
+
 	HistoricalMapLayer::HistoricalMapLayer()
 		: Hazel::Layer("HistoricalMapLayer"),
 		  m_CameraController(2.0f / 1.0f, /*rotation=*/false)
-	{}
+	{
+		SetupConsoleCommands();
+	}
 
 	void HistoricalMapLayer::OnAttach()
 	{
@@ -202,6 +215,31 @@ namespace HistoricalMap {
 			}
 		}
 #endif
+
+		// Extend Latin coverage so Polish, Vietnamese and IPA pronunciation
+		// glyphs render instead of ImGui's "?" fallback. OpenSans (the base
+		// font) already carries them; we just request the codepoint ranges.
+		// Cross-platform, so it sits outside the Windows-only CJK merge above.
+		{
+			ImGuiIO& io = ImGui::GetIO();
+			static const ImWchar kLatinPlus[] = {
+				0x0020, 0x00FF,   // Basic Latin + Latin-1 Supplement
+				0x0100, 0x017F,   // Latin Extended-A (l-stroke, s-caron, ...)
+				0x0180, 0x024F,   // Latin Extended-B
+				0x0250, 0x02AF,   // IPA Extensions
+				0x02B0, 0x02FF,   // Spacing Modifier Letters (stress marks)
+				0x1E00, 0x1EFF,   // Latin Extended Additional (Vietnamese)
+				0,
+			};
+			ImFontConfig cfg;
+			cfg.MergeMode = true;
+			io.Fonts->AddFontFromFileTTF("assets/fonts/opensans/OpenSans-Regular.ttf",
+				18.0f, &cfg, kLatinPlus);
+		}
+
+		// Soundtrack (M43): create the player and scan assets/music once.
+		m_Music = MusicPlayer::Create();
+		m_Music->ScanFolder(kMusicFolder);
 	}
 
 	void HistoricalMapLayer::LazyInit()
@@ -534,8 +572,7 @@ namespace HistoricalMap {
 		// without ever touching the curated datasets. Loaded LAST so curated
 		// records always win a name collision.
 		m_IngestCount = SearchIngest::Count();
-		if (m_IngestCount > 0)
-			SearchIngest::LoadAll(m_Cities, m_Events, m_People);
+		BeginIngestAsync();   // M161: parse the ingest layer off the main thread
 
 		// Frame the entire world. World quad spans 360x180; with a 2:1 aspect
 		// controller, a zoom of 90 (= half-height in world units) shows
@@ -559,6 +596,7 @@ namespace HistoricalMap {
 			m_Loop       = saved.Loop;
 			m_PlaySpeed  = saved.PlaySpeed;
 			m_ShowOverlays = saved.ShowOverlays;
+			m_ConsoleHotkey = saved.ConsoleHotkey;
 			m_CameraController.SetZoomLevel(saved.CameraZoom);
 			// (Camera X/Y restored via OrthographicCamera::SetPosition isn't
 			// directly exposed by all Hazel versions; the controller's
@@ -612,6 +650,7 @@ namespace HistoricalMap {
 		s.AnchorWindows   = m_AnchorWindows;
 		s.AutoEnrich      = m_AutoEnrich;
 		s.DisplayMode     = m_DisplayMode;
+		s.ConsoleHotkey   = m_ConsoleHotkey;
 		SaveSession(kSessionPath, s);
 
 		// Bump the token so any worker that hasn't dispatched its main-thread
@@ -620,7 +659,6 @@ namespace HistoricalMap {
 		// Hazel's layer-stack lifecycle (OnDetach called only at app
 		// shutdown, after the main-thread queue is drained) makes this safe
 		// in practice.
-		CancelFetch();
 
 		m_NotesStore.Save(kNotesPath);
 		// Abort any in-flight HTTP and join the download threads cleanly. The
@@ -641,6 +679,8 @@ namespace HistoricalMap {
 		// M155: reap the async parse threads.
 		if (m_RegionWorldThread.joinable()) m_RegionWorldThread.join();
 		if (m_EnrichCacheThread.joinable()) m_EnrichCacheThread.join();
+		if (m_IngestThread.joinable()) m_IngestThread.join();
+		if (m_Music) m_Music->Stop();   // M43: stop MCI playback on shutdown
 	}
 
 	void HistoricalMapLayer::OnUpdate(Hazel::Timestep ts)
@@ -682,6 +722,8 @@ namespace HistoricalMap {
 		BeginRegionWorldAsync(); // M155: kick off the world-layer parse (once)
 		PumpRegionWorld();       // M155: merge the async-parsed world layer
 		PumpEnrichmentCache();   // M155: apply the async-parsed enrichment cache
+		PumpIngest();            // M161: merge the async-parsed ingest layer
+		if (m_Music) m_Music->Update();   // M43: auto-advance at end of track
 
 
 		// Globe input: right-drag = orbit, wheel = zoom, idle = drift.
@@ -1197,6 +1239,13 @@ namespace HistoricalMap {
 				ImGui::Separator();
 				if (ImGui::Button(T("Settings"), ImVec2(-1.0f, 0.0f)))
 					m_MenuPage = MenuPage::Settings;
+				if (ImGui::Button(T("Soundtrack"), ImVec2(-1.0f, 0.0f)))
+					m_MenuPage = MenuPage::Soundtrack;
+				if (ImGui::Button(T("Console"), ImVec2(-1.0f, 0.0f)))
+				{
+					m_Console.SetVisible(true);
+					m_ShowGameMenu = false;
+				}
 				if (ImGui::Button(T("Credits"), ImVec2(-1.0f, 0.0f)))
 				{
 					m_ShowCredits   = true;
@@ -1262,6 +1311,17 @@ namespace HistoricalMap {
 				ImGui::Separator();
 				ImGui::Checkbox(T("Anchor windows"), &m_AnchorWindows);
 				ImGui::TextDisabled("%s", T("Windows dock to fixed positions on screen."));
+
+				ImGui::Separator();
+				ImGui::TextUnformatted(T("Console hotkey"));
+				{
+					std::string label = m_ConsoleRebinding
+						? std::string(T("Press any key...  (Esc cancels)"))
+						: ConsoleKeyName(m_ConsoleHotkey);
+					if (ImGui::Button(label.c_str(), ImVec2(-1.0f, 0.0f)))
+						m_ConsoleRebinding = true;
+				}
+				ImGui::TextDisabled("%s", T("Click, then press a key to rebind the console toggle."));
 			}
 			else if (m_MenuPage == MenuPage::SettingsData)
 			{
@@ -1426,6 +1486,67 @@ namespace HistoricalMap {
 				else
 					ImGui::TextDisabled("%s", T("Set an API key first."));
 			}
+			else if (m_MenuPage == MenuPage::Soundtrack)
+			{
+				if (ImGui::Button(T("<- Back"), ImVec2(-1.0f, 0.0f)))
+					m_MenuPage = MenuPage::Root;
+				ImGui::Separator();
+				ImGui::TextDisabled("%s", T("Soundtrack"));
+				if (m_Music)
+				{
+					const auto& tracks = m_Music->Tracks();
+					if (tracks.empty())
+					{
+						ImGui::TextDisabled("%s", T("Put .mp3 / .wav files into assets/music"));
+						if (ImGui::SmallButton(T("Rescan")))
+							m_Music->ScanFolder(kMusicFolder);
+					}
+					else
+					{
+						const int cur = m_Music->CurrentTrack();
+						if (cur >= 0)
+							ImGui::TextWrapped("%s %s", m_Music->IsPlaying() ? ">" : "||",
+								tracks[cur].Name.c_str());
+						else
+							ImGui::TextDisabled("%s", T("(nothing playing)"));
+
+						if (ImGui::SmallButton("|<##mus")) m_Music->Prev();
+						ImGui::SameLine();
+						if (ImGui::SmallButton(m_Music->IsPlaying() ? T("Pause##mus") : T("Play##mus")))
+							m_Music->TogglePause();
+						ImGui::SameLine();
+						if (ImGui::SmallButton(">|##mus")) m_Music->Next();
+						ImGui::SameLine();
+						if (ImGui::SmallButton(T("Stop##mus"))) m_Music->Stop();
+
+						float vol = m_Music->GetVolume();
+						ImGui::PushItemWidth(-1.0f);
+						if (ImGui::SliderFloat("##vol", &vol, 0.0f, 1.0f, "%.2f"))
+							m_Music->SetVolume(vol);
+						ImGui::PopItemWidth();
+
+						bool autoNext = m_Music->GetAutoNext();
+						if (ImGui::Checkbox(T("Auto-next"), &autoNext))
+							m_Music->SetAutoNext(autoNext);
+
+						if (tracks.size() > 1 &&
+						    ImGui::BeginChild("##tracklist", ImVec2(0.0f, 90.0f), true))
+						{
+							for (int i = 0; i < (int)tracks.size(); ++i)
+							{
+								char lbl[192];
+								std::snprintf(lbl, sizeof(lbl), "%s##trk%d", tracks[i].Name.c_str(), i);
+								if (ImGui::Selectable(lbl, i == cur))
+									m_Music->Play(i);
+							}
+							ImGui::EndChild();
+						}
+						else if (tracks.size() > 1)
+							ImGui::EndChild();
+					}
+					ImGui::Checkbox(T("Show music bar"), &m_ShowMusicBar);
+				}
+			}
 
 			ImGui::End();
 		}
@@ -1450,6 +1571,44 @@ namespace HistoricalMap {
 			}
 			ImGui::End();
 		}
+
+		// ============================================================
+		//  Music bar (M46/M60) - compact player, bottom-left corner.
+		// ============================================================
+		if (m_ShowMusicBar && m_Music && !m_Music->Tracks().empty())
+		{
+			const ImGuiViewport* vp = ImGui::GetMainViewport();
+			ImGui::SetNextWindowPos(
+				ImVec2(vp->Pos.x + 12.0f, vp->Pos.y + vp->Size.y - 12.0f),
+				ImGuiCond_Always, ImVec2(0.0f, 1.0f));
+			ImGui::SetNextWindowBgAlpha(0.55f);
+			const ImGuiWindowFlags flags =
+				ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+				ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
+				ImGuiWindowFlags_NoNav | ImGuiWindowFlags_AlwaysAutoResize;
+			if (ImGui::Begin("##musicbar", nullptr, flags))
+			{
+				const auto& tracks = m_Music->Tracks();
+				const int cur = m_Music->CurrentTrack();
+				if (ImGui::SmallButton("|<##mb")) m_Music->Prev();
+				ImGui::SameLine();
+				if (ImGui::SmallButton(m_Music->IsPlaying() ? "||##mb" : ">##mb"))
+					m_Music->TogglePause();
+				ImGui::SameLine();
+				if (ImGui::SmallButton(">|##mb")) m_Music->Next();
+				ImGui::SameLine();
+				ImGui::TextDisabled("%s",
+					cur >= 0 ? tracks[cur].Name.c_str() : T("(nothing playing)"));
+				ImGui::SameLine();
+				float vol = m_Music->GetVolume();
+				ImGui::PushItemWidth(90.0f);
+				if (ImGui::SliderFloat("##mbvol", &vol, 0.0f, 1.0f, ""))
+					m_Music->SetVolume(vol);
+				ImGui::PopItemWidth();
+			}
+			ImGui::End();
+		}
+
 
 		// ============================================================
 		//  Credits roll (M46) — WoW-style auto-scrolling credits.
@@ -1689,7 +1848,6 @@ namespace HistoricalMap {
 						{
 							NavigateTo(c, m_Year);
 							(void)s;
-							CancelFetch();
 						}
 					}
 				}
@@ -1716,7 +1874,6 @@ namespace HistoricalMap {
 						m_Selected.reset();
 						selCiv  = nullptr;   // M105: the LookupResult they pointed
 						selSnap = nullptr;   // into died with m_Selected — don't dangle
-						CancelFetch();
 					}
 					if (selCiv && !selSnap)
 						ImGui::TextDisabled(T("(not present at year %d)"), m_Year);
@@ -1823,7 +1980,6 @@ namespace HistoricalMap {
 					{
 						m_Selected.reset();
 						selCiv = nullptr;   // the LookupResult it pointed into is gone
-						CancelFetch();
 					}
 				}
 
@@ -1943,7 +2099,6 @@ namespace HistoricalMap {
 					{
 						m_Selected.reset();
 						selCiv = nullptr;   // the LookupResult it pointed into is gone
-						CancelFetch();
 					}
 				}
 
@@ -2099,12 +2254,9 @@ namespace HistoricalMap {
 				}
 				else
 				{
-				// Community world-layer polity (M66): no curated summary yet, so
-				// fetch the Wikipedia summary once on selection. The result is
-				// shown in the "Wikipedia summary" section below.
-				ImGui::TextDisabled("%s", T("Community borders (historical-basemaps)"));
-					if (m_FetchState == FetchState::Idle)
-						StartFetch(civ);
+					// Community world-layer polity (M66): no curated summary. The
+					// Wikipedia body below (DrawWikiBody) fetches and shows the article.
+					ImGui::TextDisabled("%s", T("Community borders (historical-basemaps)"));
 				}
 			}
 			// M85: present-day country facts. If the selected polity's name
@@ -2128,6 +2280,13 @@ namespace HistoricalMap {
 			{
 				const auto& bb = snap.BBox;
 				OpenUrl(GoogleMapsUrl((bb.MinLat + bb.MaxLat) * 0.5f,
+				                      (bb.MinLon + bb.MaxLon) * 0.5f));
+			}
+			ImGui::SameLine();
+			if (ImGui::SmallButton(T("Street View##civ")))
+			{
+				const auto& bb = snap.BBox;
+				OpenUrl(StreetViewUrl((bb.MinLat + bb.MaxLat) * 0.5f,
 				                      (bb.MinLon + bb.MaxLon) * 0.5f));
 			}
 			DrawDeepAnswerInline(civ.Name);
@@ -2221,31 +2380,8 @@ namespace HistoricalMap {
 			}
 
 
-			ImGui::Separator();
-			// Live fetch button. (ImGui::BeginDisabled was added in 1.86; some
-			// Hazel checkouts ship an older ImGui, so just hide the button
-			// while a request is in flight.)
-
-			switch (m_FetchState)
-			{
-				case FetchState::Loading:
-					ImGui::TextDisabled(T("Loading..."));
-					break;
-				case FetchState::Loaded:
-					ImGui::Separator();
-					ImGui::TextWrapped(T("Wikipedia summary:"));
-					DrawLinkedText(m_FetchResult.Extract, "wikiext");
-					if (!m_FetchResult.PageUrl.empty())
-						ImGui::TextWrapped("URL: %s", m_FetchResult.PageUrl.c_str());
-					break;
-				case FetchState::Failed:
-					ImGui::Separator();
-					ImGui::TextWrapped(T("Fetch failed: %s"), m_FetchResult.Error.c_str());
-					break;
-				case FetchState::Idle:
-				default:
-					break;
-			}
+			// (M160) The Wikipedia body above is the single wiki source; the old
+			// summary-fetch status block was removed with its duplicate display.
 		}
 		else if (m_SelectedEventIndex >= 0 &&
 		         m_SelectedEventIndex < (int)m_Events.All().size() &&
@@ -2276,8 +2412,20 @@ namespace HistoricalMap {
 				DrawCountryFacts(*co);
 				DrawWikiBody(co->Name);
 				ImGui::Separator();
+				if (ImGui::SmallButton(T("Read here##fco")))      OpenReader(co->Name);
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("AI deep answer##fco"))) RunDeepAnswer(co->Name);
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("Concept lens##fco")))   RunConceptLens(co->Name);
+				ImGui::SameLine();
 				if (ImGui::SmallButton(T("Open Wikipedia##fco")))
 					OpenUrl(WikipediaSearchUrl(co->Name));
+				if (ImGui::SmallButton(T("Street View##fco")))
+					OpenUrl(StreetViewUrl(co->Location.Latitude, co->Location.Longitude));
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("Google Maps##fco")))
+					OpenUrl(GoogleMapsUrl(co->Location.Latitude, co->Location.Longitude));
+				DrawDeepAnswerInline(co->Name);   // M156: show the AI deep answer here
 			}
 			else if (fcity)
 			{
@@ -2296,6 +2444,8 @@ namespace HistoricalMap {
 				ImGui::Separator();
 				if (ImGui::SmallButton(T("Read here##fcty")))       OpenReader(fcity->Name);
 				ImGui::SameLine();
+				if (ImGui::SmallButton(T("AI deep answer##fcty"))) RunDeepAnswer(fcity->Name);
+				ImGui::SameLine();
 				if (ImGui::SmallButton(T("Concept lens##fcty"))) RunConceptLens(fcity->Name);
 				ImGui::SameLine();
 				if (ImGui::SmallButton(T("Open Wikipedia##fcty")))  OpenUrl(WikipediaSearchUrl(fcity->Name));
@@ -2308,6 +2458,7 @@ namespace HistoricalMap {
 				// M102: if this city came from the ingest layer, let the user
 				// bless or drop it right here.
 				DrawProvenance(fcity->Prov, IngestFile::Cities, fcity->Name, "fcty");
+				DrawDeepAnswerInline(fcity->Name);   // M156: show the AI deep answer here
 			}
 			else
 			{
@@ -2330,6 +2481,15 @@ namespace HistoricalMap {
 
 		// M150: Concept Lens window (essence + timeline + relation tree).
 		DrawConceptWindow();
+		// M156: full-toolset Info window summoned from a timeline milestone.
+		DrawMilestoneInfoWindow();
+		// M159: developer console (decoupled - see Console.h).
+		{
+			const std::string hint =
+				std::string(T("Type /data then Enter.  /help lists commands.  Toggle key: "))
+				+ ConsoleKeyName(m_ConsoleHotkey);
+			m_Console.Draw(T("Console"), hint.c_str());
+		}
 
 
 		// ============================================================
@@ -2372,15 +2532,32 @@ namespace HistoricalMap {
 					ImGui::SetWindowFontScale(1.15f);
 					ImGui::TextWrapped("%s", m_ReaderResult.Title.c_str());
 					ImGui::SetWindowFontScale(1.0f);
-					ImGui::TextDisabled(T("Source: Wikipedia (CC BY-SA)"));
 					ImGui::Separator();
-					if (ImGui::BeginChild("##rdbody", ImVec2(0.0f, 0.0f), false))
+
+					// M156: two tabs - the Wikipedia article and, when one was
+					// generated for THIS subject, the AI deep answer.
+					const bool haveDeep = (m_DeepState != FetchState::Idle &&
+					                       m_DeepSubject == m_ReaderQuery);
+					if (ImGui::BeginTabBar("##rdtabs"))
 					{
-						// Every word of the article is itself a link — click
-						// any term to chain into a new Reader search.
-						DrawLinkedText(m_ReaderResult.Text, "rdbody");
+						if (ImGui::BeginTabItem(T("Wikipedia##rdtab")))
+						{
+							ImGui::TextDisabled(T("Source: Wikipedia (CC BY-SA)"));
+							if (ImGui::BeginChild("##rdbody", ImVec2(0.0f, 0.0f), false))
+								// Every word links - click to chain into a new search.
+								DrawLinkedText(m_ReaderResult.Text, "rdbody");
+							ImGui::EndChild();
+							ImGui::EndTabItem();
+						}
+						if (haveDeep && ImGui::BeginTabItem(T("AI deep answer##rdtab")))
+						{
+							if (ImGui::BeginChild("##rddeep", ImVec2(0.0f, 0.0f), false))
+								DrawDeepAnswerInline(m_ReaderQuery);
+							ImGui::EndChild();
+							ImGui::EndTabItem();
+						}
+						ImGui::EndTabBar();
 					}
-					ImGui::EndChild();
 					break;
 				}
 				case FetchState::Idle:
@@ -2521,6 +2698,15 @@ namespace HistoricalMap {
 
 	bool HistoricalMapLayer::OnKeyPressed(Hazel::KeyPressedEvent& e)
 	{
+		// M159: console hotkey rebind - capture the next key. Runs first so
+		// Escape cancels cleanly instead of falling through to the menu.
+		if (m_ConsoleRebinding)
+		{
+			if (e.GetKeyCode() != Hazel::Key::Escape)
+				m_ConsoleHotkey = e.GetKeyCode();
+			m_ConsoleRebinding = false;
+			return true;
+		}
 		// ESC walks back one layer at a time, game-style (M57):
 		// menu sub-page → menu root → close menu; otherwise close the
 		// topmost open thing (credits, selection, Reader, Ask AI, Event,
@@ -2540,6 +2726,7 @@ namespace HistoricalMap {
 						m_MenuPage = MenuPage::Settings;   // sub-page → Settings
 						break;
 					case MenuPage::Settings:
+					case MenuPage::Soundtrack:
 						m_MenuPage = MenuPage::Root;        // category → root
 						break;
 					case MenuPage::Root:
@@ -2571,6 +2758,15 @@ namespace HistoricalMap {
 				m_ShowGameMenu = true;
 				m_MenuPage = MenuPage::Root;
 			}
+			return false;
+		}
+
+		// Console toggle (M159) on the rebindable hotkey. Allowed even while
+		// the console's own input is focused, so the same key also closes it.
+		if (e.GetKeyCode() == m_ConsoleHotkey &&
+		    (m_Console.IsVisible() || !ImGui::GetIO().WantCaptureKeyboard))
+		{
+			m_Console.Toggle();
 			return false;
 		}
 
@@ -2614,7 +2810,6 @@ namespace HistoricalMap {
 			{
 				m_HasLastClick = false;
 				m_Selected.reset();
-				CancelFetch();
 				return false;
 			}
 			// hit is on the sphere; back-out lat/lon (our ToSphere convention).
@@ -2631,7 +2826,6 @@ namespace HistoricalMap {
 			{
 				m_HasLastClick = false;
 				m_Selected.reset();
-				CancelFetch();
 				return false;
 			}
 			m_LastClickLatLon = MapProjection::WorldToLatLon(world);
@@ -2675,7 +2869,6 @@ namespace HistoricalMap {
 			if (pr->AliveAt(m_Year))
 				m_SelectedPersonName = pr->Name;
 		// Any pending fetch was for the previous selection.
-		CancelFetch();
 
 		HZ_INFO("Click: lat={:.2f} lon={:.2f} year={} hit={}",
 			m_LastClickLatLon.Latitude, m_LastClickLatLon.Longitude, m_Year,

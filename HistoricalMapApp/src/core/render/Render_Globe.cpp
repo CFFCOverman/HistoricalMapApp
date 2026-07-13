@@ -860,6 +860,7 @@ namespace HistoricalMap {
 			for (const auto& e : (evTierA <= 0.02f ? std::vector<HistoricalEvent>{}
 			                                       : m_Events.ActiveNear(m_Year, kEventWindow)))
 			{
+				if (!e.HasCoords) continue;   // M158: lens event with no geo-fix - list-only
 				const int dy = std::abs(e.Year - m_Year);
 				const float closeness = 1.0f - (float)dy / (float)kEventWindow;
 				const glm::vec3 surface = GlobeView::ToSphere(e.Location);
@@ -915,6 +916,7 @@ namespace HistoricalMap {
 			for (const auto& e : m_Events.All())
 			{
 				if (e.CivName != sc.Name) continue;
+				if (!e.HasCoords) continue;   // M158: no geo-fix - skip arc
 				if (std::abs(e.Year - m_Year) > 500) continue;
 				strokeArc(origin, e.Location, 24, evCol);
 				if (++ec >= 16) break;

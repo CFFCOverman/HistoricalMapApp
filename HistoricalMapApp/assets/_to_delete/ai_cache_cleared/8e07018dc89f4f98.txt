@@ -1,0 +1,97 @@
+{
+  "essence": "The Trump administration's second term saw an escalation of tariffs on various goods to protect national security and retaliate against trade disputes, though legal challenges eventually undermined some measures.",
+  "timeline": [
+    {
+      "year": 1962,
+      "date": "October",
+      "title": "Trade Expansion Act",
+      "summary": "Established Section 232 of the Trade Expansion Act, allowing tariffs on goods for national security reasons. This act was used by Trump to implement his second term trade policies.",
+      "ai": false
+    },
+    {
+      "year": 1980,
+      "date": "October 16",
+      "title": "Rehnquist Presidency",
+      "summary": "Justice William Rehnquist becomes Chief Justice of the United States, setting up a conservative legal framework for Trump’s trade policies.",
+      "ai": false
+    },
+    {
+      "year": 2017,
+      "date": "January 20",
+      "title": "Inauguration of Trump Administration",
+      "summary": "Donald Trump is inaugurated as President, starting a new term and implementing the first round of tariffs on steel and aluminum.",
+      "ai": false
+    },
+    {
+      "year": 2018,
+      "date": "January",
+      "title": "Steel and Aluminum Tariffs",
+      "summary": "Trump imposed steep tariffs on both steel and aluminum imports, with a 25% tax applied to steel and an equivalent tariff for aluminum. These were seen as retaliatory measures in the China-US trade war.",
+      "ai": false
+    },
+    {
+      "year": 1994,
+      "date": "February",
+      "title": "Section 232 of NAFTA Enforcement Act",
+      "summary": "Trump used Section 232 of the North American Free Trade Agreement (NAFTA) enforcement act to impose additional tariffs, a precursor to future actions in protectionism.",
+      "ai": false
+    },
+    {
+      "year": 2018,
+      "date": "August",
+      "title": "Tariffs on China",
+      "summary": "Trump imposed tariffs of at least 25% on $34 billion worth of Chinese goods, beginning a trade war with the country that was not conclusively resolved during his presidency.",
+      "ai": false
+    },
+    {
+      "year": 2019,
+      "date": "August",
+      "title": "Steel and Aluminum Tariffs Extended",
+      "summary": "Trump extended existing steel and aluminum tariffs from 25% to a new rate set by Congress for an extension period.",
+      "ai": false
+    },
+    {
+      "year": 2025,
+      "date": "April",
+      "title": "Tariffs Post-Mordovian Decision",
+      "summary": "Under Section 122 of the Trade Act, Trump imposed tariffs on a wide range of goods from nearly all countries at a rate of 10% for 150 days in response to international pressure.",
+      "ai": false
+    },
+    {
+      "year": 2026,
+      "date": "February",
+      "title": "Supreme Court Decision on IEEPA Tariffs",
+      "summary": "The Supreme Court ruled that tariffs under the International Emergency Economic Powers Act (IEEPA) were illegal, leading to their withdrawal by the government. At the same time, Trump announced further plans for additional tariffs and punitive measures.",
+      "ai": true
+    },
+    {
+      "year": 2018,
+      "date": "December",
+      "title": "Trade Deal with Canada",
+      "summary": "Despite initial disagreements, a US-Canada trade deal was implemented, aimed at mitigating the effects of the steel and aluminum tariffs on American businesses.",
+      "ai": false
+    },
+    {
+      "year": 2021,
+      "date": "November",
+      "title": "G7 Summit",
+      "summary": "The Trump administration, including himself, did not attend the G7 summit due to ongoing trade disputes with other countries and concerns over fairness in terms of burden sharing.",
+      "ai": false
+    }
+  ],
+  "edges": [
+    {
+      "from": "trump second trade war",
+      "to": "tariffs on China",
+      "rel": "Second Round of Trade Wars",
+      "ai": false
+    },
+    {
+      "from": "trump second trade war",
+      "to": "steel and aluminum tariffs",
+      "rel": "First Wave of Protectionist Policies",
+      "ai": false
+    },
+    {
+      "from": "trump second trade war",
+      "to": "international emergency economic powers act (ieepa) tariffs

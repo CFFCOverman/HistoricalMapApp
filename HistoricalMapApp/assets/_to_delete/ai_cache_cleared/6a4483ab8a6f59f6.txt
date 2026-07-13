@@ -1,0 +1,13 @@
+{
+  "essence": "The Roman Empire declined from its peak due to internal moral decay and external pressures like barbarian invasions.",
+  "timeline": [
+    { "year": -476, "date": "CE", "title": "Fall of the Western Roman Empire", "summary": "In the late 5th century CE, the Western Roman Empire fell after centuries of societal decline.", "ai": true },
+    { "year": -10, "date": "BCE", "title": "The Punic Wars and Early Roman Expansion", "summary": "Roman expansion began in the early 3rd century BCE with victories over Carthage and other Mediterranean powers.", "ai": false },
+    { "year": 1845, "date": "BCE", "title": "Milman's Edition", "summary": "A critical edition of Gibbon's work was published in 1845 by Rev. H.H [Dean] Milman.", "ai": true }
+  ],
+  "edges": [
+    { "from": "Roman Empire Declines", "to": "Fall of the Western Roman Empire", "rel": "marked date", "ai": true },
+    { "from": "Roman Empire Declines", "to": "Punic Wars", "rel": "initial development period of Greco-Roman world", "ai": false },
+    { "from": "Roman Empire Declines", "to": "Gibbon's Vindication", "rel": "response to criticism", "ai": true }
+  ]
+}

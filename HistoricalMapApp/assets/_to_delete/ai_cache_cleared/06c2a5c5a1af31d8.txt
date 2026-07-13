@@ -1,0 +1,109 @@
+{
+  "essence": "Qin was an ancient Chinese state founded by descendants of legendary figures in the Xia and Shang dynasties, which later unified China following significant reforms.",
+  "timeline": [
+    {
+      "year": -1046,
+      "date": "前1046年",
+      "title": "夏王朝覆灭",
+      "summary": "Xia dynasty ended with the overthrow of Emperor Li, leading to political turmoil and potential resurgence by the Xirong tribes in the west.",
+      "ai": false
+    },
+    {
+      "year": -947,
+      "date": "-947年",
+      "title": "商朝覆灭",
+      "summary": "The Shang dynasty fell, providing a period of opportunity for the Xirong tribes to rebel and further weaken Zhou dominance in Western China.",
+      "ai": false
+    },
+    {
+      "year": -852,
+      "date": "-852年",
+      "title": "周幽王之乱",
+      "summary": "In 842 BC, nobles revolted against corrupt King Li of Zhou (known as the 'countrymen's riot'), leading to further political instability.",
+      "ai": false
+    },
+    {
+      "year": -827,
+      "date": "-827年",
+      "title": "周宣王即位",
+      "summary": "King Xuan of Zhou promoted Qin Zhong as commander for the war against the Xirong tribes and rewarded him with territorial grants.",
+      "ai": false
+    },
+    {
+      "year": 831,
+      "date": "831年",
+      "title": "秦桓公即位",
+      "summary": "Duke Zhuang of Qin ascended after Qinyi, succeeding his father and beginning a military campaign against the Xirong tribes.",
+      "ai": false
+    },
+    {
+      "year": 778,
+      "date": "778年",
+      "title": "秦襄公即位",
+      "summary": "Following Duke Zhuang's death, his younger brother Duke Xiang took over as the leader and moved the capital to Qian in response to ongoing threats from the Rong tribes.",
+      "ai": false
+    },
+    {
+      "year": 772,
+      "date": "772年",
+      "title": "西周被灭",
+      "summary": "The Marquis of Shen joined forces with Zeng and the Quanrong to sack Zhou's capital, ending the Western Zhou dynasty.",
+      "ai": false
+    },
+    {
+      "year": 760,
+      "date": "760年",
+      "title": "秦襄公护送周平王至洛邑",
+      "summary": "In gratitude for Duke Xiang's service, King Ping enfeoffed him as a feudal lord and established the Eastern Zhou capital at Luoyi.",
+      "ai": false
+    },
+    {
+      "year": 221,
+      "date": "公元前221年",
+      "title": "秦统一六国，建立秦朝",
+      "summary": "In 221 BC, Qin Shi Huang unified the Warring States and established the Qin dynasty, marking the beginning of the Qin rule over China.",
+      "ai": true
+    }
+  ],
+  "edges": [
+    {
+      "from": "Qin",
+      "to": "Qingyi",
+      "rel": "建立早期都城",
+      "ai": false
+    },
+    {
+      "from": "Qin",
+      "to": "Quanqiu",
+      "rel": "原Qinyi后裔扩展到的新都",
+      "ai": false
+    },
+    {
+      "from": "Shang dynasty",
+      "to": "Qing (proto-Qin)",
+      "rel": "在中原边缘的小国崛起",
+      "ai": true
+    },
+    {
+      "from": "Proto-Benrui state",
+      "to": "Qing (proto-Qin)",
+      "rel": "秦朝前期同源",
+      "ai": false
+    },
+    {
+      "from": "Qing (proto-Qin)",
+      "to": "Xirong tribes",
+      "rel": "与西戎的关系",
+      "ai": true
+    },
+    {
+      "from": "Ying clan",
+      "to": "Qing (proto-Qin)",
+      "rel": "秦朝祖先之一",
+      "ai": false
+    },
+    {
+      "from": "Xirong tribes",
+      "to": "Qing (proto-Qin)",
+      "rel": "对Qing的威胁与抵抗",
+     

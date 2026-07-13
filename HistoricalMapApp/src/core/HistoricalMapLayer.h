@@ -28,6 +28,8 @@
 #include "NotesStore.h"
 #include "LlmAskClient.h"
 #include "ConceptLens.h"
+#include "Console.h"
+#include "MusicPlayer.h"
 #include "WorldDataBootstrap.h"
 #include "WorldEnrichment.h"
 #include "SearchHub.h"
@@ -68,11 +70,6 @@ namespace HistoricalMap {
 		// Convert current mouse position (window pixels) to map world space.
 		glm::vec2 MouseToWorld() const;
 
-		// Kick off an async Wikipedia fetch for the given civ. Token-based
-		// stale-result discard keeps a fresh click from being overwritten by
-		// a late callback from an earlier one.
-		void StartFetch(const Civilization& civ);
-		void CancelFetch();   // bumps the token so all in-flight callbacks no-op
 		void RenderGlobe();
 		void DrawGlobeLabels();    // city name labels projected onto the globe
 		void DrawCountryLabels();  // resident modern-country name labels (teal)
@@ -230,6 +227,19 @@ namespace HistoricalMap {
 		bool                m_RegionWorldMerged  = false;
 		void BeginRegionWorldAsync();
 		void PumpRegionWorld();
+
+		// M161: the ingest layer (search + concept-lens records) is parsed off
+		// the main thread and merged on it by PumpIngest, so a growing library
+		// never freezes the loading screen.
+		CityDatabase        m_IngestCitiesTmp;
+		EventDatabase       m_IngestEventsTmp;
+		PersonDatabase      m_IngestPeopleTmp;
+		std::thread         m_IngestThread;
+		std::atomic<bool>   m_IngestReady{ false };
+		bool                m_IngestStarted = false;
+		bool                m_IngestMerged  = false;
+		void BeginIngestAsync();
+		void PumpIngest();
 		// M67: auto-fetch descriptions in the background (user setting).
 		bool m_AutoEnrich = true;
 
@@ -558,13 +568,34 @@ namespace HistoricalMap {
 		std::string  m_ConceptPending;            // drill-in target (applied after draw)
 		char         m_ConceptInput[128] = { 0 }; // free-text concept box
 		void RunConceptLens(const std::string& subject);
+		void IngestConceptTimelineToEvents();   // M158: bg wiki-verify timeline -> Events list
 		void DrawConceptWindow();
+
+		// M156: a timeline milestone opens a SEPARATE "Info" window (the full
+		// name-based tool set), summoned like the first-layer Information window
+		// but without disturbing it. Milestones are AI text, so no map/street
+		// buttons (they have no coordinates).
+		bool        m_ShowMilestoneInfo = false;
+		std::string m_MilestoneName;
+		std::string m_MilestoneDate;
+		std::string m_MilestoneSummary;
+		void DrawMilestoneInfoWindow();
+
+		// In-app console (M159) - decoupled module (see Console.h). A
+		// rebindable hotkey toggles it; app commands are injected in
+		// SetupConsoleCommands(). Log/input/registry live in the Console.
+		Console m_Console;
+		int     m_ConsoleHotkey    = Hazel::Key::GraveAccent;  // rebindable in Settings
+		bool    m_ConsoleRebinding = false;                    // Settings capture flag
+		void SetupConsoleCommands();
+
+		// Soundtrack (M43) - backend-agnostic player (see MusicPlayer.h). Same
+		// as before: a menu sub-page + a compact bottom-left music bar.
+		std::unique_ptr<MusicPlayer> m_Music;
+		bool m_ShowMusicBar = true;
 		// recursive relation-tree render (expands the edge list from a root)
 		void DrawConceptNode(const std::string& name, int depth,
 		                     std::vector<std::string>& path);
-		FetchState        m_FetchState = FetchState::Idle;
-		WikipediaSummary  m_FetchResult;
-		std::atomic<uint64_t> m_FetchToken{ 0 };
 
 		// Ask-AI async state (M71): the LLM answer arrives after the offline one.
 		FetchState            m_AskState = FetchState::Idle;
@@ -698,7 +729,7 @@ namespace HistoricalMap {
 		// bottom-right launcher button. Root page is buttons-only; Settings
 		// and Soundtrack are detail pages you click into (M47).
 		enum class MenuPage {
-			Root, Settings,
+			Root, Settings, Soundtrack,
 			// Settings sub-pages (M68): each category gets its own screen.
 			SettingsLanguage, SettingsDisplay, SettingsData, SettingsAI
 		};

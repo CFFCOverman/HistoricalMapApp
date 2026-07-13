@@ -116,6 +116,29 @@ namespace HistoricalMap {
 		return false;   // ran off the end — malformed
 	}
 
+	// Parse the REST summary "coordinates":{"lat":..,"lon":..} block, if present.
+	// Returns true and fills lat/lon on success. Abstract topics omit the block,
+	// in which case we return false and the summary stays non-geolocated.
+	static bool ExtractCoordinates(const std::string& json, float& lat, float& lon)
+	{
+		const size_t block = json.find("\"coordinates\"");
+		if (block == std::string::npos) return false;
+		const size_t open = json.find('{', block);
+		if (open == std::string::npos) return false;
+		const size_t close = json.find('}', open);
+		if (close == std::string::npos) return false;
+		const std::string obj = json.substr(open, close - open + 1);
+
+		auto num = [&obj](const char* key, float& out) -> bool {
+			const std::string needle = std::string("\"") + key + "\":";
+			const size_t k = obj.find(needle);
+			if (k == std::string::npos) return false;
+			out = (float)std::strtod(obj.c_str() + k + needle.size(), nullptr);
+			return true;
+		};
+		return num("lat", lat) && num("lon", lon);
+	}
+
 #ifdef HZ_PLATFORM_WINDOWS
 
 	void HttpsWikipediaClient::FetchSummaryAsync(const std::string& title, Callback callback)
@@ -155,6 +178,7 @@ namespace HistoricalMap {
 						r.Extract = extract;
 						r.Title   = ExtractJsonString(resp.Body, "title", niceTitle) ? niceTitle : title;
 						r.PageUrl = "https://" + lang + ".wikipedia.org/wiki/" + title;
+						r.HasCoords = ExtractCoordinates(resp.Body, r.Lat, r.Lon);
 						submit(std::move(r));
 						return;
 					}

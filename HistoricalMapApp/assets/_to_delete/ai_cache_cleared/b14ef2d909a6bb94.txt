@@ -1,0 +1,1 @@
+It seems there was an issue with the query as no results were found in the current database. You might try searching again or adding new historical entities if you have specific information that could be saved to the database for future reference.

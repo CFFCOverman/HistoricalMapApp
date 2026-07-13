@@ -1,0 +1,5 @@
+[VIZ]{% 
+{"op":"mark","target":"Donald Trump","color":"gold","size":0.5,"note":"47th U.S. President"}
+,{"op":"link","from":"U.S. presidential administration from 2025 to present","to":"Second presidency of Donald Trump (2025 CE)","color":"steelblue"}
+,{"op":"year","value":2025}
+}

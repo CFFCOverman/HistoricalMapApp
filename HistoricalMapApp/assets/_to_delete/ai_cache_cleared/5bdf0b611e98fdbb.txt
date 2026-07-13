@@ -1,0 +1,25 @@
+{
+  "essence": "Kuwait is a small Arab country located on the Persian Gulf's northeastern edge with rich archaeological history, becoming independent in 1961 and growing as an oil-rich state.",
+  "timeline": [
+    {"year": -2700, "date": "BC", "title": "Mesopotamian Settlements", "summary": "Human presence evidenced in Mesopotamia during the Mesolithic era.", "ai": false},
+    {"year": -1050, "date": "BC", "title": "Ancient Dilmun and Failaka", "summary": "Dilmun civilization at peak controlling Persian Gulf trading routes from 2000 BC, Failaka an island with Mesopotamian-style buildings from around 2000 BC.", "ai": false},
+    {"year": -476, "date": "BC", "title": "Alexander the Great's Colonization", "summary": "Greek colonization of Kuwait in mid-4th century BC, Failaka named Ikaros by Alexander based on its resemblance to Aegean Island.", "ai": false},
+    {"year": 538, "date": "CE", "title": "Achaemenid Rule", "summary": "Kuwait under Achaemenids as part of the Persian Empire, traces back to archaeological strata in Failaka.", "ai": false},
+    {"year": 641, "date": "CE", "title": "Islamic Conquest of Mesopotamia", "summary": "Characene area converted to Islam with Parthian territory becoming a part of the Umayyad Caliphate under Abd Al-Rahman bin Abi Shamir.", "ai": false},
+    {"year": 1752, "date": "CE", "title": "Early Modern Kuwait", "summary": "Sheikdom of Kuwait established in Kuwait territory with a British protectorate beginning at the end of the 18th century.", "ai": false},
+    {"year": 1938, "date": "CE", "title": "Oil Discovery", "summary": "Discovery of oil reserves leads to modernization and economic growth for Kuwait, particularly in connection with oil production.", "ai": false},
+    {"year": 1961, "date": "CE", "title": "Kuwait Independence", "summary": "Kuwait becomes independent from the United Kingdom as a protectorate, changing its official name to \"State of Kuwait\".", "ai": false},
+    {"year": 1990, "date": "CE", "title": "Occupation by Iraq", "summary": "Iraq invaded and annexed Kuwait during the Gulf War, ending in 1991 with U.S. coalition forces expelling Iraqi troops.", "ai": true}
+  ],
+  "edges": [
+    {"from": "Kuwait", "to": "State of Kuwait", "rel": "Changed Name Upon Independence", "ai": false},
+    {"from": "Failaka Ikaros", "to": "Ikaros", "rel": "Ancient Greek Colony Name", "ai": false},
+    {"from": "Kuwaiti Dinar", "to": "Dolar", "rel": "Currency Value Comparison (Kuwaiti vs. Dollar)", "ai": true},
+    {"from": "State of Kuwait", "to": "Al-Sabah Family", "rel": "Dominant Political Family", "ai": false},
+    {"from": "Kuwait", "to": "Gulf Cooperation Council", "rel": "Member Organization", "ai": false},
+    {"from": "Kuwaiti Dinar", "to": "Kuwait Currency", "rel": "Monetary Unit of Ownership", "ai": false},
+    {"from": "Iraq Annexation of Kuwait", "to": "Gulf War (1990-1991)", "rel": "Ongoing Conflict Resolution", "ai": true},
+    {"from": "Kuwait Historical Name Changes", "to": "State of Kuwait", "rel": "Official Name Change Upon Independence", "ai": false},
+    {"from": "Iran-Iraq War Attacks", "to": "Iraq Annexation of Kuwait", "rel": "Border Instability Cause", "ai": true}
+  ]
+}

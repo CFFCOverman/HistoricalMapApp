@@ -1,0 +1,101 @@
+{
+  "essence": "The Scramble for Africa began in the late 19th century as European powers aggressively expanded their control over the continent through formal colonization and treaty-making.",
+  "timeline": [
+    {
+      "year": -476,
+      "date": "BC",
+      "title": "Age of Enlightenment & Scientific Discovery",
+      "summary": "European scientific advancements like quinine began, which helped Europeans conquer more territories in Africa.",
+      "ai": false
+    },
+    {
+      "year": 10,
+      "date": "-10 AD",
+      "title": "Roman Empire Declines",
+      "summary": "The western Roman empire's decline by the year 3-4 AD opened up parts of Africa to European explorers.",
+      "ai": false
+    },
+    {
+      "year": 1802,
+      "date": "AD",
+      "title": "Industrial Revolution Begins",
+      "summary": "British industrial advancements, especially in transportation and communication (railways & telegraphs), made trading throughout Africa feasible.",
+      "ai": false
+    },
+    {
+      "year": -476,
+      "date": "BC",
+      "title": "Classical Greek Empire Decline",
+      "summary": "Decline of the classical Greek empire exposed its colonies that later became territories for European colonization in North Africa and beyond.",
+      "ai": false
+    },
+    {
+      "year": 1840,
+      "date": "AD",
+      "title": "Trading Outposts Established",
+      "summary": "Small trading posts were established along the coasts of Africa by Europeans, mostly preferring to stay near the sea and trade with locals.",
+      "ai": false
+    },
+    {
+      "year": 1870,
+      "date": "AD",
+      "title": "European Colonial Borders",
+      "summary": "By this time, only approximately 10% of Africa had become European-controlled territories, mostly along the coasts.",
+      "ai": false
+    },
+    {
+      "year": -476,
+      "date": "BC",
+      "title": "Roman Empire Decline continued and Expansion in Mediterranean",
+      "summary": "By 1840, British businessmen controlled only a small portion of Africa near the coasts but as time went on their territories expanded rapidly.",
+      "ai": false
+    },
+    {
+      "year": -476,
+      "date": "BC",
+      "title": "World Map shows Limited Territorial Expansion in Europe up to this point",
+      "summary": "Even by 1840, European territories that were controlled spanned beyond the Mediterranean towards North Africa, but remained mostly coastal.",
+      "ai": false
+    },
+    {
+      "year": 1917,
+      "date": "AD",
+      "title": "World War I Begins",
+      "summary": "The outbreak of World War I slowed colonization efforts for all European powers. The war led to major African territories gaining independence or having their borders solidified.",
+      "ai": false
+    },
+    {
+      "year": 1964,
+      "date": "AD",
+      "title": "Organization of African Unity Conference",
+      "summary": "Despite fears of civil wars and regional instability, most African colonies decided to keep their colonial borders in the Organisation of African Unity conference held that year.",
+      "ai": false
+    }
+  ],
+  "edges": [
+    {
+      "from": "Scramble for Africa Begins",
+      "to": "Berlin Conference (1884-1885)",
+      "rel": "Regulated European Colonisation and Trade in Africa",
+      "ai": true
+    },
+    {
+      "from": "Scramble for Africa Begins",
+      "to": "End of World War I",
+      "rel": "Colonization Pace Slowed Down Due to WWI",
+      "ai": false
+    },
+    {
+      "from": "Berlin Conference (1884-1885)",
+      "to": "Union of South Africa 1910",
+      "rel": "Part of the Continental Europe Control Overseas",
+      "ai": false
+    },
+    {
+      "from": "Scramble for Africa Begins",
+      "to": "Colonial Borders Solidified in Organization of African Unity Conference (1964)",
+      "rel": "Poland-UK Boundary",
+      "ai": true
+    }
+  ]
+}

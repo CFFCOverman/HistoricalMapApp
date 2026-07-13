@@ -1,0 +1,78 @@
+{
+  "essence": "周幽王之乱 refers to a historical turmoil during the Zhou Dynasty led by King You of Zhou, while 周幽王之乱 here is about Cui Yan's service under Yuan Shao and his later imprisonment.",
+  "timeline": [
+    {
+      "year": -476,
+      "date": "BC",
+      "title": "Warring States Period",
+      "summary": "Ancient China began this period, marking the decline of the Zhou Dynasty and its fragmentation into several warring states. The Zhou Dynasty was established in 1046 BC under King Wu of Zhou.",
+      "ai": false
+    },
+    {
+      "year": -29,
+      "date": "BC",
+      "title": "Fall of Western Zhou",
+      "summary": "Western Zhou fell from the authority of King You, leading to the start of the Spring and Autumn Period, where various vassal states scrambled for power. ",
+      "ai": false
+    },
+    {
+      "year": 156,
+      "date": "CE",
+      "title": "Cao Cao Takes Control of Han Government",
+      "summary": "Cao Cao assumed the roles of the de facto leader (the ",
+      "ai": true
+    },
+    {
+      "year": 202,
+      "date": "CE",
+      "title": "Fall of Yuan Shao's Regime",
+      "summary": "Yuan Shao died in 202 CE, his sons fought for control over their father's territories leading to the division of northern China by various warlords.",
+      "ai": false
+    },
+    {
+      "year": 216,
+      "date": "CE",
+      "title": "Cui Yan Is Stripped of His Post and Forced to Commit Suicide",
+      "summary": "Cui Yan, serving under Cao Cao, was stripped of his post in accusation of defamation. He spent four years wandering before being forced to commit suicide.",
+      "ai": true
+    }
+  ],
+  "edges": [
+    {
+      "from": "周幽王之乱",
+      "to": "Cui Yan's Service to Yuan Shao & Imprisonment",
+      "rel": "servant and subordinate",
+      "ai": false
+    },
+    {
+      "from": "周幽王之乱",
+      "to": "Yuan Shao Recruiting Cui Yan",
+      "rel": "recruit by a warlord",
+      "ai": false
+    },
+    {
+      "from": "Cui Yan's Service to Yuan Shao & Imprisonment",
+      "to": "Service to Cao Cao as Aide-de-camp",
+      "rel": "served under successive leaders in same dynasty",
+      "ai": true
+    },
+    {
+      "from": "Cui Yan's Service to Yuan Shao & Imprisonment",
+      "to": "Yuan Tan & Yuan Shang's Struggles for Control of Their Father's Territories",
+      "rel": "contests over territories between brothers",
+      "ai": false
+    },
+    {
+      "from": "Cui Yan's Service to Yuan Shao & Imprisonment",
+      "to": "Cao Cao's Recruitment as Aide-de-camp of Liu Bei",
+      "rel": "recruiting by a rival general after Yuan brother defeat",
+      "ai": true
+    },
+    {
+      "from": "Service to Cao Cao as Aide-de-camp",
+      "to": "Cui Yan Incumbent As Aide-de-camp in Ji Province",
+      "rel": "duty and role within the same administration",
+      "ai": false
+    }
+  ]
+}

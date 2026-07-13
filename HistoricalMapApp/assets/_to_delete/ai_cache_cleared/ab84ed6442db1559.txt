@@ -1,0 +1,14 @@
+[[VIZ]{["op":"mark","target":"Francis Drake","color":"gold","size":0.3,"note":"英语水手和海盗","}]
+[VIZ]{["op":"link","from":"Francis Drake","to":"私掠活动"],"viz":[{"op":"year","value":-1540}]}
+]
+在 Francis Drake 生活时间的公元 1540 年左右，显示他在历史中的重要节点。这些视图代表了他作为航海家和海盗的关键时期，并连接到他的主要活动。
+
+[[VIZ]{["op":"mark","target":"新大陆","color":"red","note":"首次穿越德克萨斯湾以南的南海",""]}
+[VIZ]{["op":"link","from":"Francis Drake","to":"新大陆"],"viz":[{"op":"year","value":1577},{"op":"flyto","target":"新大陆"}]}
+]
+弗朗西斯·德雷克于 1577 年在穿越德克萨斯湾南部的南海首次航行。他的标记出现在这个关键的历史时刻，展示他向西方的大航海之旅。
+
+[[VIZ]{["op":"mark","target":"澳门","color":"teal","note":"指挥船到达第一个主要目的地，并与当地官员商议是否可以定居",""]}
+[VIZ]{["op":"link","from":"Francis Drake","to":"澳门"],"viz":[{"op":"year","value":1580},{"op":"flyto","target":"澳门"}]}
+]
+1580 年，Francis Drake 船队抵达澳门，在那里指挥船只停留在他们的第一个主要目的地，并与当地官员磋商是否可以在此长期定居。视窗显示了他的旅程中的一个重要停靠点。

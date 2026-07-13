@@ -1,0 +1,4 @@
+Muscat是Oman的首府和最大城市。它在公元1世纪开始建造。这个地区曾一度被称为“马斯喀特”，该名称延续至1529年的明朝时期。
+
+[[VIZ][{"op":"mark","target":"Muscat","color":"gold"},{"op":"link","from":"Muscat","to":"阿曼"}]]
+[[VIZ][{"op":"mark","target":"Oman","color":"blue"},{"op":"year","value":1529}]]

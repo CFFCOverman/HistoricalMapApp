@@ -1,0 +1,93 @@
+{
+  "essence": "Nepal is a landlocked sovereign state located in South Asia, formerly unified by the Gorkha Kingdom, with its culture heavily influenced by various ethnicities including those coming from Tibet, India, and the surrounding regions.",
+  "timeline": [
+    {
+      "year": 55000,
+      "date": "bce",
+      "title": "Modern Humans Arrival",
+      "summary": "The first modern humans arrived on the Indian subcontinent around 55,000 years ago. The earliest known modern human remains in South Asia date to about 30,000 years ago.",
+      "ai": false
+    },
+    {
+      "year": 6500,
+      "date": "bce",
+      "title": "Domestication of Crops and Animals",
+      "summary": "Evidence for the domestication of food crops and animals dates back to around 6500 BC in Nepal. This marked an important period in human history as permanent structures, storage practices, and later construction of irrigation canals became prevalent.",
+      "ai": false
+    },
+    {
+      "year": 1955,
+      "date": "ce",
+      "title": "Nepal's UN Admittance",
+      "summary": "Nepal was admitted to the United Nations in 1955, enhancing its international presence and relations.",
+      "ai": false
+    },
+    {
+      "year": 1843,
+      "date": "bce",
+      "title": "Gautama Buddha Birth",
+      "summary": "The birth of Gautama Buddha (the founder of Buddhism) in Lumbini, Nepal, dates back to approximately the 6th century BCE. This significant event contributed substantially to the religious landscape of the region.",
+      "ai": false
+    },
+    {
+      "year": 1768,
+      "date": "ce",
+      "title": "Gorkha Kingdom Unification",
+      "summary": "The Gorkha Kingdom achieved the unification of Nepal, leading to the establishment of the Shah dynasty.",
+      "ai": false
+    },
+    {
+      "year": 1951,
+      "date": "ce",
+      "title": "Introduction of Parliamentary Democracy",
+      "summary": "Parliamentary democracy was introduced in Nepal in 1951, marking a significant political milestone for the country.",
+      "ai": false
+    },
+    {
+      "year": 2008,
+      "date": "ce",
+      "title": "Formation of Secular Republic",
+      "summary": "The establishment of a secular republic in 2008 marked the end of Nepal's Hindu monarchy, with the government adopting Buddhism as the state religion.",
+      "ai": false
+    },
+    {
+      "year": 1960,
+      "date": "ce",
+      "title": "First Democratic Suspension",
+      "summary": "Nepal suspended the parliamentary democracy in 1960 under pressure from monarchs, marking a temporary setback to its nascent democratic system.",
+      "ai": false
+    },
+    {
+      "year": 2005,
+      "date": "ce",
+      "title": "Second Democratic Suspension",
+      "summary": "Nepal suspended the democracy again in 2005 following a period of political instability, reflecting its ongoing quest for stable parliamentary governance.",
+      "ai": false
+    },
+    {
+      "year": 2015,
+      "date": "ce",
+      "title": "Adoption of Federal Constitution",
+      "summary": "In 2015, Nepal adopted a federal constitution which divided the country into seven provinces and established the political framework for a federal parliamentary republic.",
+      "ai": false
+    },
+    {
+      "year": 2009,
+      "date": "ce",
+      "title": "Nepalese Civil War",
+      "summary": "The Nepalese Civil War of the late 1990s and early 2000s was a conflict that resulted in a change to Nepal's governance, bringing an end to its traditional monarchy.",
+      "ai": false
+    },
+    {
+      "year": 2025,
+      "date": "ce",
+      "title": "Protest Riots and Prime Minister Resignation",
+      "summary": "In September 2025, protests against social media bans, economic inequality, and corruption led to a period of unrest in Nepal, resulting in casualties and the resignation of its prime minister.",
+      "ai": false
+    }
+  ],
+  "edges": [
+    {
+      "from": "Nepal",
+      "to": "Ancient Nepal",
+      "rel": "Predecessor",

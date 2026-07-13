@@ -1,0 +1,7 @@
+[
+    {"name": "British settlement in Jamaica", "year": -1655, "kind": "event", "place": "Jamaica", "lat": 18.288347, "lon": -77.543902, "summary": "A British expedition took control of Jamaica from the Spanish in this year and began establishing permanent settlements."},
+    {"name": "Foundation of the South African Republic (Transvaal)", "year": 1836, "kind": "event", "place": "South Africa", "lat": -25.964, "lon": 30.748333, "summary": "The South African Colony was reincorporated into the British Empire as the self-governing Province of South Africa in this year and the South African Republic (Transvaal) was established."},
+    {"name": "English Enclosure movement begins", "year": -1207, "kind": "event", "place": "England", "lat": 51.993049, "lon": -0.16834, "summary": "The process of enclosing common land by moving fences and buildings from the open fields began in this year; it continued for centuries."},
+    {"name": "James Cook sails to east coast of Australia", "year": 1770, "kind": "event", "place": "Australia", "lat": -24.8693, "lon": 152.488493, "summary": "First recorded European arrival in eastern Australia by James Cook on the Endeavour expedition."},
+    {"name": "Burning of Parliament (Boston)", "year": -1773, "kind": "event", "place": "United Kingdom", "lat": 52.206489, "lon": -0.120775, "summary": "In this year, colonists protest British policy by burning the custom house in Boston and taking other punitive measures by Governor Bernard for smuggling of tea to Massachusetts."}
+]

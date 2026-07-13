@@ -1,0 +1,37 @@
+{
+  "essence": "Eastern North American hunter-gatherers were the first human inhabitants of the region prior to extensive European colonization.",
+  "timeline": [
+    {
+      "year": 10, "date": "10 BCE", "title": "Entry into New World", "summary": "First humans settled in Eastern North America.", "ai": false
+    },
+    {
+      "year": 1325, "date": "circa AD 1325", "title": "European Encounters Begin", "summary": "Spanish explorer Juan Ponce de León makes early European contacts with the region.", "ai": false
+    },
+    {
+      "year": 1492, "date": "Julian Calendar: March 25 (Gregorian: April 6)", "title": "^c.AD 1492", "summary": "Columbus expedition arrives in Bahía de São Vicente (Rio Grande do Norte, Brazil) and Florida's Panhandle. North American landfall is considered uncertain.", "ai": false
+    },
+    {
+      "year": 1500, "date": "Julian Calendar: January 21 (Gregorian: February 1)", "title": "^AD 1500", "summary": "Francisco de Almeida establishes the first Portuguese colony of São João Baptista near what will become Jacksonville, Florida. The Spanish occupy Guale. First European encounters continue.", "ai": false
+    },
+    {
+      "year": 1673, "date": "December 1", "title": "^AD 1673", "summary": "The first English settlement in present-day Eastern North America is established by Charles II of England with the founding of Charles Towne (Charleston) in South Carolina.", "ai": false
+    },
+    {
+      "year": 1785, "date": "August 29, 1785", "title": "^AD 1785", "summary": "First Baptist church built by free Black and white slaves in Charles Towne (Charleston) South Carolina. The early settlers include Africans from North America, the Caribbean and Europe.", "ai": false
+    }
+  ],
+  "edges": [
+    {
+      "from": "Eastern North Amercian hunter-gatherers", "to": "^10 BCE", "rel": "First Human Landings in Eastern North America", "ai": false
+    },
+    {
+      "from": "^10 BCE", "to": "1492", "rel": "Christopher Columbus Arrives in Eastern North America", "ai": false
+    },
+    {
+      "from": "^AD 1325", "to": "1492", "rel": "First Spanish Contact with Indigenous People", "ai": false
+    },
+    {
+      "from": "Charles Towne (Charleston)", "to": "1673", "rel": "English Colony Founded in South Carolina", "ai": false
+    }
+  ]
+}

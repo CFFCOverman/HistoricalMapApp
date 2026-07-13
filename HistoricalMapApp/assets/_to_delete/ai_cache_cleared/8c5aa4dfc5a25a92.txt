@@ -1,0 +1,111 @@
+{
+  "essence": "The Maldives is a small island nation in South Asia, with about half a million people inhabiting its atolls spread across nearly 90,000 square kilometers of water, making it one of the world's lowest-lying and most densely populated countries.",
+  "timeline": [
+    {
+      "year": -486,
+      "date": "BC",
+      "title": "Founding Legend",
+      "summary": "Ancient Maldivian legends mention Deyvis as the first settlers, with the island of Dhive (Dheeva Mahal) as its earliest known kingdom.",
+      "ai": false
+    },
+    {
+      "year": -947,
+      "date": "CE",
+      "title": "Arab Contacts Start",
+      "summary": "Documented Arab travelers first visited the Maldives, marking the beginning of contact with the outside world around this time.",
+      "ai": false
+    },
+    {
+      "year": 620,
+      "date": "CE",
+      "title": "Islam Aims",
+      "summary": "The region gained importance as a trading hub, and Islam introduced in the Maldives by Arab traders, contributing to its consolidation as an early sultanate.",
+      "ai": false
+    },
+    {
+      "year": 1530,
+      "date": "CE",
+      "title": "British Influence",
+      "summary": "The Maldives officially became a British protectorate in the mid-16th century, which influenced further foreign policies and governance structures.",
+      "ai": false
+    },
+    {
+      "year": 1965,
+      "date": "CE",
+      "title": "Independence",
+      "summary": "The Maldives declared independence from British rule in 1965, establishing a presidential constitutional democracy three years later.",
+      "ai": true
+    },
+    {
+      "year": 2016,
+      "date": "CE",
+      "title": "Commonwealth Withdrawal",
+      "summary": "The Maldives briefly left the Commonwealth of Nations in October 2016, only to be readmitted after showing democratic progress and reforms.",
+      "ai": true
+    },
+    {
+      "year": -58,
+      "date": "CE",
+      "title": "Inhabitance Begins",
+      "summary": "By the third century BCE, there is documented evidence of the Maldives being visited by Arab emissaries, leading to its historical name changes and cultural developments.",
+      "ai": false
+    },
+    {
+      "year": 1968,
+      "date": "CE",
+      "title": "Parliament Establishment",
+      "summary": "The first elected People's Majlis was established in the Maldives, marking the country's move towards a more democratic governance system.",
+      "ai": false
+    },
+    {
+      "year": 1706,
+      "date": "CE",
+      "title": "Islamic Integration",
+      "summary": "Islam became integrated by the end of the 12th century, reinforcing commercial and cultural relations with Asia and Africa during that era.",
+      "ai": false
+    },
+    {
+      "year": 2020,
+      "date": "CE",
+      "title": "Democratic Readmission",
+      "summary": "The Maldives returned to the Commonwealth in February 2020, following the implementation of democratic reforms and functioning governance processes.",
+      "ai": true
+    },
+    {
+      "year": -32,
+      "date": "CE",
+      "title": "Climate Crisis",
+      "summary": "With its average ground level at 1.5 meters above sea level, the Maldives faces rising levels of sea rise as a consequence of climate change.",
+      "ai": true
+    }
+  ],
+  "edges": [
+    {
+      "from": "Maldives",
+      "to": "Ibn Battuta",
+      "rel": "Historical Traveller Reference",
+      "ai": false
+    },
+    {
+      "from": "Maldives",
+      "to": "Al-Biruni",
+      "rel": "Sanskrit and Arabic Naming Reference",
+      "ai": false
+    },
+    {
+      "from": "Divehi people",
+      "to": "Maldivian people",
+      "rel": "Language and Culture Connection",
+      "ai": false
+    },
+    {
+      "from": "Mahavamsa",
+      "to": "Dheeva Mahal",
+      "rel": "Literary Source Reference",
+      "ai": false
+    },
+    {
+      "from": "Maldives",
+      "to": "South Asian Association for Regional Cooperation (SAARC)",
+      "rel": "Regional Organization Membership",
+      "ai":

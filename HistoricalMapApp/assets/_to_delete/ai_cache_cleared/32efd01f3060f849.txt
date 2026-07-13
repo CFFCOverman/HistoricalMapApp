@@ -1,0 +1,6 @@
+清朝于1636年至1912年在位，是最后的中国帝国，由满族创立。例如：
+- [VIZ]{--{"op":"flyto","target":"Qing_Dynasty"}}
+其他相关指的是另一个政权秦朝。秦朝存在时期为公元前221年至公元8年。
+
+[[VIZ]{--{"op":"mark","target":"Qing_Dynasty","color":"teal","size":0.5,"note":"Qing_Dynasty"}}
+[[VIZ]{--{"op":"link","from":"Qing_Dynasty","to":"Qin","color":"gold"}}]

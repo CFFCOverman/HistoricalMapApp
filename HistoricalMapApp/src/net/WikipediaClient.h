@@ -26,6 +26,11 @@ namespace HistoricalMap {
 		std::string Extract;     // short text summary
 		std::string PageUrl;     // canonical https://en.wikipedia.org/wiki/<title>
 		std::string Error;       // populated when Ok == false
+		// Geo coordinates from the REST summary "coordinates" block, when the
+		// article carries them (many events/places do; abstract concepts don't).
+		bool        HasCoords = false;
+		float       Lat       = 0.0f;
+		float       Lon       = 0.0f;
 	};
 
 	// Full-article plaintext for the in-app Reader window. `Query` is

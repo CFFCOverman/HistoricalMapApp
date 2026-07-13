@@ -30,6 +30,7 @@ namespace HistoricalMap {
 	class CityDatabase;
 	class EventDatabase;
 	class PersonDatabase;
+	struct HistoricalEvent;
 
 	class SearchIngest
 	{
@@ -38,10 +39,17 @@ namespace HistoricalMap {
 		static const char* EventsPath()  { return "assets/data/ingest_events.geojson"; }
 		static const char* PersonsPath() { return "assets/data/ingest_persons.geojson"; }
 
-		// Merge the ingest files into the live databases. Call once at startup,
-		// AFTER the curated files are loaded so curated names win on collision.
-		// Returns the number of records added. Missing files are not an error.
-		static int LoadAll(CityDatabase& cities, EventDatabase& events, PersonDatabase& people);
+		// M161: parse the ingest files into the given (temporary) databases,
+		// WITHOUT merging - the slow yaml-cpp work, run it on a worker thread.
+		// The caller merges the temp DBs into the live ones (curated wins) on
+		// the main thread. Missing files are not an error.
+		static void ParseAll(CityDatabase& outCities, EventDatabase& outEvents,
+		                     PersonDatabase& outPeople);
+
+		// M158: append one event as a provisional ingest record (idempotent by
+		// name). Lets Concept-Lens milestones survive restarts - they reload via
+		// LoadAll. Returns true when a new feature was actually written.
+		static bool AppendEvent(const HistoricalEvent& e);
 
 		// ---- per-record edit surface (M102) --------------------------------
 		// These only ever touch the ingest files. A curated record is not in

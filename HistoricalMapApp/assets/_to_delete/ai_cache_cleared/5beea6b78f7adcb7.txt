@@ -1,0 +1,89 @@
+{
+  "essence": "Tonga is an island country in Oceania, part of Polynesia, characterized by its strong cultural identity and historical influence across the South Pacific, transitioning from traditional monarchical rule to a semi-constitutional monarchy in 2010.",
+  "timeline": [
+    {
+      "year": 888,
+      "date": "+/- 8 years",
+      "title": "First inhabited town Nukuleka established",
+      "summary": "Tonga's earliest known inhabited town, Nukuleka, is confirmed to have had settlers arriving by this date based on thorium dating.",
+      "ai": false
+    },
+    {
+      "year": 1200,
+      "date": "c. 12th century",
+      "title": "Tuʻi Tonga's reputation in the central Pacific",
+      "summary": "The Tuʻi Tonga, a monarch of Tonga, gained a reputation across an area spanning from Niue and Samoa to New Caledonia and Tikopia during this period.",
+      "ai": false
+    },
+    {
+      "year": 1616,
+      "date": "approx. 17th century",
+      "title": "European encounter with Tongans",
+      "summary": "The Dutch ship Eendracht, captained by Willem Schouten, visited the islands for trade purposes, marking the first known encounter between Europeans and Westerners in Tonga.",
+      "ai": false
+    },
+    {
+      "year": 1781,
+      "date": "approx. mid-18th century",
+      "title": "Spanish explorers’ visit to Tonga",
+      "summary": "Spanish Navy explorer Francisco Mourelle de la Rúa visited the islands in 1781, documenting his observations and encounters with people of Tongan descent.",
+      "ai": false
+    },
+    {
+      "year": 1793,
+      "date": "approx. mid-18th century",
+      "title": "Alessandro Malaspina's visit to Tonga",
+      "summary": "Italian explorer Alessandro Malaspina visited Tongatapu, Vava'u, and Ha'apai in 1793 during his expedition across the Pacific Ocean.",
+      "ai": false
+    },
+    {
+      "year": 1840,
+      "date": "approx. end of 19th century",
+      "title": "United States Exploring Expedition's visit to Tonga",
+      "summary": "The U.S. Exploring Expedition visited Tonga in 1840, documenting the country's geography and its indigenous people.",
+      "ai": false
+    },
+    {
+      "year": 1773,
+      "date": "late-18th century (specific month not provided)",
+      "title": "James Cook's first visit",
+      "summary": "Captain James Cook of the British Royal Navy visited Tonga, arriving during the annual ʻinasi festival. He received an invitation to join in this celebratory event.",
+      "ai": false
+    },
+    {
+      "year": 1900,
+      "date": "early-20th century",
+      "title": "Tongans enter a protected state under the British",
+      "summary": "Following years of protecting Tonga, in 1900 it became officially a British protected-state. International political observers continue to be concerned about Tonga’s autonomy due to its close relationship with Britain.",
+      "ai": false
+    },
+    {
+      "year": 1970,
+      "date": "mid-20th century",
+      "title": "Achievement in democratization - first partial representative elections",
+      "summary": "The country began its transition towards a more democratic system of government with a law allowing for the first limited direct election, paving the way toward partial representative and semi-constitutional monarchy elections.",
+      "ai": false
+    },
+    {
+      "year": 2010,
+      "date": "late-20th century",
+      "title": "Formation of a semi-constitutional monarchy",
+      "summary": "Following legislative reforms, Tonga adopted elements of representative democratic governance, establishing partial elections and moving towards a more stable, modern system with elements of representative democracy.",
+      "ai": false
+    }
+  ],
+  "edges": [
+    {
+      "from": "Tonga",
+      "to": "Nukuleka",
+      "rel": "First inhabited town in known history",
+      "ai": false
+    },
+    {
+      "from": "Tonga",
+      "to": "8th century A.D.",
+      "rel": "Period of cultural and social integration",
+      "ai": false
+    },
+    {
+      "from":

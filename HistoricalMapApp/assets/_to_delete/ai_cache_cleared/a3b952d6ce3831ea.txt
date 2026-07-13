@@ -1,0 +1,20 @@
+{
+  "essence": "Central African Republic is a landlocked country in central Africa formerly under colonial rule, achieving independence from France in 1960.",
+  "timeline": [
+    { "year": -476, "date": "BCE", "title": "Scramble for Africa Begins", "summary": "European competition intensifies across Central African territories, including the modern-day CAR.", "ai": true },
+    { "year": -10, "date": "BCE", "title": "First Human Settlements Established", "summary": "Human settlement in what is now CAR dates back to at least 8000 BCE with early agricultural practices beginning shortly thereafter.", "ai": true },
+    { "year": 1875, "date": "CE", "title": "French Influence", "summary": "French colonial territory covers present-day Central African Republic, including the Upper-Oubangi region under control of Sultans and local tribes.", "ai": true },
+    { "year": 1903, "date": "CE", "title": "Formation of French Colony", "summary": "The Ubangi-Shari colony is established within French Equatorial Africa by France, forming the basis for future governance in Central African Republic.", "ai": false },
+    { "year": 1960, "date": "CE", "title": "Independence Day", "summary": "Central African Republic declares independence from French colonial rule on August 13, becoming a sovereign nation.", "ai": true },
+    { "year": -476, "date": "BCE", "title": "Formation of Bokassa's Empire (1976-1979)", "summary": "During Bokassa's reign, the country was known as the Central African Empire and later renamed in 1986 back to its current name.", "ai": true },
+    { "year": 2004, "date": "CE", "title": "Beginning of Civil War", "summary": "The First Civil War (2004-2007) and Second Civil War (2012–present) are triggered by Boko Haram insurgency in neighbouring Chad and South Sudan, leading to widespread violence and conflict.", "ai": true },
+    { "year": -1934, "date": "BCE", "title": "Foundation of Bangassou Kingdom (c. 18th century)", "summary": "The Bobangi people become major slave traders using the Ubanga River to reach coastal regions and sell their captives via international markets.", "ai": true }
+  ],
+  "edges": [
+    { "from": "Central African Republic", "to": "France", "rel": "Part of colonial territory", "ai": true },
+    { "from": "Central African Republic", "to": "Bokassa's Empire Period (1976-1979)", "rel": "Reign Era", "ai": true },
+    { "from": "Ubangi-Shari Colony", "to": "Central African Republic", "rel": "Former colony and current governing body territory", "ai": false },
+    { "from": "Centaro-Bobo Kingdom", "to": "Bandia-Nzakara Azande Peoples (c.19th century)", "rel": "Historical connections to neighbouring territories", "ai": true },
+    { "from": "Sudanese Sultanate", "to": "Bobangi People (19th century)", "rel": "Trade and slavery collaboration periods", "ai": true }
+  ]
+}

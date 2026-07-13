@@ -2,6 +2,7 @@
 // 从 god-file 搬出(解耦 阶段一);仍是 HistoricalMapLayer:: 方法。生命周期留在 HistoricalMapLayer.cpp。
 
 #include "HistoricalMapLayer.h"
+#include "SearchIngest.h"
 #include "UiHelpers.h"
 #include "Palette.h"
 #include "Paths.h"
@@ -65,67 +66,6 @@ namespace HistoricalMap {
 		                std::cos(la1) * std::cos(la2) *
 		                std::sin(dlo * 0.5f) * std::sin(dlo * 0.5f);
 		return 2.0f * R * std::asin(std::min(1.0f, std::sqrt(h)));
-	}
-
-	void HistoricalMapLayer::StartFetch(const Civilization& civ)
-	{
-		// Bump the token; any in-flight callbacks with the old token will no-op.
-		const uint64_t myToken = m_FetchToken.fetch_add(1, std::memory_order_relaxed) + 1;
-
-		m_FetchResult = {};
-		m_FetchState  = FetchState::Loading;
-
-		std::string title = ExtractWikipediaTitle(civ.WikipediaUrl);
-		if (title.empty())
-		{
-			// World-layer polities (M66) carry no curated URL — their name
-			// is almost always a valid Wikipedia title (redirects help too).
-			title = civ.Name;
-			for (auto& ch : title)
-				if (ch == ' ') ch = '_';
-		}
-
-		// Callback runs on the main thread (the client guarantees it).
-		const std::string civName = civ.Name;
-		m_Wiki->FetchSummaryAsync(title,
-			[this, myToken, civName](WikipediaSummary summary)
-			{
-				// Stale-result discard: user may have clicked elsewhere or
-				// pressed Fetch again with a newer civ before we got here.
-				if (myToken != m_FetchToken.load(std::memory_order_relaxed))
-					return;
-
-				// If the article genuinely doesn't exist (404 / no extract) —
-				// as opposed to a transient rate-limit (429) — mark the polity
-				// "attempted" so we stop re-fetching it on every reselection.
-				if (!summary.Ok)
-				{
-					const std::string& e = summary.Error;
-					const bool rateLimited = e.find("429") != std::string::npos;
-					const bool noArticle =
-						e.find("404") != std::string::npos ||
-						e.find("no 'extract'") != std::string::npos ||
-						e.find("No article") != std::string::npos;
-					if (!rateLimited && noArticle)
-					{
-						m_Regions.ApplyEnrichment(civName, "", "", {});   // marks attempted
-						if (m_Selected && m_Selected->Civ.Name == civName)
-							m_Selected->Civ.EnrichmentAttempted = true;
-					}
-				}
-
-				m_FetchResult = std::move(summary);
-				m_FetchState  = m_FetchResult.Ok ? FetchState::Loaded : FetchState::Failed;
-			});
-	}
-
-	void HistoricalMapLayer::CancelFetch()
-	{
-		// Bumping the token alone is enough to make any in-flight callback
-		// no-op; reset the visible UI state too.
-		m_FetchToken.fetch_add(1, std::memory_order_relaxed);
-		m_FetchState  = FetchState::Idle;
-		m_FetchResult = {};
 	}
 
 	void HistoricalMapLayer::ApplyDisplayMode(int mode)
@@ -547,6 +487,41 @@ namespace HistoricalMap {
 		BeginEnrichmentCacheAsync();
 	}
 
+	// M161: parse the ingest layer OFF the main thread (search + concept-lens
+	// records grow without bound; yaml-cpp is slow, so a big library would
+	// freeze the loading screen). The parse touches only files + temp DBs; the
+	// merge into the live DBs happens on the main thread in PumpIngest.
+	void HistoricalMapLayer::BeginIngestAsync()
+	{
+		if (m_IngestStarted) return;
+		m_IngestStarted = true;
+		if (m_IngestCount <= 0) { m_IngestReady.store(true); return; }
+		m_IngestThread = std::thread([this]
+		{
+			SearchIngest::ParseAll(m_IngestCitiesTmp, m_IngestEventsTmp, m_IngestPeopleTmp);
+			m_IngestReady.store(true);   // temp DBs published before the flag
+		});
+	}
+
+	void HistoricalMapLayer::PumpIngest()
+	{
+		if (!m_IngestStarted || m_IngestMerged) return;
+		if (!m_IngestReady.load()) return;
+		if (m_IngestThread.joinable()) m_IngestThread.join();
+		m_IngestMerged = true;
+
+		// Curated data is already loaded, so Add/Append (which skip existing
+		// names) let curated win any collision - same order as the old sync load.
+		int total = 0;
+		const size_t cBefore = m_Cities.All().size();
+		m_Cities.Add(m_IngestCitiesTmp.All());
+		total += (int)(m_Cities.All().size() - cBefore);
+		total += m_Events.Append(m_IngestEventsTmp.All());
+		total += m_People.Append(m_IngestPeopleTmp.All());
+		if (total > 0)
+			HZ_INFO("SearchIngest merged (async): {} record(s).", total);
+	}
+
 	// M155: parse the enrichment cache OFF the main thread (it is the biggest
 	// file in the app, 3.75MB, and was freezing the loading screen). The parse
 	// touches only the file; results are applied on the main thread by
@@ -634,7 +609,6 @@ namespace HistoricalMap {
 					m_Selected->Civ.Summary      = e.Summary;
 					m_Selected->Civ.WikipediaUrl = e.Wikipedia;
 					m_Selected->Civ.Mentions     = e.Mentions;
-					CancelFetch();
 				}
 			});
 	}
@@ -675,7 +649,6 @@ namespace HistoricalMap {
 			}
 		}
 		m_HasLastClick = false;
-		CancelFetch();
 
 		// Smooth fly-to + zoom-in: set the orbit camera to look at the
 		// snapshot's centroid, and pull the distance in close.
@@ -1089,7 +1062,6 @@ namespace HistoricalMap {
 		m_SelectedCityName.clear();
 		m_SelectedCountryName.clear();
 		m_SelectedHitName.clear();
-		CancelFetch();
 
 		m_SelectedEventIndex = eventIndex;
 		m_AnalysisSelected   = false;   // M108: the event takes the window
@@ -1227,7 +1199,7 @@ namespace HistoricalMap {
 				if (r.Ok)
 				{
 					ConceptGraph g = ParseConceptGraph(r.Text, subject);
-					if (g.Ok) { m_Concept = std::move(g); m_ConceptState = FetchState::Loaded; return; }
+					if (g.Ok) { m_Concept = std::move(g); m_ConceptState = FetchState::Loaded; IngestConceptTimelineToEvents(); return; }
 				}
 				// Constrained attempt failed → retry once without the schema.
 				m_LlmAsk->AskAsync(sys, usr, [this, myTok, subject](LlmResult r2)
@@ -1236,7 +1208,7 @@ namespace HistoricalMap {
 					if (r2.Ok)
 					{
 						ConceptGraph g = ParseConceptGraph(r2.Text, subject);
-						if (g.Ok) { m_Concept = std::move(g); m_ConceptState = FetchState::Loaded; return; }
+						if (g.Ok) { m_Concept = std::move(g); m_ConceptState = FetchState::Loaded; IngestConceptTimelineToEvents(); return; }
 						m_ConceptError = T("AI reply could not be parsed - try again.");
 					}
 					else
@@ -1265,6 +1237,54 @@ namespace HistoricalMap {
 			launch(std::string());
 	}
 
+	// M158: after a Concept Lens resolves, quietly verify each timeline
+	// milestone against Wikipedia in the background. If Wikipedia HAS an
+	// article for it, add it to the Events element list (so it shows in the
+	// Controls list and on the time scrubber). Nothing is shown inside the
+	// lens itself, and relationship-tree nodes are deliberately NOT ingested.
+	// Session-only: these events live in memory and are never written to disk.
+	void HistoricalMapLayer::IngestConceptTimelineToEvents()
+	{
+		if (!m_Wiki) return;
+		const std::string subject = m_Concept.Subject;
+		const uint64_t    tok     = m_ConceptToken;
+
+		// Snapshot the milestones so the async callbacks don't depend on
+		// m_Concept, which a later lens run may replace.
+		struct Pending { std::string title; std::string summary; int year; };
+		std::vector<Pending> items;
+		for (const auto& m : m_Concept.Timeline)
+		{
+			std::string t = m.Title.empty() ? m.Date : m.Title;
+			if (t.empty()) continue;
+			items.push_back({ t, m.Summary, m.Year });
+		}
+
+		for (const auto& p : items)
+		{
+			m_Wiki->FetchSummaryAsync(p.title,
+				[this, tok, subject, p](WikipediaSummary s)
+			{
+				if (tok != m_ConceptToken) return;   // a newer lens superseded this run
+				if (!s.Ok) return;                    // Wikipedia has no such article -> skip
+				HistoricalEvent e;
+				e.Prov.Ingested  = true;
+				e.Prov.Source    = "wikipedia";
+				e.Prov.SourceUrl = s.PageUrl;
+				e.Name        = s.Title.empty() ? p.title : s.Title;   // canonical wiki title
+				e.Description  = s.Extract.empty() ? p.summary : s.Extract;
+				e.CivName      = subject;             // group this lens's events together
+				e.Year         = p.year;
+				e.FromAi       = true;                // amber marker / list provenance
+				e.Kind         = "event";
+				if (s.HasCoords) { e.Location = LatLon{ s.Lat, s.Lon }; e.HasCoords = true; }
+				else             { e.Location = LatLon{ 0.0f, 0.0f };   e.HasCoords = false; }
+				m_Events.Append({ e });
+				SearchIngest::AppendEvent(e);   // M158: persist to the ingest library
+			});
+		}
+	}
+
 	void HistoricalMapLayer::RefreshElementRelations()
 	{
 		const NavEntry cur = CaptureNav();
@@ -1272,6 +1292,7 @@ namespace HistoricalMap {
 		if (cur.Kind == NavEntry::Target::Event ||
 		    cur.Kind == NavEntry::Target::Person ||
 		    cur.Kind == NavEntry::Target::City ||
+		    cur.Kind == NavEntry::Target::Country ||
 		    cur.Kind == NavEntry::Target::Civ)
 			key = std::to_string((int)cur.Kind) + "\x1f" + cur.Name;
 		if (key == m_RelKey) return;
@@ -1326,7 +1347,7 @@ namespace HistoricalMap {
 			y1 = m_YearMax;
 			loc = cc->Location; hasLoc = true;
 		}
-		else   // Civ
+		else if (cur.Kind == NavEntry::Target::Civ)
 		{
 			const Civilization* cv = nullptr;
 			for (const auto& q : m_Regions.All())
@@ -1341,6 +1362,13 @@ namespace HistoricalMap {
 				hasLoc = true;
 			}
 			civName = cv->Name;
+		}
+		else   // Country (present-day): gather elements near its point (M156)
+		{
+			const Country* coc = m_Countries.Find(cur.Name);
+			if (!coc) { m_RelKey.clear(); return; }
+			y0 = m_Year; y1 = m_YearMax;
+			loc = coc->Location; hasLoc = true;
 		}
 
 		m_RelFocusLoc    = loc;
@@ -1573,7 +1601,6 @@ namespace HistoricalMap {
 				m_AnalysisSelected   = false;
 				m_SelectedPersonName = e.Name;
 				m_Year = glm::clamp(e.Year, m_YearMin, m_YearMax);
-				CancelFetch();
 				return;
 
 			case NavEntry::Target::Event:
@@ -1605,7 +1632,6 @@ namespace HistoricalMap {
 					m_SelectedCityName = e.Name;
 				}
 				m_Year = glm::clamp(e.Year, m_YearMin, m_YearMax);
-				CancelFetch();
 				return;
 
 			default:

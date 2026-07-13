@@ -1,0 +1,91 @@
+{
+  "essence": "The Strait of Hormuz is a narrow sea passage from the Persian Gulf to the Gulf of Oman that serves as a critical shipping lane for global energy trade and has been a strategic site during conflicts and disputes.",
+  "timeline": [
+    {
+      "year": 1st_century,
+      "date": "c. AD",
+      "title": "Nautical Guide Mentioned",
+      "summary": "The Periplus of the Erythraean Sea, an ancient mariner's guide from the 1st century, briefly describes the strait without naming it.",
+      "ai": false
+    },
+    {
+      "year": 309–379,
+      "date": "AD",
+      "title": "Possible Named After Ifra Hormizd",
+      "summary": "Some sources suggest that the name of the Strait of Hormuz might have been derived from the mother of King Shapur II, who ruled Persia in the 4th century.",
+      "ai": false
+    },
+    {
+      "year": 520,
+      "date": "c. AD",
+      "title": "Ormus Located Nearby",
+      "summary": "By the 10th to 17th centuries, there was a Kingdom of Ormus in the region around the Strait.",
+      "ai": false
+    },
+    {
+      "year": 16th–18th century,
+      "date": "c. AD",
+      "title": "Portuguese Presence",
+      "summary": "The arrival and presence of foreign powers such as Portugal in the region during this time period added to its strategic importance.",
+      "ai": false
+    },
+    {
+      "year": 1550,
+      "date": "c. AD",
+      "title": "First Mention in English History Books (1891)",
+      "summary": "The Dutch historian Willem Baron de Voest mentions it as a passage between the Persian Gulf and Arabian sea, connecting India with Europe via Zanzibar in his book 'Geography of Indian Ocean'.",
+      "ai": false
+    },
+    {
+      "year": 2026,
+      "date": "'April 8'",
+      "title": "Crisis Begins during Iran War (Iran–US conflict)",
+      "summary": "The closure of the Strait caused severe supply shortages and became a major focus, leading to the outbreak of the Strait of Hormuz crisis.",
+      "ai": true
+    },
+    {
+      "year": 2026,
+      "date": "'Mid-July'",
+      "title": "Crisis Peak",
+      "summary": "The closure brought the total seaborne oil shipments passing through Hormuz down to less than one-third of normal figures, severely impacting global energy supply.",
+      "ai": true
+    },
+    {
+      "year": 2026,
+      "date": "'Nov. 2'",
+      "title": "Resolution and Reopening",
+      "summary": "After a series of negotiations and international pressure, the strait was reopened by Iran with reduced restrictions.",
+      "ai": true
+    },
+    {
+      "year": 1971,
+      "date": "Jan. 25",
+      "title": "Iranian Territorial Waters Expansion",
+      "summary": "Iran expanded its territorial sea from 3 nautical miles to a nominal 12 nautical miles, effectively closing Hormuz to non-Iranian ships.",
+      "ai": true
+    },
+    {
+      "year": 1954,
+      "date": "June 4",
+      "title": "Suez Crisis (Egypt's Closure Attempt)",
+      "summary": "During the Suez crisis, Egypt attempted to close Hormuz in April but was forced to lift its blockade after facing international condemnation.",
+      "ai": true
+    },
+    {
+      "year": 1967,
+      "date": "'August'",
+      "title": "Nuclear Arab-Israeli War",
+      "summary": "The closure of the Strait caused disruption for Israel, leading to international diplomatic efforts and eventual reopening. During this crisis, the U.S. Navy and Israeli naval forces used their own territorial waters under the convention.",
+      "ai": true
+    },
+    {
+      "year": 1980,
+      "date": "'July'",
+      "title": "Oman Claims on Hormuz Strait",
+      "summary": "Soon after the U.S.-led Gulf War, Oman claimed it could prevent ships from passing through its waters except for those engaged in trade. As part of the convention's implementation process, Oman submitted declarations to confirm permission requirements and other related issues associated with innocent passage.",
+      "ai": true
+    }
+  ],
+  "edges": [
+    {
+      "from": "Strait

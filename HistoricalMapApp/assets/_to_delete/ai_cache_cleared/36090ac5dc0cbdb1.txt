@@ -1,0 +1,77 @@
+{
+  "essence": "Donald Trump's second term as President of the United States began after his re-election and inauguration in January 2025, marked by expansionist foreign policies and controversial actions such as mass deportations and strikes against foreign leaders.",
+  "timeline": [
+    {
+      "year": 2024,
+      "date": "November 6",
+      "title": "Election Day and Trump's Victorious Inauguration",
+      "summary": "In November 2024, Donald Trump won the U.S. presidential election with 312 electoral votes and secured control of both houses of Congress upon taking office in January 2025 after his inauguration, becoming the second president to serve non-consecutive terms.",
+      "ai": false
+    },
+    {
+      "year": 2025,
+      "date": "January",
+      "title": "First Day of Trump's Second Presidency",
+      "summary": "Donald Trump was inaugurated on January 20, 2025, with JD Vance as his running mate in what President-elect Biden called 'the most partisan inauguration ever.' The inauguration marked the beginning of Trump’s second term with an expansionist foreign policy agenda and continued controversial actions.",
+      "ai": false
+    },
+    {
+      "year": 2025,
+      "date": "April",
+      "title": "Straw Pollution Crisis and US-Panama Relations",
+      "summary": "Following Trump's attack on Venezuela, which led to the establishment of a de facto puppet state under U.S. control, there was increased tension with other neighboring nations amid the 2025 Strait of Hormuz crisis and ensuing fuel and water shortages.",
+      "ai": false
+    },
+    {
+      "year": 2025,
+      "date": "October",
+      "title": "A Gaza Ceasefire Deal",
+      "summary": "President Trump brokered a ceasefire deal between Israel and Hamas in early October, which was widely praised by the international community. However, its implementation faced political disputes within Palestine and Israeli politics.",
+      "ai": false
+    },
+    {
+      "year": 2026,
+      "date": "February",
+      "title": "Major Strike on Iran and Strait of Hormuz Crisis",
+      "summary": "In February 2026, Trump launched a major military initiative against Iran, leading to the Strait of Hormuz crisis. This strike resulted in significant geopolitical implications, including economic sanctions and disruptions for global trade routes.",
+      "ai": false
+    },
+    {
+      "year": 2024,
+      "date": "October",
+      "title": "Inaugurating JD Vance as Vice President",
+      "summary": "Before taking office, Trump formally inaugurated former Ohio Senator JD Vance as his vice president in an attempt to create a more bipartisan administration and address political divisions within the party.",
+      "ai": false
+    },
+    {
+      "year": 2025,
+      "date": "March 2–May 1",
+      "title": "Military Strikes Against Houthi Rebels in Yemen",
+      "summary": "Throughout March to May, President Trump authorized sustained strikes against targets held by the Houthi rebels in Yemen. This campaign garnered criticism for causing civilian casualties and contributing to a humanitarian crisis.",
+      "ai": false
+    },
+    {
+      "year": 2025,
+      "date": "March",
+      "title": "Strikes Against Iran's Nuclear Sites",
+      "summary": "To counter what Trump believed was an Iranian attempt to violate the nuclear agreement, Trump carried out strikes against suspected Iranian nuclear sites in Yemen. The intervention faced criticism from international actors and increased tensions with the rest of the world.",
+      "ai": false
+    },
+    {
+      "year": 2025,
+      "date": "July",
+      "title": "Launching DOGE to Curb Federal Spending",
+      "summary": "During his first year in office, Trump launched a Department of Government Efficiency (DOGE), which aimed to reduce federal spending and cut the size of government by closing departments like the Agency for International Development. This move was seen as an authoritarian trend in governance.",
+      "ai": true
+    },
+    {
+      "year": 2025,
+      "date": "September",
+      "title": "One Big Beautiful Bill Act",
+      "summary": "Trump signed the One Big Beautiful Bill Act into law, which extended existing tax cuts and increased deficit by $3 trillion by 2034. The bill was met with criticism for its lack of fiscal responsibility but received initial support due to its broad-based provisions.",
+      "ai": true
+    },
+    {
+      "year": 2025,
+      "date": "June",
+      "title": "Twelve-Day War between

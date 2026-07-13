@@ -1,0 +1,4 @@
+清朝成立于1636年，一直持续到1912年。这是中国最后一个封建王朝，由满族建立。
+
+[[VIZ][{"op":"mark","target":"Qing Dynasty","color":"gold","size":0.5,"note":"Qing Dynasty"},{"op":"link","from":"Qing Dynasty","to":"China","color":"black"}]]
+[[VIZ][{"op":"mark","target":"1636","color":"gold","note":"清朝建立"},{"op":"flyto","target":"1636"},{"op":"year","value":1636}]]

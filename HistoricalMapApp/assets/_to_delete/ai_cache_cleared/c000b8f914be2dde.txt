@@ -1,0 +1,82 @@
+{
+  "essence": "Papua New Guinea is an island country in Oceania, comprising the eastern half of the island of New Guinea and surrounding islands, with complex historical ties to Australia and its own diverse linguistic and cultural landscape.",
+  "timeline": [
+    {
+      "year": 42000,
+      "date": "370 ka BP",
+      "title": "First Human Settlements",
+      "summary": "Archaeological evidence suggests modern humans first arrived in what became New Guinea, Australia, and the Bismarck Archipelago around this date, with initial settlements thought to have occurred as early as 42,000 to 45,000 years ago. By 37,000 years ago, people had already diverged from each other independently.",
+      "ai": false
+    },
+    {
+      "year": 8000,
+      "date": "9k BP",
+      "title": "Isolation of New Guinea",
+      "summary": "Rising sea levels isolated parts of New Guinea from Australia around this time, but prior to the formation of large-scale agricultural communities and trade networks.",
+      "ai": false
+    },
+    {
+      "year": 7000,
+      "date": "9k BP",
+      "title": "Domestication of Plants in Highlands",
+      "summary": "Agriculture, with the domestication of plants including sago, Canarium indicum, and karuka, was independently developed around this time in the New Guinea highlands.",
+      "ai": false
+    },
+    {
+      "year": 3300,
+      "date": "4k BP",
+      "title": "Lapita Culture Arrival",
+      "summary": "Austronesian-speaking peoples of the Lapita culture reached the Bismarck Archipelago, with presence in coastal areas recorded from around 500 BC. They likely also inhabited the mainland during this period.",
+      "ai": false
+    },
+    {
+      "year": 1949,
+      "date": "",
+      "title": "Union and Name Change",
+      "summary": "The Territory of Papua and New Guinea united as a single administrative entity in 1949, leading to the adoption of the hyphenated name 'Papua-New Guinea'. This name was later simplified to 'Papua New Guinea' upon independence.",
+      "ai": false
+    },
+    {
+      "year": 1975,
+      "date": "",
+      "title": "Independence",
+      "summary": "Papua New Guinea gained full independence from Australia as a Commonwealth realm in 1975, with Edmund Barton serving as the Governor-General.",
+      "ai": false
+    },
+    {
+      "year": 2023,
+      "date": "",
+      "title": "Population and Political Structure",
+      "summary": "In 2023, Papua New Guinea's population is estimated to be around 11.8 million with approximately 14% living in urban areas. The country operates under a Westminster system of government with a unicameral legislative body.",
+      "ai": false
+    },
+    {
+      "year": 2025,
+      "date": "",
+      "title": "Amended Constitution and Christianity",
+      "summary": "In March 2025, the constitution was amended to adopt Christianity as the official state religion.",
+      "ai": true
+    },
+    {
+      "year": 1840,
+      "date": "",
+      "title": "Divisions in New Guinea",
+      "summary": "The eastern half of New Guinea was divided in 1884 between German-controlled British New Guinea in the north and British-controlled British New Guinea in the south, with control over both territories eventually ceded to Australia.",
+      "ai": false
+    },
+    {
+      "year": 1902,
+      "date": "",
+      "title": "Control of British New Guinea",
+      "summary": "Australia occupied German-controlled New Guinea during World War I and administered the Territory of Papua as a League of Nations mandate following the war. Following formal administrative union in 1949, this became the Territory of Papua and New Guinea.",
+      "ai": false
+    },
+    {
+      "year": 1968,
+      "date": "",
+      "title": "Name Change Competition",
+      "summary": "In the 1960s, there was a debate around whether to adopt a new name for the Territory upon independence. 'Niugini' won a competition held by the South Pacific Post and adopted by some nationalist groups while 'Pagini' was favored by a parliamentary committee into constitutional development.",
+      "ai": false
+    },
+    {
+      "year": 19

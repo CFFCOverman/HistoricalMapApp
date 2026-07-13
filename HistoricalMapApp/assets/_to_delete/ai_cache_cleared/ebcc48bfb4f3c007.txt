@@ -1,0 +1,101 @@
+{
+  "essence": "Comoros is an archipelagic country on three main volcanic islands in Southeast Africa, with Islam as its predominant religion and a history marked by foreign influence, including from Portugal.",
+  "timeline": [
+    {
+      "year": 632,
+      "date": "July",
+      "title": "Islamic Conversion Legend",
+      "summary": "According to legend, the islanders dispatched an emissary to Mecca upon hearing of Islam and eventually converted with support from Arab merchants who brought the religion.",
+      "ai": false
+    },
+    {
+      "year": 933,
+      "date": "",
+      "title": "First Portuguese Mention",
+      "summary": "According to Al-Masudi, early accounts describe the Comoros as 'Perfume Islands' with Islamic trade and merchants visiting the islands since at least the ninth century.",
+      "ai": false
+    },
+    {
+      "year": 1503,
+      "date": "July",
+      "title": "Portuguese Encounter",
+      "summary": "Vasco da Gama's second fleet made its first documented visit to the Comoros islands, establishing a port in Mozambique by the end of the 16th century where they resupplied.",
+      "ai": true
+    },
+    {
+      "year": 1870,
+      "date": "",
+      "title": "Geographical Study",
+      "summary": "'Essai sur les Comores' was written in this year by Alfred Gevrey, proposing the etymology of 'Comoros' from Arabic Jazr al-Qumr which may have referred to a region with notable astronomical phenomena.",
+      "ai": false
+    },
+    {
+      "year": 1906,
+      "date": "",
+      "title": "French Colonization Begins",
+      "summary": "During this year, French and Swedish explorers discovered islands in the Comoros and French began settling on Anjouan.",
+      "ai": false
+    },
+    {
+      "year": 1955,
+      "date": "",
+      "title": "Declaration of Independence Attempt",
+      "summary": "A movement for independence within the Union was initiated, though it did not result in success at this time.",
+      "ai": false
+    },
+    {
+      "year": 1974,
+      "date": "",
+      "title": "Treaty of Accession of Mayotte",
+      "summary": "A treaty of accession to provide better access and trade routes for its members, including Comoros, was enacted between the French and their overseas departements in this year.",
+      "ai": false
+    },
+    {
+      "year": 1975,
+      "date": "",
+      "title": "Independence",
+      "summary": "Comoros declared independence from France on July 6th, establishing a sovereign state consisting of Grande Comore and the outer islands.",
+      "ai": false
+    },
+    {
+      "year": 2011,
+      "date": "",
+      "title": "Mayotte Becomes Department",
+      "summary": "Following a referendum that was passed by an overwhelming majority, Mayotte became an overseas department of France, becoming the first island to do so.",
+      "ai": false
+    },
+    {
+      "year": 2023,
+      "date": "",
+      "title": "Income Inequality",
+      "summary": "Based on data from 2023, Comoros had the least income inequality among similar African countries while remaining a country with substantial poverty especially in rural areas.",
+      "ai": false
+    }
+  ],
+  "edges": [
+    {
+      "from": "Comoros",
+      "to": "Mayotte",
+      "rel": "Neighboring Territory Administered by France",
+      "ai": true
+    },
+    {
+      "from": "Comoros",
+      "to": "Anjouan",
+      "rel": "Outer Island of Comoros'",
+      "ai": false
+    },
+    {
+      "from": "Comoros",
+      "to": "Mohéli",
+      "rel": "Other Outer Islands of Comoros'",
+      "ai": false
+    },
+    {
+      "from": "European Colonialism",
+      "to": "Comoros/Anjouan",
+      "rel": "French Colonization",
+      "ai": true
+    }
+  ]
+}

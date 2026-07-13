@@ -1,0 +1,100 @@
+{
+  "essence": "Apollo 11 was the space mission that successfully landed humans on the Moon for the first time, culminating in Neil Armstrong and Buzz Aldrin's moonwalk on July 20, 1969.",
+  "timeline": [
+    {
+      "year": 1957,
+      "date": "October",
+      "title": "Sputnik launched",
+      "summary": "The Soviet Union successfully launches Sputnik 1, the first artificial satellite and a significant geopolitical blow to the United States.",
+      "ai": false
+    },
+    {
+      "year": 1960,
+      "date": "April",
+      "title": "Yuri Gagarin orbits Earth",
+      "summary": "The Soviet Union's Yuri Gagarin completes the first human spaceflight and orbit around the Earth, further solidifying its position in the Space Race.",
+      "ai": false
+    },
+    {
+      "year": 1961,
+      "date": "May 5th",
+      "title": "Alan Shepard aboard Mercury-Redstone 3 (Mercury-Phenix)",
+      "summary": "The United States responds with Alan Shepard's suborbital flight, becoming the first American in space.",
+      "ai": false
+    },
+    {
+      "year": 1961,
+      "date": "May 25th",
+      "title": "Urgent National Needs Address",
+      "summary": "President Kennedy states his goal to send an American to the Moon by 1970, setting the stage for Project Apollo.",
+      "ai": false
+    },
+    {
+      "year": 1962,
+      "date": "September 12th",
+      "title": "Houston Rice University speech",
+      "summary": "President Kennedy urges a commitment to landing an American on the Moon before the decade is out, marking renewed focus on Apollo project.",
+      "ai": false
+    },
+    {
+      "year": 1963,
+      "date": "July 20th",
+      "title": "Project Gemini and Advanced Launch Studies started",
+      "summary": "The United States begins preparations for Project Gemini to increase astronaut capabilities and conduct long-duration missions, laying groundwork for future Moon landings.",
+      "ai": false
+    },
+    {
+      "year": 1967,
+      "date": "",
+      "title": "Apollo 1 fire",
+      "summary": "A fatal fire aboard Apollo 1 results in loss of three astronauts; this incident had to be rectified as it threatened the entire success of the Apollo program.",
+      "ai": true
+    },
+    {
+      "year": 1967,
+      "date": "",
+      "title": "Luna 15 lunar impact",
+      "summary": "Despite having earlier lead in spaceflight, the Soviet Union's Luna 15 crashes on the Moon while NASA's Apollo team is still on the Moon.",
+      "ai": true
+    },
+    {
+      "year": 1968,
+      "date": "",
+      "title": "Lunar Orbiter program",
+      "summary": "The United States successfully launches six Lunar Orbiter missions, providing valuable data to locate suitable landing sites for the Apollo mission.",
+      "ai": true
+    },
+    {
+      "year": 1968,
+      "date": "",
+      "title": "First US manned space launch",
+      "summary": "Gemini 4 completes an orbit around Earth, marking a significant stride forward in spacecraft capabilities and setting the foundation for potential future Moon missions.",
+      "ai": false
+    },
+    {
+      "year": 1968,
+      "date": "",
+      "title": "First live telecast from space",
+      "summary": "Gemini IV transmits images to Earth, marking a public milestone in the Space Race as Americans observe and celebrate this historic footage.",
+      "ai": true
+    },
+    {
+      "year": 1969,
+      "date": "",
+      "title": "Apollo 8 mission",
+      "summary": "Apollo 8's successful circumnavigation of the Moon sets the stage for landing on the lunar surface, demonstrating capabilities essential for Apollo 11.",
+      "ai": false
+    },
+    {
+      "year": 1969,
+      "date": "",
+      "title": "July 20th",
+      "summary": "Apollo 11 performs a powered descent to the Moon and Neil Armstrong and Buzz Aldrin become the first humans to walk on lunar surface.",
+      "ai": true
+    }
+  ],
+  "edges": [
+    {
+      "from": "Apollo 11",
+      "to": "Project Gemini",
+      "rel": "Preceded by an early crewed project to test

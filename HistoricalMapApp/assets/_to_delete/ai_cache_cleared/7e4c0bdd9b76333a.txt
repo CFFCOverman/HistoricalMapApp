@@ -1,0 +1,3 @@
+[VIZ]{-}
+{"viz":[{"op":"mark","target":"Elon Musk","color":"red"},{"op":"link","from":"Trump–Musk feud (2025 CE)","to":"Elon Musk"},{"op":"year","value":2025}]}
+[VIZ]{-}

@@ -207,6 +207,20 @@ namespace HistoricalMap {
 		if (ImGui::SmallButton(T("AI deep answer##pinf"))) RunDeepAnswer(p.Name);
 		ImGui::SameLine();
 		if (ImGui::SmallButton(T("Concept lens##pinf"))) RunConceptLens(p.Name);
+		ImGui::SameLine();
+		if (ImGui::SmallButton(T("Open Wikipedia##pinf")))
+			OpenUrl(WikipediaSearchUrl(p.Name));
+		// M160: birthplace-based map links, matching the civ/country cards. Only
+		// when the person carries a real birthplace (not the 0,0 default).
+		if (p.BirthPlace.Latitude != 0.0f || p.BirthPlace.Longitude != 0.0f)
+		{
+			ImGui::SameLine();
+			if (ImGui::SmallButton(T("Open in Google Maps##pinf")))
+				OpenUrl(GoogleMapsUrl(p.BirthPlace.Latitude, p.BirthPlace.Longitude));
+			ImGui::SameLine();
+			if (ImGui::SmallButton(T("Street View##pinf")))
+				OpenUrl(StreetViewUrl(p.BirthPlace.Latitude, p.BirthPlace.Longitude));
+		}
 
 		// M102/M105: ingested people are editable here too.
 		DrawProvenance(p.Prov, IngestFile::Persons, p.Name, "pinf");
@@ -1162,10 +1176,23 @@ namespace HistoricalMap {
 					{
 						const auto& ms = m_Concept.Timeline[i];
 						const std::string dlbl = ms.Date.empty() ? FormatYear(ms.Year) : ms.Date;
-						const std::string head = dlbl + "  " + ms.Title + "##cms" + std::to_string(i);
+						// Header text, then an "Info" button AFTER it (M156). One
+						// button that summons a separate full-toolset Info window
+						// for this milestone - instead of cramming every tool into
+						// the row. The main Information window is not disturbed.
 						ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.60f, 0.82f, 0.98f, 1.0f));
-						if (ImGui::Selectable(head.c_str())) m_Year = ms.Year;
+						ImGui::TextUnformatted((dlbl + "  " + ms.Title).c_str());
 						ImGui::PopStyleColor();
+						ImGui::SameLine();
+						const std::string ib = std::string(T("Info")) + "##cmi" + std::to_string(i);
+						if (ImGui::SmallButton(ib.c_str()))
+						{
+							m_Year              = ms.Year;   // fly the globe to this year too
+							m_MilestoneName     = ms.Title;
+							m_MilestoneDate     = dlbl;
+							m_MilestoneSummary  = ms.Summary;
+							m_ShowMilestoneInfo = true;
+						}
 						if (ms.AiOnly)
 						{
 							ImGui::SameLine();
@@ -1203,6 +1230,66 @@ namespace HistoricalMap {
 			std::string sub = m_ConceptPending; m_ConceptPending.clear();
 			RunConceptLens(sub);
 		}
+	}
+
+
+	// M156: the "Info" window summoned from a concept-timeline milestone. Shows
+	// the milestone's text plus the full NAME-based tool set (Read here / AI
+	// deep answer / Concept lens / Open Wikipedia) + the Wikipedia body and the
+	// inline deep answer. A separate window - it never disturbs the first-layer
+	// Information window. No map/street buttons: a milestone has no coordinates.
+	void HistoricalMapLayer::DrawMilestoneInfoWindow()
+	{
+		if (!m_ShowMilestoneInfo) return;
+
+		ImGui::SetNextWindowSize(ImVec2(430.0f, 380.0f), ImGuiCond_FirstUseEver);
+		const std::string title = std::string(T("Info")) + ": " +
+		                          LD(m_MilestoneName) + "###MilestoneInfo";
+		if (!ImGui::Begin(title.c_str(), &m_ShowMilestoneInfo))
+		{
+			ImGui::End();
+			return;
+		}
+
+		ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.95f, 0.78f, 0.35f, 1.0f));
+		ImGui::TextWrapped("%s", LD(m_MilestoneName).c_str());
+		ImGui::PopStyleColor();
+		ImGui::Separator();
+		if (ImGui::SmallButton(T("Read here##mi")))      OpenReader(m_MilestoneName);
+		ImGui::SameLine();
+		if (ImGui::SmallButton(T("AI deep answer##mi"))) RunDeepAnswer(m_MilestoneName);
+		ImGui::SameLine();
+		if (ImGui::SmallButton(T("Concept lens##mi")))   RunConceptLens(m_MilestoneName);
+		ImGui::SameLine();
+		if (ImGui::SmallButton(T("Open Wikipedia##mi")))
+			OpenUrl(WikipediaSearchUrl(m_MilestoneName));
+
+		DrawWikiBody(m_MilestoneName);
+		DrawDeepAnswerInline(m_MilestoneName);
+
+		ImGui::End();
+	}
+
+
+	// M159: register the console's app-specific commands. Console.h itself
+	// knows nothing about our databases - "/data" is injected here as a
+	// lambda that reads the live counts. Adding a command later never touches
+	// the console module or the layer's core loop.
+	void HistoricalMapLayer::SetupConsoleCommands()
+	{
+		m_Console.Register("/data", "record counts",
+			[this](Console& c, const std::string&)
+		{
+			size_t aiEv = 0, curEv = 0;
+			for (const auto& e : m_Events.All()) { if (e.FromAi) ++aiEv; if (e.Current) ++curEv; }
+			c.Print("-- data counts --");
+			c.Print("events        : " + std::to_string(m_Events.All().size())
+			        + "  (ai " + std::to_string(aiEv) + ", current " + std::to_string(curEv) + ")");
+			c.Print("people        : " + std::to_string(m_People.All().size()));
+			c.Print("cities        : " + std::to_string(m_Cities.All().size()));
+			c.Print("countries     : " + std::to_string(m_Countries.All().size()));
+			c.Print("civilizations : " + std::to_string(m_Regions.All().size()));
+		});
 	}
 
 

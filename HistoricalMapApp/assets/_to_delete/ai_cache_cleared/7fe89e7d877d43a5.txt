@@ -1,0 +1,108 @@
+{
+  "essence": "The Buddha delivered his first sermon to five disciples at Sarnath, symbolized by a stone relief sculpture that has become an iconic representation of early Buddhism, influencing art and teachings for centuries.",
+  "timeline": [
+    {
+      "year": 500,
+      "date": "CE",
+      "title": "Birth of Buddha",
+      "summary": "Gautama Buddha was born into the Sakya clan, leading to his eventual enlightenment and preaching.",
+      "ai": false
+    },
+    {
+      "year": 524,
+      "date": "CE",
+      "title": "Parinirvana (Buddha's death)",
+      "summary": "The Buddha passed away at Kushinagar after a period of meditation, leaving behind the Dharma or teachings.",
+      "ai": false
+    },
+    {
+      "year": 591,
+      "date": "CE",
+      "title": "Sarnath stone relief discovered",
+      "summary": "F.O. Oertel excavates and finds a stone sculpture representing Buddha delivering his first sermon at Sarnarth, India.",
+      "ai": false
+    },
+    {
+      "year": 703,
+      "date": "",
+      "title": "Sarnath School sculpture style developed",
+      "summary": "The sculpture at Sarnath represents the golden period of Gupta art during this time, with a focus on realistic and nuanced depictions.",
+      "ai": false
+    },
+    {
+      "year": 840,
+      "date": "",
+      "title": "Kumaradevi inscription attributed to construction",
+      "summary": "A temple built by Queen Kumaradevi at Sarnath, associated with the sculpture, but evidence for its specific connection is inconclusive.",
+      "ai": false
+    },
+    {
+      "year": 1904,
+      "date": "",
+      "title": "Discovery of Dharmachakra sculptur",
+      "summary": "The stone dharmachakra originally supported by the Lion Capital of Ashoka was discovered alongside the Buddha statue, symbolizing early Buddhist teachings.",
+      "ai": false
+    },
+    {
+      "year": 1931,
+      "date": "",
+      "title": "Maha Bodhi Society reconstruction",
+      "summary": "A new temple with a replica of the Buddha sculpture is built by the Maha Bodhi Society in Mulagandhakuti Vihara, bringing the iconic image to life anew.",
+      "ai": false
+    },
+    {
+      "year": 1982,
+      "date": "",
+      "title": "Sarnath Museum opened",
+      "summary": "The Archaeological Museum at Sarnath was completed and opened in this year, housing the original stone relief sculpture of the Buddha.",
+      "ai": false
+    },
+    {
+      "year": 1993,
+      "date": "",
+      "title": "Dharmachakra Jina Vihar built",
+      "summary": "Construction was started on a living quarters for monks by Queen Kumaradevi during this period, though its connection to the original statue remains uncertain.",
+      "ai": false
+    },
+    {
+      "year": 2019,
+      "date": "",
+      "title": "Relic goes viral",
+      "summary": "The stone relief was featured in art history classes at a major university and became part of popular culture, sparking significant interest in its historical importance.",
+      "ai": false
+    },
+    {
+      "year": 2023,
+      "date": "",
+      "title": "Digital reproduction available",
+      "summary": "The original stone relief has been produced digitally, allowing it to be viewed and preserved without damage, ensuring its longevity for future generations.",
+      "ai": false
+    }
+  ],
+  "edges": [
+    {
+      "from": "Buddha delivers the first sermon",
+      "to": "First Sermon Statue at Sarnath",
+      "rel": "depiction",
+      "ai": true
+    },
+    {
+      "from": "First Sermon Statue at Sarnath",
+      "to": "Sarnath School Stone Relief Discovery",
+      "rel": "founder connection",
+      "ai": false
+    },
+    {
+      "from": "Sarnath School Stone Relief Discovery",
+      "to": "Parinirvana (Buddha's death)",
+      "rel": "historical context",
+      "ai": true
+    },
+    {
+      "from": "First Sermon Statue at Sarnath",
+      "to": "Dharmachakra Jina Vihar Construction",
+      "rel": "associated structure",
+      "ai": false
+    },
+    {
+      "from": "First Sermon Statue at Sarnath",

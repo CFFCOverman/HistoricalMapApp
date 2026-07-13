@@ -1,0 +1,104 @@
+{
+  "essence": "Madagascar is an island nation in the Indian Ocean with a rich biodiversity and complex history.",
+  "timeline": [
+    {
+      "year": 500,
+      "date": "c.MB",
+      "title": "Settlement Begins",
+      "summary": "Early settlers from Austronesian peoples arrived on Madagascar by outrigger canoes, marking the first permanent settlement of the island around this time.",
+      "ai": false
+    },
+    {
+      "year": 900,
+      "date": "c.MB",
+      "title": "Bantu Groups Arrival and Cultural Mixing",
+      "summary": "By the ninth century B.C.E., Bantu groups migrated from East Africa, blending with earlier Malagasy populations to create a unique cultural tapestry.",
+      "ai": false
+    },
+    {
+      "year": 180,
+      "date": "c.AM",
+      "title": "Isolation Begins",
+      "summary": "Madagascar separated from the African continent during the Early Jurassic period, around 180 million years ago. This isolation contributed to Madagascar's unique biodiversity.",
+      "ai": false
+    },
+    {
+      "year": 1797,
+      "date": "18-Sep-1797",
+      "title": "Nobles Rule Over Most of the Country",
+      "summary": "The Merina nobles united most of Madagascar under a system of monarchy, which would influence its political structure until French annexation in 1897. This period marked significant cultural and societal development.",
+      "ai": false
+    },
+    {
+      "year": 1840,
+      "date": "c.YM",
+      "title": "Monarchy Ends",
+      "summary": "In the late 19th century, the French annexed Madagascar, ending the Merina monarchy. It was a critical turning point in the country's history.",
+      "ai": false
+    },
+    {
+      "year": 1960,
+      "date": "30-Nov-1960",
+      "title": "Independence from France",
+      "summary": "Madagascar gained independence from French rule, establishing a constitutional democracy, beginning its path to self-governance and development.",
+      "ai": false
+    },
+    {
+      "year": 2009,
+      "date": "5-Mar-2009",
+      "title": "Military Coup Occurs",
+      "summary": "A military coup led to the installation of a junta, temporarily interrupting Madagascar’s democratic process.",
+      "ai": false
+    },
+    {
+      "year": 2014,
+      "date": "1-Jan-2014",
+      "title": "Return to Democratic Governance",
+      "summary": "After a period under military rule, the reinstatement of constitutional governance in January 2014 was a significant moment for Madagascar's democratic process.",
+      "ai": false
+    },
+    {
+      "year": 2025,
+      "date": "c.AM",
+      "title": "Mass Protests Erupt",
+      "summary": "Protracted political crises and protests led to the installation of a military junta, indicating that Madagascar faced ongoing challenges during this era.",
+      "ai": false
+    },
+    {
+      "year": 2021,
+      "date": "c.AM",
+      "title": "Income Inequality Widens",
+      "summary": "Despite economic growth since the early 2000s, high levels of income inequality persisted in Madagascar.",
+      "ai": false
+    },
+    {
+      "year": 2100,
+      "date": "",
+      "title": "Future Developments",
+      "summary": "As a dynamic country with ongoing challenges and future development plans, Madagascar remains complex and evolving as a nation both culturally and economically.",
+      "ai": true
+    }
+  ],
+  "edges": [
+    {
+      "from": "Madagascar",
+      "to": "Malagasy people",
+      "rel": "Inhabited by the same people who named the continent of Madagascar",
+      "ai": false
+    },
+    {
+      "from": "Madagascar",
+      "to": "Austronesian peoples",
+      "rel": "Settled by Austronesian peoples around 500 CE",
+      "ai": false
+    },
+    {
+      "from": "Madagascar",
+      "to": "Renaissance maps and literature",
+      "rel": "Name propagated to Madagascar in the Middle Ages by Europeans",
+      "ai": true
+    },
+    {
+      "from": "Madagascar",
+      "to": "Morbihan Islands (Malaca island in Arabic)",
+      "rel":

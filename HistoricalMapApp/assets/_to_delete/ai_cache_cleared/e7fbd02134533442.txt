@@ -1,0 +1,105 @@
+{
+  "essence": "Zaire, later known as the Democratic Republic of Congo after 1965, was a one-party military dictatorship ruled by Mobutu Sese Seko from 1965 to 1997.",
+  "timeline": [
+    {
+      "year": 1965,
+      "date": "January",
+      "title": "Seizure of Power",
+      "summary": "Mobutu Sese Seko seized power in a military coup, declaring the Republic of Zaire with himself as its first president.",
+      "ai": true
+    },
+    {
+      "year": 1967,
+      "date": "April",
+      "title": "Formation of the MPR",
+      "summary": "Mobutu created the Popular Movement of the Revolution (MPR) to unify political power under a single party, marking Zaire's transition from a two-party system.",
+      "ai": true
+    },
+    {
+      "year": 1971,
+      "date": "",
+      "title": "Revised Constitution and Name Change",
+      "summary": "Mobutu implemented a new constitution and renamed the country to the Republic of Zaire, emphasizing state centralization and single-party rule.",
+      "ai": true
+    },
+    {
+      "year": 1965,
+      "date": "",
+      "title": "Independence & Name Change",
+      "summary": "Zaire became autonomous from Belgium but later changed its name to the Democratic Republic of Congo, reflecting a broader move towards African nationalism.",
+      "ai": false
+    },
+    {
+      "year": 1971,
+      "date": "",
+      "title": "Formation of the Central State",
+      "summary": "Zaire transitioned from a multiparty structure to a one-party state under Mobutu's leadership, with the MPR as the sole political force.",
+      "ai": true
+    },
+    {
+      "year": 1974,
+      "date": "",
+      "title": "New Constitution",
+      "summary": "Mobutu adopted a new constitution consolidating his power, centralizing executive authority and imposing single-party rule throughout the country.",
+      "ai": true
+    },
+    {
+      "year": 1990,
+      "date": "",
+      "title": "Declaring New Republic",
+      "summary": "Mobutu declared a new republic to cope with demands for change in response to weakened foreign support and internal demands after the Cold War.",
+      "ai": true
+    },
+    {
+      "year": 1997,
+      "date": "",
+      "title": "Restoration of Former Name",
+      "summary": "Zaire's name was restored to the Democratic Republic of the Congo following Laurent-Désiré Kabila's rebellion and government.",
+      "ai": false
+    },
+    {
+      "year": 1960,
+      "date": "",
+      "title": "Independence from Belgium",
+      "summary": "Zaire became independent, though the country name varied over time as reflected in its transitions through Zaire and then into the Democratic Republic of Congo.",
+      "ai": false
+    },
+    {
+      "year": 1978,
+      "date": "",
+      "title": "Five-Year Electoral Cycle",
+      "summary": "Mobutu's MPR elected him to a five-year presidency, with his nomination and confirmation via referendum cementing his absolute power.",
+      "ai": true
+    },
+    {
+      "year": 1967,
+      "date": "",
+      "title": "Party and Administrative Integration",
+      "summary": "The MPRA merged party and administrative responsibilities, extending the role of the state over all political realms including trade unions, youth movements, student organisations.",
+      "ai": true
+    },
+    {
+      "year": 1976,
+      "date": "",
+      "title": "Inner Contradictions",
+      "summary": "Mobutu's efforts to expand state influence and control over various sectors began generating inner contradictions and vulnerabilities leading up to political destabilization.",
+      "ai": true
+    },
+    {
+      "year": 1965,
+      "date": "",
+      "title": "Initial Coup and New Name",
+      "summary": "Mobutu's initial military coup in 1965 led to the renaming of Zaire as the Republic of Zaire on October 27, 1971.",
+      "ai": false
+    }
+  ],
+  "edges": [
+    {
+      "from": "Zaire",
+      "to": "Republic of Zaire",
+      "rel": "Rebranding and Consolidation",
+      "ai": true
+    },
+    {
+      "from": "Zaire",
+      "to": "

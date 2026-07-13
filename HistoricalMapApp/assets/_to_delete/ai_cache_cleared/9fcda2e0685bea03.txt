@@ -1,0 +1,4 @@
+奥斯曼帝国 (1299 CE – 1922 CE)，地处安纳托利亚，其鼎盛时期控制了东南欧、亚洲西部和北非。这是以突厥人为主的帝国之一。
+
+[[VIZ][{"op":"mark","target":"Ottoman Empire","color":"gold","size":0.5,"note":"Ottoman Empire"},{"op":"link","from":"Ottoman Empire","to":"Asia Minor","color":"grey"}]]
+[[VIZ][{"op":"mark","target":"1299","color":"gold","note":"奥斯曼帝国建立"},{"op":"flyto","target":"1299"},{"op":"year","value":1299}]]

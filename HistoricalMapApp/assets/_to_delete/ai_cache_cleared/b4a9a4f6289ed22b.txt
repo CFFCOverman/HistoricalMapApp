@@ -1,0 +1,3 @@
+南苏丹是位于东非的一个国家，在南部与苏丹相邻。南苏丹在1956年独立自英国成为贝努伊王国，随后在1956年至1956年间获得主权。
+
+[[VIZ][{"op":"mark","target":"South Sudan","color":"teal"},{"op":"link","from":"South Sudan","to":"苏丹"}]]
