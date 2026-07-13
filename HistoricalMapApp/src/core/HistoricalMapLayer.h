@@ -206,6 +206,30 @@ namespace HistoricalMap {
 		// summaries (EN + 中文) + related-polity mentions for every
 		// uncurated polity, caches them to disk, and hot-applies to the DB.
 		WorldEnrichment m_Enrichment;
+		// M155: the 3.75MB enrichment cache is PARSED on a worker thread, then
+		// APPLIED to the region DB in bounded chunks on the main thread (apply
+		// mutates shared state, so it must stay single-threaded). Keeps the
+		// loading screen from freezing on the biggest file.
+		std::thread                               m_EnrichCacheThread;
+		std::atomic<bool>                         m_EnrichCacheReady{ false };
+		std::vector<EnrichmentEntry> m_EnrichCache;
+		size_t                                    m_EnrichCacheAt = 0;
+		bool                                      m_EnrichCacheStarted = false;
+		bool                                      m_EnrichCacheDone = false;
+		void BeginEnrichmentCacheAsync();
+		void PumpEnrichmentCache();
+
+		// M155: regions_world.geojson is 3.1MB and yaml-cpp needs ~13s to parse
+		// it (per-coordinate node access). Parse it on a WORKER thread into a
+		// temp DB (touches only the file), then Merge into the live DB on the
+		// main thread once ready - so the loading screen never blocks on it.
+		RegionDatabase      m_RegionWorldTmp;
+		std::thread         m_RegionWorldThread;
+		std::atomic<bool>   m_RegionWorldReady{ false };
+		bool                m_RegionWorldStarted = false;
+		bool                m_RegionWorldMerged  = false;
+		void BeginRegionWorldAsync();
+		void PumpRegionWorld();
 		// M67: auto-fetch descriptions in the background (user setting).
 		bool m_AutoEnrich = true;
 
@@ -222,6 +246,7 @@ namespace HistoricalMap {
 		// screen paints first. Rendering/UI are gated on m_Initialized.
 		bool m_Initialized  = false;
 		int  m_PrimeFrames  = 0;
+		int  m_LoadStep     = 0;   // M155: staged loader progress (0..6)
 		void LazyInit();
 
 		// M70: window display mode (0 borderless FS / 1 maximized / 2 small).
@@ -245,7 +270,7 @@ namespace HistoricalMap {
 		// Apply the on-disk cache, then (if auto-enrich is on, or force=true)
 		// kick off the background worker. Idempotent: no-ops if already running
 		// or nothing needs enriching.
-		void StartEnrichment(bool force = false);
+		void StartEnrichment(bool force = false, bool applyCache = true);
 
 		// Data.
 		RegionDatabase m_Regions;

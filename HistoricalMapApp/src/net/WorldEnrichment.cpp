@@ -331,6 +331,16 @@ namespace HistoricalMap {
 		return applied;
 	}
 
+	std::vector<EnrichmentEntry> WorldEnrichment::ParseCache()
+	{
+		std::unordered_map<std::string, EnrichmentEntry> map;
+		ReadCache(map);
+		std::vector<EnrichmentEntry> out;
+		out.reserve(map.size());
+		for (auto& kv : map) out.push_back(std::move(kv.second));
+		return out;
+	}
+
 	// ------------------------------------------------------------------
 	//  Mentions: which other polity names appear in this summary?
 	// ------------------------------------------------------------------

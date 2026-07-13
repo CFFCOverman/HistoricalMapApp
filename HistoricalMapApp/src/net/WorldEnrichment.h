@@ -65,6 +65,12 @@ namespace HistoricalMap {
 		// call before any network work. Returns the number of records applied.
 		static int ApplyCacheFile(RegionDatabase& db);
 
+		// M155: parse the cache file into a flat list WITHOUT touching the
+		// RegionDatabase. Lets the heavy 3.75MB parse run on a worker thread;
+		// the caller then applies the entries on the main thread (ApplyEnrichment
+		// mutates shared state, so it must stay single-threaded).
+		static std::vector<EnrichmentEntry> ParseCache();
+
 		using ApplyFn = std::function<void(const EnrichmentEntry&)>;
 
 		// Begin filling the gaps. `needing` is the list of polity names that

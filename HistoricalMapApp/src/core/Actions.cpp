@@ -506,11 +506,101 @@ namespace HistoricalMap {
 		if (ec) { std::filesystem::remove(path, ec); std::filesystem::rename(tmp, path, ec); }
 	}
 
-	void HistoricalMapLayer::StartEnrichment(bool force)
+	// M155: parse regions_world.geojson (3.1MB, ~13s under yaml-cpp) on a WORKER
+	// thread into a temp DB - it touches only the file, so no shared state. The
+	// merge into the live DB happens on the main thread in PumpRegionWorld.
+	void HistoricalMapLayer::BeginRegionWorldAsync()
+	{
+		if (m_RegionWorldStarted) return;
+		m_RegionWorldStarted = true;
+		std::error_code ec;
+		if (!std::filesystem::exists("assets/data/regions_world.geojson", ec))
+		{
+			// No world layer yet (run tools/fetch_basemaps.py). Skip straight to
+			// enrichment so the curated civs still get their descriptions.
+			m_RegionWorldReady.store(true);
+			return;
+		}
+		m_RegionWorldThread = std::thread([this]
+		{
+			RegionLoader::LoadGeoJsonFile("assets/data/regions_world.geojson",
+				m_RegionWorldTmp, /*merge=*/false);
+			m_RegionWorldReady.store(true);   // temp DB published before the flag
+		});
+	}
+
+	void HistoricalMapLayer::PumpRegionWorld()
+	{
+		if (!m_RegionWorldStarted || m_RegionWorldMerged) return;
+		if (!m_RegionWorldReady.load()) return;
+		if (m_RegionWorldThread.joinable()) m_RegionWorldThread.join();
+		m_RegionWorldMerged = true;
+
+		std::vector<Civilization> civs = m_RegionWorldTmp.Extract();
+		if (!civs.empty())
+		{
+			m_Regions.Merge(std::move(civs));   // O(n) dedup, main thread
+			HZ_INFO("World country layer merged (async): {} total polities.",
+				m_Regions.All().size());
+		}
+		// All polities are in now - apply the enrichment cache (descriptions).
+		BeginEnrichmentCacheAsync();
+	}
+
+	// M155: parse the enrichment cache OFF the main thread (it is the biggest
+	// file in the app, 3.75MB, and was freezing the loading screen). The parse
+	// touches only the file; results are applied on the main thread by
+	// PumpEnrichmentCache in bounded chunks.
+	void HistoricalMapLayer::BeginEnrichmentCacheAsync()
+	{
+		if (m_EnrichCacheStarted) return;
+		m_EnrichCacheStarted = true;
+		m_EnrichCacheThread = std::thread([this]
+		{
+			auto v = WorldEnrichment::ParseCache();   // heavy parse, file-only
+			m_EnrichCache = std::move(v);             // published before the flag
+			m_EnrichCacheReady.store(true);
+		});
+	}
+
+	void HistoricalMapLayer::PumpEnrichmentCache()
+	{
+		if (!m_EnrichCacheStarted || m_EnrichCacheDone) return;
+		if (!m_EnrichCacheReady.load()) return;   // still parsing on the worker
+
+		// Apply a bounded chunk on the MAIN thread each frame (ApplyEnrichment
+		// mutates the region DB + localization, which the UI reads - so it must
+		// stay single-threaded; chunking keeps any single frame cheap).
+		const size_t kChunk = 400;
+		const size_t end = std::min(m_EnrichCache.size(), m_EnrichCacheAt + kChunk);
+		for (; m_EnrichCacheAt < end; ++m_EnrichCacheAt)
+		{
+			const auto& e = m_EnrichCache[m_EnrichCacheAt];
+			if (m_Regions.ApplyEnrichment(e.Name, e.Summary, e.Wikipedia, e.Mentions))
+			{
+				DataLocalization::AddRuntime(e.Name, e.NameZh);
+				DataLocalization::AddRuntime(e.Summary, e.SummaryZh);
+			}
+		}
+		if (m_EnrichCacheAt >= m_EnrichCache.size())
+		{
+			m_EnrichCacheDone = true;
+			if (m_EnrichCacheThread.joinable()) m_EnrichCacheThread.join();
+			m_EnrichCache.clear();
+			m_EnrichCache.shrink_to_fit();
+			// Cached descriptions are in; now start the network worker for
+			// whatever is STILL missing - without re-parsing the cache.
+			StartEnrichment(/*force=*/false, /*applyCache=*/false);
+		}
+	}
+
+	void HistoricalMapLayer::StartEnrichment(bool force, bool applyCache)
 	{
 		// Apply anything already on disk first (idempotent: only fills empty
 		// fields, never overwrites a curated entry or a duplicate translation).
-		WorldEnrichment::ApplyCacheFile(m_Regions);
+		// M155: skip when the caller already applied the cache asynchronously.
+		if (applyCache)
+			WorldEnrichment::ApplyCacheFile(m_Regions);
 
 		// Respect the user's auto-update choice: when off, we still show cached
 		// data but don't touch the network (avoids HTTP 429). The "Update now"

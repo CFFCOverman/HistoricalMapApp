@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 #include <optional>
+#include <unordered_set>
 
 #include "MapProjection.h"
 #include "Polygon.h"
@@ -144,15 +145,19 @@ namespace HistoricalMap {
 		// their curated entry; the incoming duplicate is dropped.
 		void Merge(std::vector<Civilization> civs)
 		{
+			// M155: O(n) dedup via a name set (was O(n^2) - 6M string compares
+			// for the 2473-polity world layer).
+			std::unordered_set<std::string> have;
+			have.reserve(m_Civs.size() + civs.size());
+			for (const auto& c : m_Civs) have.insert(c.Name);
 			for (auto& c : civs)
-			{
-				bool exists = false;
-				for (const auto& have : m_Civs)
-					if (have.Name == c.Name) { exists = true; break; }
-				if (!exists)
+				if (have.insert(c.Name).second)   // newly inserted => not a dup
 					m_Civs.push_back(std::move(c));
-			}
 		}
+
+		// M155: move the whole civ list out (used to hand a worker-parsed layer
+		// to the main thread without a deep copy).
+		std::vector<Civilization> Extract() { return std::move(m_Civs); }
 
 		// Enrichment (M67): fill a civ's empty metadata from the world-
 		// enrichment cache / live Wikipedia fetch. Curated fields always win —
