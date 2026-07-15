@@ -75,6 +75,18 @@ namespace HistoricalMap {
 		return (int)(t * t * 9000000.0f);
 	}
 
+	// City dot/label LOD threshold (M162). Steeper than the country curve
+	// (CityMinScore) so the 30k-city layer reveals in tiers: megacities far
+	// out, regional cities at mid-zoom, small towns only at the closest zoom.
+	// Usable dot range is [1.22R, 2.3R] (min zoom-in .. dots switch on).
+	static int CityDotMinScoreForDist(float dist)
+	{
+		const float R = GlobeView::kRadius;
+		const float u = glm::clamp((dist - 1.10f * R) / (2.3f * R - 1.10f * R),
+		                           0.0f, 1.0f);
+		return (int)(u * u * u * 8000000.0f);   // p=3, SMAX=8M
+	}
+
 	void HistoricalMapLayer::DrawGlobeLabels()
 	{
 		if (m_Cities.All().empty()) return;
@@ -93,16 +105,29 @@ namespace HistoricalMap {
 		const float tierA = TierAlpha(glm::length(camPos), R * 1.1f, R * 1.7f, R * 0.6f);
 		if (tierA <= 0.02f) return;
 
+		// M163: ESRI imagery attribution (required whenever satellite tiles are
+		// visible). Drawn here because DrawGlobeLabels runs inside the ImGui frame.
+		if (m_ShowSatellite && m_TileGlobe.Ready() &&
+		    glm::length(camPos) < GlobeView::kRadius * 1.7f)
+		{
+			ImDrawList* adl = ImGui::GetBackgroundDrawList();
+			const char* attr = "Imagery (c) Esri, Maxar, Earthstar Geographics";
+			const ImVec2 asz = ImGui::CalcTextSize(attr);
+			const ImVec2 ap(w - asz.x - 8.0f, h - asz.y - 6.0f);
+			adl->AddText(ImVec2(ap.x + 1.0f, ap.y + 1.0f), IM_COL32(0, 0, 0, 170), attr);
+			adl->AddText(ap, IM_COL32(235, 235, 235, 205), attr);
+		}
+
 		// 1. Project every near-hemisphere city that clears the zoom tier to
 		//    screen. `rank` (importance) drives who wins overlaps; capitals get
 		//    a gold tint.
-		const int minScore = CityMinScore();
+		const int minScore = CityDotMinScoreForDist(glm::length(camPos));
 		struct Lbl { ImVec2 pos; int rank; bool capital; std::string name; };
 		std::vector<Lbl> labels;
 		labels.reserve(m_Cities.All().size());
 		for (const auto& city : m_Cities.All())
 		{
-			if (!city.ExistsAt(m_Year)) continue;             // not founded yet (M99)
+			if (!city.ExistsAt(m_Year)) continue;             // timeline gate (M99/M164)
 			const int score = CityScore(city);
 			if (score < minScore) continue;                   // below zoom tier
 			const glm::vec3 sp = GlobeView::ToSphere(city.Location);
@@ -114,12 +139,77 @@ namespace HistoricalMap {
 			if (ndcX < -1.0f || ndcX > 1.0f || ndcY < -1.0f || ndcY > 1.0f) continue;
 			const float sx = (ndcX * 0.5f + 0.5f) * w;
 			const float sy = (1.0f - (ndcY * 0.5f + 0.5f)) * h;
-			labels.push_back({ ImVec2(sx + 7.0f, sy - 7.0f), score, city.Capital, LD(city.Name) });
+			labels.push_back({ ImVec2(sx, sy), score, city.Capital, LD(city.Name) });
 		}
 
 		// 2. Most important cities first, so they win overlaps.
 		std::sort(labels.begin(), labels.end(),
 			[](const Lbl& a, const Lbl& b) { return a.rank > b.rank; });
+
+		// 3a. City dots (M162): screen-space markers, CONSTANT pixel size,
+		//     decluttered on a grid so dense regions never flood. Highest
+		//     importance wins (capitals first). Independent of the label toggle.
+		//     The fine village layer (3b) reuses the SAME grid, so villages
+		//     only fill the gaps between the major-city dots.
+		ImDrawList* ddl = ImGui::GetBackgroundDrawList();
+		std::unordered_set<long long> occ;
+		occ.reserve(labels.size() * 2 + 4096);
+		const float cell = 11.0f;   // ~2-cell (~22px) minimum gap between dots
+		auto cellFree = [&occ, cell](float px, float py) -> bool {
+			const long long cx = (long long)(px / cell);
+			const long long cy = (long long)(py / cell);
+			for (long long gx = cx - 1; gx <= cx + 1; ++gx)
+				for (long long gy = cy - 1; gy <= cy + 1; ++gy)
+					if (occ.count((gx << 20) ^ gy)) return false;
+			return true;
+		};
+		auto cellTake = [&occ, cell](float px, float py) {
+			occ.insert(((long long)(px / cell) << 20) ^ (long long)(py / cell));
+		};
+		{
+			int drawnDots = 0;
+			for (const auto& L : labels)
+			{
+				if (drawnDots >= 2500) break;   // hard per-frame budget
+				if (!cellFree(L.pos.x, L.pos.y)) continue;
+				cellTake(L.pos.x, L.pos.y);
+				++drawnDots;
+				if (L.capital)
+				{
+					ddl->AddCircleFilled(L.pos, 2.5f, IM_COL32(255, 214, 106, (int)(235 * tierA)));
+					ddl->AddCircle(L.pos, 4.2f, IM_COL32(255, 228, 150, (int)(235 * tierA)), 12, 1.3f);
+				}
+				else
+					ddl->AddCircleFilled(L.pos, 1.7f, IM_COL32(236, 244, 255, (int)(220 * tierA)));
+			}
+		}
+
+		// 3b. Fine village layer (M162): only at the closest zoom, reusing the
+		//     grid above so villages appear only in the gaps and never crowd.
+		//     No labels - there are 144k of them; the dots ARE the detail.
+		if (m_FineLoaded && glm::length(camPos) < R * 1.28f)
+		{
+			const float fz = glm::clamp((R * 1.28f - glm::length(camPos)) / (R * 0.12f), 0.0f, 1.0f);
+			const ImU32 fcol = IM_COL32(188, 204, 226, (int)(205 * fz));
+			int fdraw = 0;
+			for (const auto& fp : m_FineCities)
+			{
+				if (fdraw >= 4000) break;
+				if (glm::dot(fp.P, camPos) <= R2) continue;   // far hemisphere
+				const glm::vec4 clip = vp * glm::vec4(fp.P * 1.01f, 1.0f);
+				if (clip.w <= 1e-4f) continue;
+				const float nx = clip.x / clip.w, ny = clip.y / clip.w;
+				if (nx < -1.0f || nx > 1.0f || ny < -1.0f || ny > 1.0f) continue;
+				const float px = (nx * 0.5f + 0.5f) * w;
+				const float py = (1.0f - (ny * 0.5f + 0.5f)) * h;
+				if (!cellFree(px, py)) continue;
+				cellTake(px, py);
+				++fdraw;
+				ddl->AddCircleFilled(ImVec2(px, py), 1.2f, fcol);
+			}
+		}
+
+		if (!m_ShowCityLabels) return;   // dots always show; labels are toggleable
 
 		// 3. Draw, skipping any label whose box overlaps one already placed —
 		//    de-clutters dense clusters without hiding isolated cities.
@@ -131,9 +221,10 @@ namespace HistoricalMap {
 		taken.reserve(labels.size());
 		for (const auto& L : labels)
 		{
+			const ImVec2 tp(L.pos.x + 7.0f, L.pos.y - 7.0f);   // text up-right of the dot
 			const ImVec2 sz = ImGui::CalcTextSize(L.name.c_str());
-			const ImVec4 box(L.pos.x - 2.0f, L.pos.y - 1.0f,
-			                 L.pos.x + sz.x + 2.0f, L.pos.y + sz.y + 1.0f);
+			const ImVec4 box(tp.x - 2.0f, tp.y - 1.0f,
+			                 tp.x + sz.x + 2.0f, tp.y + sz.y + 1.0f);
 			bool overlaps = false;
 			for (const auto& t : taken)
 				if (box.x < t.z && box.z > t.x && box.y < t.w && box.w > t.y)
@@ -142,8 +233,8 @@ namespace HistoricalMap {
 			taken.push_back(box);
 			const ImU32 col = L.capital ? IM_COL32(255, 226, 148, (int)(245 * tierA))   // gold
 			                            : IM_COL32(255, 255, 255, (int)(240 * tierA));  // white
-			dl->AddText(ImVec2(L.pos.x + 1.0f, L.pos.y + 1.0f), IM_COL32(0, 0, 0, (int)(210 * tierA)), L.name.c_str());
-			dl->AddText(L.pos, col, L.name.c_str());
+			dl->AddText(ImVec2(tp.x + 1.0f, tp.y + 1.0f), IM_COL32(0, 0, 0, (int)(210 * tierA)), L.name.c_str());
+			dl->AddText(tp, col, L.name.c_str());
 		}
 	}
 
@@ -302,7 +393,7 @@ namespace HistoricalMap {
 		const glm::mat4 vp = m_OrbitCamera.GetViewProjection();
 		// LOD: provinces sit between countries and cities. Cross-fade so they
 		// peak at the mid tier and ghost toward the neighbours.
-		const float tierA = TierAlpha(glm::length(camPos), R * 1.8f, R * 2.3f, R * 0.5f);
+		const float tierA = TierAlpha(glm::length(camPos), R * 1.15f, R * 2.3f, R * 0.5f);
 		if (tierA <= 0.02f) return;
 
 		struct Lbl { ImVec2 pos; std::string name; };
@@ -374,6 +465,15 @@ namespace HistoricalMap {
 				m_EarthTexture, m_NightTexture,
 				m_ShowClouds ? m_CloudTexture : nullptr, cloudScroll);
 		}
+
+		// M163: streamed ESRI satellite tiles draped over the base globe,
+		// only at close zoom. Self-contained + guarded (no-op until Ready).
+		// NOTE: this runs in OnUpdate's Renderer2D pass (NOT an ImGui frame),
+		// so only GPU draws here - the ESRI attribution text is drawn in
+		// DrawGlobeLabels (OnImGuiRender), where ImGui calls are valid.
+		if (litGlobe && m_ShowSatellite &&
+		    glm::length(camPos) < GlobeView::kRadius * 1.7f)
+			m_TileGlobe.Render(camPos, glm::length(camPos), sunDir);
 
 		// 0. Starfield — pseudo-random stars fixed on a distant sphere, gently
 		//    twinkling. Positions are generated once (xorshift-seeded) and
@@ -759,60 +859,10 @@ namespace HistoricalMap {
 			}
 		}
 
-		// 4b. City markers (M80/M84) — the cities layer is the PRESENT-DAY world:
-		//     every current city always shows at full strength, independent of
-		//     the timeline. The year slider only drives the region/territory
-		//     layer above; cities are the constant geographic reference.
-		{
-			const glm::vec3 worldUp(0.0f, 1.0f, 0.0f);
-			// City dots are the innermost tier: hidden at far zoom (clean
-			// continent/country view), appearing as you zoom into a region.
-			const int minScore = (glm::length(camPos) > R * 2.3f)
-				? 2000000000 : CityMinScore();
-			for (const auto& city : m_Cities.All())
-			{
-				if (!city.ExistsAt(m_Year)) continue;       // not founded yet (M99)
-				if (CityScore(city) < minScore) continue;   // zoom tier
-
-				const glm::vec3 surface = GlobeView::ToSphere(city.Location);
-				if (!isFront(surface)) continue;
-
-				const glm::vec3 z = glm::normalize(camPos - surface);
-				glm::vec3 x = glm::cross(worldUp, z);
-				if (glm::length(x) < 1e-3f) x = glm::vec3(1.0f, 0.0f, 0.0f);
-				x = glm::normalize(x);
-				const glm::vec3 y = glm::cross(z, x);
-				const glm::vec3 pos = surface + z * 0.35f;
-
-				auto billboard = [&](float s) {
-					glm::mat4 m(1.0f);
-					m[0] = glm::vec4(x * s, 0.0f);
-					m[1] = glm::vec4(y * s, 0.0f);
-					m[2] = glm::vec4(z * s, 0.0f);
-					m[3] = glm::vec4(pos,   1.0f);
-					return m;
-				};
-
-				// Bigger dots for bigger cities; capitals get a gold ring.
-				const float pf = city.Population > 8000000 ? 1.35f
-				               : city.Population > 2000000 ? 1.1f : 0.9f;
-				// Minimal, crisp markers (no glow blobs). Capital = a small hollow
-				// gold ring with a tiny core (the standard capital glyph); other
-				// cities = a single tiny dot.
-				if (city.Capital)
-				{
-					Hazel::Renderer2D::DrawCircle(billboard(1.6f * pf),
-						glm::vec4{ 1.0f, 0.85f, 0.42f, 0.95f }, 0.35f, 0.05f);
-					Hazel::Renderer2D::DrawCircle(billboard(0.55f * pf),
-						glm::vec4{ 1.0f, 0.96f, 0.80f, 1.0f }, 1.0f, 0.1f);
-				}
-				else
-				{
-					Hazel::Renderer2D::DrawCircle(billboard(0.8f * pf),
-						glm::vec4{ 0.92f, 0.96f, 1.0f, 0.95f }, 1.0f, 0.12f);
-				}
-			}
-		}
+		// 4b. City dots are now drawn (decluttered, constant screen-size) in
+		//     DrawGlobeLabels, together with the labels, so the 30k-city layer
+		//     never floods the globe. The old world-sized billboard markers
+		//     were removed (M162).
 
 		// 4c. Person markers — purple diamonds at each person's birthplace,
 		//     visible only when the person is alive at the current year.

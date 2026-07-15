@@ -1240,47 +1240,50 @@ namespace HistoricalMap {
 	// M158: after a Concept Lens resolves, quietly verify each timeline
 	// milestone against Wikipedia in the background. If Wikipedia HAS an
 	// article for it, add it to the Events element list (so it shows in the
-	// Controls list and on the time scrubber). Nothing is shown inside the
-	// lens itself, and relationship-tree nodes are deliberately NOT ingested.
-	// Session-only: these events live in memory and are never written to disk.
+	// Controls list and on the time scrubber). The lens's own Events tab lists
+	// the same nouns; relationship-tree nodes are deliberately NOT ingested.
 	void HistoricalMapLayer::IngestConceptTimelineToEvents()
 	{
 		if (!m_Wiki) return;
 		const std::string subject = m_Concept.Subject;
 		const uint64_t    tok     = m_ConceptToken;
 
-		// Snapshot the milestones so the async callbacks don't depend on
-		// m_Concept, which a later lens run may replace.
-		struct Pending { std::string title; std::string summary; int year; };
+		// M165: use the concise event NOUNS the lens extracted (short, exact
+		// Wikipedia titles) - NOT the sentence-y timeline milestones, which
+		// rarely match an article. Snapshot them so the async callbacks don't
+		// depend on m_Concept, which a later lens run may replace.
+		struct Pending { std::string name; int year; };
 		std::vector<Pending> items;
-		for (const auto& m : m_Concept.Timeline)
+		for (const auto& ev : m_Concept.Events)
 		{
-			std::string t = m.Title.empty() ? m.Date : m.Title;
-			if (t.empty()) continue;
-			items.push_back({ t, m.Summary, m.Year });
+			if (ev.Name.empty()) continue;
+			items.push_back({ ev.Name, ev.Year });
 		}
 
 		for (const auto& p : items)
 		{
-			m_Wiki->FetchSummaryAsync(p.title,
+			m_Wiki->FetchSummaryAsync(p.name,
 				[this, tok, subject, p](WikipediaSummary s)
 			{
 				if (tok != m_ConceptToken) return;   // a newer lens superseded this run
 				if (!s.Ok) return;                    // Wikipedia has no such article -> skip
+				// Precise hit only: drop disambiguation pages so a vague noun does
+				// not link to a "may refer to" stub.
+				if (s.Extract.find("may refer to") != std::string::npos) return;
 				HistoricalEvent e;
 				e.Prov.Ingested  = true;
 				e.Prov.Source    = "wikipedia";
 				e.Prov.SourceUrl = s.PageUrl;
-				e.Name        = s.Title.empty() ? p.title : s.Title;   // canonical wiki title
-				e.Description  = s.Extract.empty() ? p.summary : s.Extract;
+				e.Name        = s.Title.empty() ? p.name : s.Title;   // canonical wiki title
+				e.Description  = s.Extract;
 				e.CivName      = subject;             // group this lens's events together
 				e.Year         = p.year;
 				e.FromAi       = true;                // amber marker / list provenance
 				e.Kind         = "event";
 				if (s.HasCoords) { e.Location = LatLon{ s.Lat, s.Lon }; e.HasCoords = true; }
 				else             { e.Location = LatLon{ 0.0f, 0.0f };   e.HasCoords = false; }
-				m_Events.Append({ e });
-				SearchIngest::AppendEvent(e);   // M158: persist to the ingest library
+				if (m_Events.Append({ e }) > 0)
+					SearchIngest::AppendEvent(e);   // persist only genuinely new ones
 			});
 		}
 	}

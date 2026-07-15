@@ -1,0 +1,2657 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Uruk",
+    "foundedYear": -4000,
+    "description": "One of the first cities; heart of Sumer.",
+    "keywords": [
+     "Sumer",
+     "Mesopotamia"
+    ],
+    "endYear": 700
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     45.64,
+     31.32
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Eridu",
+    "foundedYear": -5400,
+    "description": "Reputed oldest Sumerian city.",
+    "keywords": [
+     "Sumer",
+     "Mesopotamia"
+    ],
+    "endYear": -600
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     45.99,
+     30.82
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Nippur",
+    "foundedYear": -5000,
+    "description": "Sacred Sumerian city of Enlil.",
+    "keywords": [
+     "Sumer",
+     "Mesopotamia"
+    ],
+    "endYear": 800
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     45.23,
+     32.13
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Lagash",
+    "foundedYear": -2500,
+    "description": "Powerful Sumerian city-state.",
+    "keywords": [
+     "Sumer",
+     "Mesopotamia"
+    ],
+    "endYear": -200
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     46.41,
+     31.42
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Kish",
+    "foundedYear": -3100,
+    "description": "Early Sumerian dynastic capital.",
+    "keywords": [
+     "Sumer",
+     "Mesopotamia"
+    ],
+    "endYear": 600
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.61,
+     32.54
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Babylon",
+    "foundedYear": -1894,
+    "description": "Capital of Babylonia; Hanging Gardens.",
+    "keywords": [
+     "Babylonia",
+     "Mesopotamia"
+    ],
+    "endYear": 100
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.42,
+     32.54
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Assur",
+    "foundedYear": -2500,
+    "description": "First capital of Assyria.",
+    "keywords": [
+     "Assyria",
+     "Mesopotamia"
+    ],
+    "endYear": 1400
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     43.26,
+     35.46
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Nimrud",
+    "foundedYear": -1350,
+    "description": "Assyrian royal city (Kalhu).",
+    "keywords": [
+     "Assyria",
+     "Mesopotamia"
+    ],
+    "endYear": -612
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     43.33,
+     36.1
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Mari",
+    "foundedYear": -2900,
+    "description": "Bronze-Age Euphrates kingdom.",
+    "keywords": [
+     "Mesopotamia"
+    ],
+    "endYear": -300
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     40.89,
+     34.55
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ebla",
+    "foundedYear": -3500,
+    "description": "Early Syrian trading power.",
+    "keywords": [
+     "Mesopotamia",
+     "Syria"
+    ],
+    "endYear": -1600
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     36.8,
+     35.8
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ugarit",
+    "foundedYear": -2000,
+    "description": "Canaanite port; early alphabet.",
+    "keywords": [
+     "Phoenicia",
+     "Canaan"
+    ],
+    "endYear": -1190
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     35.78,
+     35.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Susa",
+    "foundedYear": -4200,
+    "description": "Great capital of Elam and Persia.",
+    "keywords": [
+     "Elam",
+     "Achaemenid"
+    ],
+    "endYear": 1218
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.25,
+     32.19
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Persepolis",
+    "foundedYear": -515,
+    "description": "Ceremonial capital of Achaemenid Persia.",
+    "keywords": [
+     "Achaemenid",
+     "Persia"
+    ],
+    "endYear": -330
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     52.89,
+     29.94
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Pasargadae",
+    "foundedYear": -546,
+    "description": "Cyrus the Great's first Persian capital.",
+    "keywords": [
+     "Achaemenid",
+     "Persia"
+    ],
+    "endYear": -330
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     53.17,
+     30.19
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ecbatana",
+    "foundedYear": -700,
+    "description": "Median capital (modern Hamadan).",
+    "keywords": [
+     "Media",
+     "Persia"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.52,
+     34.8
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Seleucia",
+    "foundedYear": -305,
+    "description": "Hellenistic metropolis on the Tigris.",
+    "keywords": [
+     "Seleucid",
+     "Hellenistic"
+    ],
+    "endYear": 165
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     44.52,
+     33.09
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Hatra",
+    "foundedYear": -200,
+    "description": "Fortified Parthian-era caravan city.",
+    "keywords": [
+     "Parthian"
+    ],
+    "endYear": 241
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     42.72,
+     35.59
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Palmyra",
+    "foundedYear": -2000,
+    "description": "Great Syrian desert caravan city.",
+    "keywords": [
+     "Rome",
+     "Syria"
+    ],
+    "endYear": 1400
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     38.27,
+     34.55
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Dura-Europos",
+    "foundedYear": -303,
+    "description": "Hellenistic-Roman frontier city.",
+    "keywords": [
+     "Hellenistic",
+     "Rome"
+    ],
+    "endYear": 256
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     40.73,
+     34.75
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Jericho",
+    "foundedYear": -9000,
+    "description": "Among the oldest continuously settled towns.",
+    "keywords": [
+     "Canaan",
+     "Neolithic"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     35.44,
+     31.87
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Byblos",
+    "foundedYear": -5000,
+    "description": "Ancient Phoenician port.",
+    "keywords": [
+     "Phoenicia"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     35.65,
+     34.12
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Tyre",
+    "foundedYear": -2750,
+    "description": "Phoenician sea power; founded Carthage.",
+    "keywords": [
+     "Phoenicia"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     35.2,
+     33.27
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sidon",
+    "foundedYear": -4000,
+    "description": "Great Phoenician city.",
+    "keywords": [
+     "Phoenicia"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     35.37,
+     33.56
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Megiddo",
+    "foundedYear": -4000,
+    "description": "Strategic Canaanite fortress (Armageddon).",
+    "keywords": [
+     "Canaan"
+    ],
+    "endYear": -586
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     35.18,
+     32.58
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Hattusa",
+    "foundedYear": -1600,
+    "description": "Capital of the Hittite Empire.",
+    "keywords": [
+     "Hittite"
+    ],
+    "endYear": -1180
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     34.62,
+     40.02
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Troy",
+    "foundedYear": -3000,
+    "description": "Bronze-Age city of Homeric legend.",
+    "keywords": [
+     "Bronze Age"
+    ],
+    "endYear": 500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     26.24,
+     39.96
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sardis",
+    "foundedYear": -1500,
+    "description": "Capital of Lydia; first coinage.",
+    "keywords": [
+     "Lydia"
+    ],
+    "endYear": 1402
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.04,
+     38.49
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Gordion",
+    "foundedYear": -1200,
+    "description": "Phrygian capital of King Midas.",
+    "keywords": [
+     "Phrygia"
+    ],
+    "endYear": -100
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     31.99,
+     39.65
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Catalhoyuk",
+    "foundedYear": -7500,
+    "description": "Vast Neolithic proto-city.",
+    "keywords": [
+     "Neolithic"
+    ],
+    "endYear": -5700
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     32.83,
+     37.67
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Gobekli Tepe",
+    "foundedYear": -9500,
+    "description": "World's oldest known monumental sanctuary.",
+    "keywords": [
+     "Neolithic"
+    ],
+    "endYear": -8000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     38.92,
+     37.22
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Heliopolis",
+    "foundedYear": -2900,
+    "description": "Great Egyptian sun-cult center.",
+    "keywords": [
+     "Ancient Egypt"
+    ],
+    "endYear": 1200
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     31.3,
+     30.13
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Akhetaten",
+    "foundedYear": -1346,
+    "description": "Akhenaten's new capital (Amarna).",
+    "keywords": [
+     "Ancient Egypt"
+    ],
+    "endYear": -1332
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     30.9,
+     27.65
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Tanis",
+    "foundedYear": -1100,
+    "description": "Northern capital of late Egypt.",
+    "keywords": [
+     "Ancient Egypt"
+    ],
+    "endYear": 600
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     31.88,
+     30.98
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Abydos",
+    "foundedYear": -3100,
+    "description": "Sacred necropolis of early pharaohs.",
+    "keywords": [
+     "Ancient Egypt"
+    ],
+    "endYear": 600
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     31.92,
+     26.18
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Alexandria",
+    "foundedYear": -331,
+    "description": "Hellenistic capital; great library.",
+    "keywords": [
+     "Hellenistic",
+     "Ptolemaic"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     29.92,
+     31.2
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Meroe",
+    "foundedYear": -800,
+    "description": "Capital of the Kushite kingdom.",
+    "keywords": [
+     "Kush",
+     "Nubia"
+    ],
+    "endYear": 350
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     33.75,
+     16.94
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Napata",
+    "foundedYear": -900,
+    "description": "Early Kushite royal city.",
+    "keywords": [
+     "Kush",
+     "Nubia"
+    ],
+    "endYear": 300
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     31.83,
+     18.53
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Kerma",
+    "foundedYear": -2500,
+    "description": "Capital of the Kerma culture, Nubia.",
+    "keywords": [
+     "Nubia"
+    ],
+    "endYear": -1450
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     30.41,
+     19.6
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Carthage",
+    "foundedYear": -814,
+    "description": "Phoenician sea empire; rival of Rome.",
+    "keywords": [
+     "Carthage",
+     "Phoenicia"
+    ],
+    "endYear": 698
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     10.32,
+     36.85
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Cyrene",
+    "foundedYear": -631,
+    "description": "Greek colony in North Africa.",
+    "keywords": [
+     "Greek"
+    ],
+    "endYear": 643
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     21.86,
+     32.82
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Leptis Magna",
+    "foundedYear": -700,
+    "description": "Grand Roman city of Africa.",
+    "keywords": [
+     "Rome",
+     "Phoenicia"
+    ],
+    "endYear": 650
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.29,
+     32.64
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Timgad",
+    "foundedYear": 100,
+    "description": "Model Roman colonial town in Algeria.",
+    "keywords": [
+     "Rome"
+    ],
+    "endYear": 700
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     6.47,
+     35.48
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Volubilis",
+    "foundedYear": -300,
+    "description": "Roman city in Mauretania.",
+    "keywords": [
+     "Rome"
+    ],
+    "endYear": 1100
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -5.55,
+     34.07
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Aksum",
+    "foundedYear": -100,
+    "description": "Capital of the Aksumite Empire.",
+    "keywords": [
+     "Aksum"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     38.72,
+     14.13
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Jenne-jeno",
+    "foundedYear": -250,
+    "description": "Early West African urban center.",
+    "keywords": [
+     "West Africa"
+    ],
+    "endYear": 1400
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -4.55,
+     13.91
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Kumbi Saleh",
+    "foundedYear": 700,
+    "description": "Capital of the Ghana Empire.",
+    "keywords": [
+     "Ghana Empire"
+    ],
+    "endYear": 1200
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.0,
+     15.78
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Mohenjo-daro",
+    "foundedYear": -2500,
+    "description": "Great planned city of the Indus.",
+    "keywords": [
+     "Indus Valley"
+    ],
+    "endYear": -1900
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     68.14,
+     27.33
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Harappa",
+    "foundedYear": -2600,
+    "description": "Type-site of the Indus civilization.",
+    "keywords": [
+     "Indus Valley"
+    ],
+    "endYear": -1900
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     72.86,
+     30.63
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Dholavira",
+    "foundedYear": -2900,
+    "description": "Indus city with water reservoirs.",
+    "keywords": [
+     "Indus Valley"
+    ],
+    "endYear": -1450
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     70.21,
+     23.89
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Lothal",
+    "foundedYear": -2400,
+    "description": "Indus port with a dockyard.",
+    "keywords": [
+     "Indus Valley"
+    ],
+    "endYear": -1900
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     72.25,
+     22.52
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Rakhigarhi",
+    "foundedYear": -3300,
+    "description": "Largest Indus Valley site.",
+    "keywords": [
+     "Indus Valley"
+    ],
+    "endYear": -1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     76.11,
+     29.28
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Pataliputra",
+    "foundedYear": -490,
+    "description": "Capital of Maurya and Gupta India.",
+    "keywords": [
+     "Maurya Empire",
+     "Gupta Empire"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     85.14,
+     25.61
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Taxila",
+    "foundedYear": -1000,
+    "description": "Gandharan center of learning.",
+    "keywords": [
+     "Gandhara",
+     "Maurya Empire"
+    ],
+    "endYear": 500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     72.79,
+     33.74
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Varanasi",
+    "foundedYear": -1200,
+    "description": "Among the oldest living cities.",
+    "keywords": [
+     "India"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     83.0,
+     25.32
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Nalanda",
+    "foundedYear": 427,
+    "description": "Great Buddhist monastic university.",
+    "keywords": [
+     "Gupta Empire"
+    ],
+    "endYear": 1200
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     85.44,
+     25.14
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Madurai",
+    "foundedYear": -300,
+    "description": "Ancient Pandya capital.",
+    "keywords": [
+     "Pandya",
+     "India"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     78.12,
+     9.93
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Anuradhapura",
+    "foundedYear": -437,
+    "description": "First capital of Sri Lanka.",
+    "keywords": [
+     "Sri Lanka"
+    ],
+    "endYear": 1017
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.39,
+     8.35
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Polonnaruwa",
+    "foundedYear": 700,
+    "description": "Medieval capital of Sri Lanka.",
+    "keywords": [
+     "Sri Lanka"
+    ],
+    "endYear": 1300
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     81.0,
+     7.94
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sigiriya",
+    "foundedYear": 477,
+    "description": "Rock-fortress royal city.",
+    "keywords": [
+     "Sri Lanka"
+    ],
+    "endYear": 600
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     80.76,
+     7.96
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Anyang",
+    "foundedYear": -1300,
+    "description": "Last Shang capital (Yin).",
+    "keywords": [
+     "Shang Dynasty",
+     "China"
+    ],
+    "endYear": -1046
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.33,
+     36.1
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Erlitou",
+    "foundedYear": -1750,
+    "description": "Early Bronze-Age capital (Xia?).",
+    "keywords": [
+     "China"
+    ],
+    "endYear": -1500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.69,
+     34.69
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Zhengzhou",
+    "foundedYear": -1600,
+    "description": "Early Shang walled city.",
+    "keywords": [
+     "Shang Dynasty",
+     "China"
+    ],
+    "endYear": -1300
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     113.62,
+     34.75
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Chang'an",
+    "foundedYear": -1046,
+    "description": "Capital of Zhou, Han and Tang.",
+    "keywords": [
+     "Han Dynasty",
+     "Tang Dynasty",
+     "China"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     108.95,
+     34.27
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Luoyang",
+    "foundedYear": -1600,
+    "description": "Eastern capital of many dynasties.",
+    "keywords": [
+     "Han Dynasty",
+     "China"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.45,
+     34.62
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Linzi",
+    "foundedYear": -859,
+    "description": "Capital of the state of Qi.",
+    "keywords": [
+     "Zhou Dynasty",
+     "China"
+    ],
+    "endYear": 200
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     118.31,
+     36.83
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Handan",
+    "foundedYear": -500,
+    "description": "Capital of the state of Zhao.",
+    "keywords": [
+     "Zhou Dynasty",
+     "China"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     114.49,
+     36.61
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Gyeongju",
+    "foundedYear": -57,
+    "description": "Capital of the Silla kingdom.",
+    "keywords": [
+     "Silla",
+     "Korea"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     129.22,
+     35.86
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Athens",
+    "foundedYear": -1400,
+    "description": "Cradle of democracy and philosophy.",
+    "keywords": [
+     "Greek",
+     "Classical Greece"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.73,
+     37.98
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sparta",
+    "foundedYear": -1000,
+    "description": "Militarist Greek city-state.",
+    "keywords": [
+     "Greek"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     22.42,
+     37.08
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Corinth",
+    "foundedYear": -900,
+    "description": "Wealthy Greek commercial city.",
+    "keywords": [
+     "Greek"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     22.88,
+     37.91
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Mycenae",
+    "foundedYear": -1600,
+    "description": "Center of Mycenaean Greece.",
+    "keywords": [
+     "Mycenaean"
+    ],
+    "endYear": -1100
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     22.76,
+     37.73
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Knossos",
+    "foundedYear": -2000,
+    "description": "Great palace of Minoan Crete.",
+    "keywords": [
+     "Minoan"
+    ],
+    "endYear": -1100
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     25.16,
+     35.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Thebes (Greece)",
+    "foundedYear": -1400,
+    "description": "Powerful Boeotian city-state.",
+    "keywords": [
+     "Greek"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.32,
+     38.32
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Delphi",
+    "foundedYear": -800,
+    "description": "Sanctuary of the Oracle of Apollo.",
+    "keywords": [
+     "Greek"
+    ],
+    "endYear": 400
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     22.5,
+     38.48
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Olympia",
+    "foundedYear": -1000,
+    "description": "Home of the ancient Olympic Games.",
+    "keywords": [
+     "Greek"
+    ],
+    "endYear": 400
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     21.63,
+     37.64
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Miletus",
+    "foundedYear": -1400,
+    "description": "Leading Ionian Greek port.",
+    "keywords": [
+     "Greek",
+     "Ionia"
+    ],
+    "endYear": 1300
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     27.28,
+     37.53
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ephesus",
+    "foundedYear": -1000,
+    "description": "Great Ionian city; Temple of Artemis.",
+    "keywords": [
+     "Greek",
+     "Rome"
+    ],
+    "endYear": 1400
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     27.34,
+     37.94
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Pergamon",
+    "foundedYear": -400,
+    "description": "Hellenistic capital with a great library.",
+    "keywords": [
+     "Hellenistic"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     27.18,
+     39.13
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Syracuse",
+    "foundedYear": -734,
+    "description": "Mighty Greek city of Sicily.",
+    "keywords": [
+     "Greek",
+     "Magna Graecia"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     15.29,
+     37.07
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Akragas",
+    "foundedYear": -580,
+    "description": "Greek city of temples (Agrigento).",
+    "keywords": [
+     "Greek",
+     "Magna Graecia"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     13.59,
+     37.29
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Byzantium",
+    "foundedYear": -667,
+    "description": "Greek colony; future Constantinople.",
+    "keywords": [
+     "Greek",
+     "Byzantine"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.98,
+     41.01
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Argos",
+    "foundedYear": -2000,
+    "description": "One of the oldest Greek cities.",
+    "keywords": [
+     "Greek"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     22.72,
+     37.63
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Massalia",
+    "foundedYear": -600,
+    "description": "Greek colony (modern Marseille).",
+    "keywords": [
+     "Greek"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     5.37,
+     43.3
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ostia",
+    "foundedYear": -620,
+    "description": "Port city of ancient Rome.",
+    "keywords": [
+     "Rome"
+    ],
+    "endYear": 500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.29,
+     41.76
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Pompeii",
+    "foundedYear": -600,
+    "description": "Roman city buried by Vesuvius.",
+    "keywords": [
+     "Rome"
+    ],
+    "endYear": 79
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     14.49,
+     40.75
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ravenna",
+    "foundedYear": -200,
+    "description": "Late-Roman and Byzantine capital.",
+    "keywords": [
+     "Rome",
+     "Byzantine"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     12.2,
+     44.42
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Aquileia",
+    "foundedYear": -181,
+    "description": "Major Roman city of the northeast.",
+    "keywords": [
+     "Rome"
+    ],
+    "endYear": 452
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     13.37,
+     45.77
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Tarraco",
+    "foundedYear": -500,
+    "description": "Roman capital of Hispania.",
+    "keywords": [
+     "Rome",
+     "Spain"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     1.26,
+     41.12
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Emerita Augusta",
+    "foundedYear": -25,
+    "description": "Roman Lusitania capital (Merida).",
+    "keywords": [
+     "Rome",
+     "Spain"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -6.34,
+     38.92
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Lutetia",
+    "foundedYear": -250,
+    "description": "Gallo-Roman town; future Paris.",
+    "keywords": [
+     "Rome",
+     "Gaul"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     2.35,
+     48.85
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Londinium",
+    "foundedYear": 47,
+    "description": "Roman founding of London.",
+    "keywords": [
+     "Rome"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -0.09,
+     51.51
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Colonia Agrippina",
+    "foundedYear": -38,
+    "description": "Roman Cologne on the Rhine.",
+    "keywords": [
+     "Rome"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     6.96,
+     50.94
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Augusta Treverorum",
+    "foundedYear": -16,
+    "description": "Great Roman city (Trier).",
+    "keywords": [
+     "Rome"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     6.64,
+     49.76
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Numantia",
+    "foundedYear": -300,
+    "description": "Celtiberian stronghold vs Rome.",
+    "keywords": [
+     "Celtiberian",
+     "Rome"
+    ],
+    "endYear": -133
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -2.45,
+     41.81
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Vindobona",
+    "foundedYear": 100,
+    "description": "Roman camp; future Vienna.",
+    "keywords": [
+     "Rome"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     16.37,
+     48.21
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Aquincum",
+    "foundedYear": -1,
+    "description": "Roman city; future Budapest.",
+    "keywords": [
+     "Rome"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     19.05,
+     47.57
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Samarkand",
+    "foundedYear": -700,
+    "description": "Great Silk-Road city of Sogdiana.",
+    "keywords": [
+     "Sogdiana",
+     "Silk Road"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     66.99,
+     39.66
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Bukhara",
+    "foundedYear": -500,
+    "description": "Silk-Road center of learning.",
+    "keywords": [
+     "Silk Road"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     64.42,
+     39.77
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Merv",
+    "foundedYear": -500,
+    "description": "One of the great cities of Asia.",
+    "keywords": [
+     "Silk Road",
+     "Persia"
+    ],
+    "endYear": 1221
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     62.19,
+     37.66
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Balkh",
+    "foundedYear": -2500,
+    "description": "Ancient Bactria; 'mother of cities'.",
+    "keywords": [
+     "Bactria"
+    ],
+    "endYear": 1220
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     66.9,
+     36.76
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Nisa",
+    "foundedYear": -250,
+    "description": "Royal city of the Parthians.",
+    "keywords": [
+     "Parthian"
+    ],
+    "endYear": 1220
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     58.18,
+     37.99
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Karakorum",
+    "foundedYear": 1220,
+    "description": "Capital of the Mongol Empire.",
+    "keywords": [
+     "Mongol Empire"
+    ],
+    "endYear": 1380
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     102.83,
+     47.2
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Panjikent",
+    "foundedYear": 500,
+    "description": "Sogdian town of merchants and art.",
+    "keywords": [
+     "Sogdiana",
+     "Silk Road"
+    ],
+    "endYear": 780
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     67.61,
+     39.49
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Angkor",
+    "foundedYear": 802,
+    "description": "Vast capital of the Khmer Empire.",
+    "keywords": [
+     "Khmer Empire"
+    ],
+    "endYear": 1431
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     103.87,
+     13.41
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Ayutthaya",
+    "foundedYear": 1351,
+    "description": "Capital of the Siamese kingdom.",
+    "keywords": [
+     "Siam"
+    ],
+    "endYear": 1767
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.58,
+     14.35
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Sukhothai",
+    "foundedYear": 1238,
+    "description": "First Thai kingdom's capital.",
+    "keywords": [
+     "Sukhothai"
+    ],
+    "endYear": 1438
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     99.7,
+     17.02
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Bagan",
+    "foundedYear": 849,
+    "description": "Temple-city of the Pagan kingdom.",
+    "keywords": [
+     "Pagan Kingdom"
+    ],
+    "endYear": 1300
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     94.86,
+     21.17
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Palembang",
+    "foundedYear": 671,
+    "description": "Capital of the Srivijaya thalassocracy.",
+    "keywords": [
+     "Srivijaya"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     104.75,
+     -2.98
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Oc Eo",
+    "foundedYear": -100,
+    "description": "Port of the Funan kingdom.",
+    "keywords": [
+     "Funan"
+    ],
+    "endYear": 700
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     105.15,
+     10.25
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "My Son",
+    "foundedYear": 400,
+    "description": "Sacred city of Champa.",
+    "keywords": [
+     "Champa"
+    ],
+    "endYear": 1300
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     108.11,
+     15.76
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Borobudur",
+    "foundedYear": 800,
+    "description": "Great Mahayana Buddhist monument.",
+    "keywords": [
+     "Mataram"
+    ],
+    "endYear": 1000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.2,
+     -7.61
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Teotihuacan",
+    "foundedYear": -100,
+    "description": "Vast metropolis of central Mexico.",
+    "keywords": [
+     "Teotihuacan"
+    ],
+    "endYear": 750
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -98.84,
+     19.69
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Tikal",
+    "foundedYear": -600,
+    "description": "Great Maya city-state.",
+    "keywords": [
+     "Maya"
+    ],
+    "endYear": 900
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -89.62,
+     17.22
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Palenque",
+    "foundedYear": -100,
+    "description": "Classic Maya royal city.",
+    "keywords": [
+     "Maya"
+    ],
+    "endYear": 900
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -92.05,
+     17.48
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Calakmul",
+    "foundedYear": -500,
+    "description": "Rival Maya superpower.",
+    "keywords": [
+     "Maya"
+    ],
+    "endYear": 900
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -89.81,
+     18.1
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Copan",
+    "foundedYear": -100,
+    "description": "Maya city of sculptors.",
+    "keywords": [
+     "Maya"
+    ],
+    "endYear": 900
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -89.14,
+     14.84
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Monte Alban",
+    "foundedYear": -500,
+    "description": "Zapotec mountain capital.",
+    "keywords": [
+     "Zapotec"
+    ],
+    "endYear": 900
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -96.77,
+     17.04
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Chichen Itza",
+    "foundedYear": 600,
+    "description": "Great Maya-Toltec city.",
+    "keywords": [
+     "Maya",
+     "Toltec"
+    ],
+    "endYear": 1250
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -88.57,
+     20.68
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Tula",
+    "foundedYear": 750,
+    "description": "Capital of the Toltecs.",
+    "keywords": [
+     "Toltec"
+    ],
+    "endYear": 1150
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -99.34,
+     20.06
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "La Venta",
+    "foundedYear": -900,
+    "description": "Major Olmec ceremonial center.",
+    "keywords": [
+     "Olmec"
+    ],
+    "endYear": -400
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -94.03,
+     18.1
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "San Lorenzo",
+    "foundedYear": -1200,
+    "description": "Earliest great Olmec center.",
+    "keywords": [
+     "Olmec"
+    ],
+    "endYear": -900
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -94.73,
+     17.75
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Cholula",
+    "foundedYear": -500,
+    "description": "Site of the largest pyramid.",
+    "keywords": [
+     "Mesoamerica"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -98.3,
+     19.06
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Uxmal",
+    "foundedYear": 700,
+    "description": "Puuc Maya city.",
+    "keywords": [
+     "Maya"
+    ],
+    "endYear": 1100
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -89.77,
+     20.36
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Caral",
+    "foundedYear": -2600,
+    "description": "Oldest city in the Americas.",
+    "keywords": [
+     "Norte Chico"
+    ],
+    "endYear": -1800
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -77.52,
+     -10.89
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Chavin de Huantar",
+    "foundedYear": -900,
+    "description": "Great Andean religious center.",
+    "keywords": [
+     "Chavin"
+    ],
+    "endYear": -200
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -77.18,
+     -9.59
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Tiwanaku",
+    "foundedYear": -200,
+    "description": "Capital by Lake Titicaca.",
+    "keywords": [
+     "Tiwanaku"
+    ],
+    "endYear": 1000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -68.67,
+     -16.55
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Cusco",
+    "foundedYear": 1100,
+    "description": "Capital of the Inca Empire.",
+    "keywords": [
+     "Inca Empire"
+    ],
+    "endYear": 0
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.98,
+     -13.52
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Chan Chan",
+    "foundedYear": 850,
+    "description": "Vast adobe capital of the Chimu.",
+    "keywords": [
+     "Chimu"
+    ],
+    "endYear": 1470
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.07,
+     -8.11
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Pachacamac",
+    "foundedYear": 200,
+    "description": "Great coastal oracle-city.",
+    "keywords": [
+     "Andes"
+    ],
+    "endYear": 1533
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -76.9,
+     -12.26
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Cahuachi",
+    "foundedYear": -100,
+    "description": "Ceremonial center of the Nazca.",
+    "keywords": [
+     "Nazca"
+    ],
+    "endYear": 500
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -75.12,
+     -14.82
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Wari",
+    "foundedYear": 500,
+    "description": "Capital of the Wari Empire.",
+    "keywords": [
+     "Wari"
+    ],
+    "endYear": 1000
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -74.36,
+     -13.05
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Moche",
+    "foundedYear": 100,
+    "description": "Capital of the Moche culture.",
+    "keywords": [
+     "Moche"
+    ],
+    "endYear": 800
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -79.1,
+     -8.16
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Cahokia",
+    "foundedYear": 1050,
+    "description": "Largest pre-Columbian city north of Mexico.",
+    "keywords": [
+     "Mississippian"
+    ],
+    "endYear": 1350
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -90.06,
+     38.66
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Mesa Verde",
+    "foundedYear": 600,
+    "description": "Ancestral Puebloan cliff dwellings.",
+    "keywords": [
+     "Ancestral Puebloan"
+    ],
+    "endYear": 1300
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -108.46,
+     37.23
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Chaco Canyon",
+    "foundedYear": 850,
+    "description": "Ancestral Puebloan great houses.",
+    "keywords": [
+     "Ancestral Puebloan"
+    ],
+    "endYear": 1250
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -107.96,
+     36.06
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Poverty Point",
+    "foundedYear": -1700,
+    "description": "Monumental earthworks in Louisiana.",
+    "keywords": [
+     "North America"
+    ],
+    "endYear": -1100
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -91.41,
+     32.63
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Nan Madol",
+    "foundedYear": 1100,
+    "description": "Stone-island city in Micronesia.",
+    "keywords": [
+     "Oceania"
+    ],
+    "endYear": 1628
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     158.33,
+     6.84
+    ]
+   }
+  }
+ ]
+}

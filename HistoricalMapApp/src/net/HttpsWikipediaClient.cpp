@@ -141,6 +141,48 @@ namespace HistoricalMap {
 
 #ifdef HZ_PLATFORM_WINDOWS
 
+	// M165: fetch the REST summary for an exact title from a given edition.
+	// Returns true and fills `out` only on a real hit (HTTP 200 + non-empty
+	// extract). Used by the cross-language resolution below.
+	static bool FetchRestSummary(const std::string& hostUtf8, const std::string& langForUrl,
+	                             const std::string& title, WikipediaSummary& out)
+	{
+		const std::wstring host(hostUtf8.begin(), hostUtf8.end());
+		const std::string p = "/api/rest_v1/page/summary/" + UrlEncodeSegment(title);
+		HttpResponse resp;
+		HttpsGet(host, std::wstring(p.begin(), p.end()), resp);
+		if (resp.Status != 200) return false;
+		std::string extract, niceTitle;
+		if (!ExtractJsonString(resp.Body, "extract", extract) || extract.empty()) return false;
+		out.Ok        = true;
+		out.Extract   = extract;
+		out.Title     = ExtractJsonString(resp.Body, "title", niceTitle) ? niceTitle : title;
+		out.PageUrl   = "https://" + langForUrl + ".wikipedia.org/wiki/" + title;
+		out.HasCoords = ExtractCoordinates(resp.Body, out.Lat, out.Lon);
+		return true;
+	}
+
+	// M165: given an English article title, return the linked title in
+	// `targetLang` via the MediaWiki langlinks API (empty if none). Lets the
+	// ingest show a Chinese article when one exists for an English-named event.
+	static std::string ResolveLangLink(const std::string& hostUtf8,
+	                                   const std::string& enTitle,
+	                                   const std::string& targetLang)
+	{
+		const std::wstring host(hostUtf8.begin(), hostUtf8.end());
+		const std::string path =
+			"/w/api.php?action=query&format=json&formatversion=2&prop=langlinks&lllang=" +
+			targetLang + "&redirects=1&titles=" + UrlEncodeSegment(enTitle);
+		HttpResponse resp;
+		HttpsGet(host, std::wstring(path.begin(), path.end()), resp);
+		if (resp.Status != 200 || resp.Body.empty()) return std::string();
+		const size_t ll = resp.Body.find("\"langlinks\"");
+		if (ll == std::string::npos) return std::string();
+		std::string linked;
+		if (ExtractJsonString(resp.Body.substr(ll), "title", linked)) return linked;
+		return std::string();
+	}
+
 	void HttpsWikipediaClient::FetchSummaryAsync(const std::string& title, Callback callback)
 	{
 		// Snapshot the UI language on the main thread; the worker uses it.
@@ -184,6 +226,37 @@ namespace HistoricalMap {
 					}
 				}
 				// 404 / no extract → not found (no fuzzy fallback).
+			}
+
+			// M165: cross-language handling. The event name is a canonical
+			// ENGLISH title. On a miss in the primary edition, resolve it on
+			// English Wikipedia (largest corpus); and when the UI is Chinese,
+			// PREFER the Chinese article if one exists (found via en->zh
+			// langlinks) so the display text is Chinese - falling back to the
+			// English summary only when there is no Chinese article.
+			if (lang != "en")
+			{
+				WikipediaSummary en;
+				if (FetchRestSummary("en.wikipedia.org", "en", title, en))
+				{
+					if (lang == "zh")
+					{
+						const std::string enTitle = en.Title.empty() ? title : en.Title;
+						const std::string zhTitle =
+							ResolveLangLink("en.wikipedia.org", enTitle, "zh");
+						WikipediaSummary zh;
+						if (!zhTitle.empty() &&
+						    FetchRestSummary("zh.wikipedia.org", "zh", zhTitle, zh))
+						{
+							if (!zh.HasCoords && en.HasCoords)
+							{ zh.HasCoords = true; zh.Lat = en.Lat; zh.Lon = en.Lon; }
+							submit(std::move(zh));
+							return;
+						}
+					}
+					submit(std::move(en));
+					return;
+				}
 			}
 
 			// No exact-title article - report "not found". No fuzzy search: the

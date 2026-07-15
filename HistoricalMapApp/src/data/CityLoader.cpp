@@ -76,6 +76,7 @@ namespace HistoricalMap {
 			c.Name        = PropString(p, "name");
 			c.Description = PropString(p, "description");
 			c.FoundedYear = PropInt   (p, "foundedYear", 0);
+			c.EndYear     = PropInt   (p, "endYear", 0);   // M164: abandonment
 			c.Keywords    = PropStringArray(p, "keywords");
 			c.Country     = PropString(p, "country");
 			c.Population   = PropInt  (p, "population", 0);

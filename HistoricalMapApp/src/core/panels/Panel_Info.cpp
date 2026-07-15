@@ -83,7 +83,7 @@ namespace HistoricalMap {
 		// article isn't loaded — otherwise the article (a superset) would
 		// repeat the same opening sentences right below it.
 		{
-			auto __w = m_WikiBody.find(ev.Name);
+			auto __w = m_WikiBody.find(WikiKey(ev.Name));
 			const bool wikiReady = (__w != m_WikiBody.end() && !__w->second.empty());
 			if (!wikiReady && !ev.Description.empty())
 			{
@@ -176,7 +176,7 @@ namespace HistoricalMap {
 				T("AI-generated - verify before citing."));
 
 		{
-			auto __w = m_WikiBody.find(p.Name);
+			auto __w = m_WikiBody.find(WikiKey(p.Name));
 			const bool wikiReady = (__w != m_WikiBody.end() && !__w->second.empty());
 			if (!wikiReady && !p.Description.empty())
 			{
@@ -938,23 +938,31 @@ namespace HistoricalMap {
 	// it never blocks the UI) and cached by name. Shown collapsed to an intro
 	// by default; "show more" reveals the rest inline. This is what fills the
 	// info card for ingested elements that otherwise only carry a one-liner.
+	std::string HistoricalMapLayer::WikiKey(const std::string& name) const
+	{
+		return name + '\x1f' + WikiLang();
+	}
+
 	void HistoricalMapLayer::DrawWikiBody(const std::string& name)
 	{
 		if (name.empty() || !m_Wiki) return;
 
-		// Lazy, once-per-name fetch.
-		if (m_WikiBody.find(name) == m_WikiBody.end() &&
-		    m_WikiPending.find(name) == m_WikiPending.end())
+		// M164: key by (name, language) so a zh<->en switch re-fetches.
+		const std::string key = WikiKey(name);
+
+		// Lazy, once-per-(name,language) fetch.
+		if (m_WikiBody.find(key) == m_WikiBody.end() &&
+		    m_WikiPending.find(key) == m_WikiPending.end())
 		{
-			m_WikiPending.insert(name);
-			m_Wiki->FetchArticleAsync(LD(name), [this, name](WikipediaArticle a)
+			m_WikiPending.insert(key);
+			m_Wiki->FetchArticleAsync(LD(name), [this, key](WikipediaArticle a)
 			{
-				m_WikiPending.erase(name);          // callback is on the main thread
-				m_WikiBody[name] = a.Ok ? a.Text : std::string();
+				m_WikiPending.erase(key);           // callback is on the main thread
+				m_WikiBody[key] = a.Ok ? a.Text : std::string();
 			});
 		}
 
-		auto it = m_WikiBody.find(name);
+		auto it = m_WikiBody.find(key);
 		if (it == m_WikiBody.end())
 		{
 			ImGui::TextDisabled("%s", T("fetching Wikipedia..."));
@@ -964,7 +972,7 @@ namespace HistoricalMap {
 		if (full.empty()) { ImGui::TextDisabled("%s", T("No Wikipedia article found.")); return; }
 
 		ImGui::Separator();
-		const bool expanded = m_WikiExpanded.count(name) != 0;
+		const bool expanded = m_WikiExpanded.count(key) != 0;
 		const bool longEnough = full.size() > 500;
 
 		size_t cut = full.size();
@@ -984,8 +992,8 @@ namespace HistoricalMap {
 		{
 			if (ImGui::SmallButton(expanded ? T("Show less##wk") : T("Show more##wk")))
 			{
-				if (expanded) m_WikiExpanded.erase(name);
-				else          m_WikiExpanded.insert(name);
+				if (expanded) m_WikiExpanded.erase(key);
+				else          m_WikiExpanded.insert(key);
 			}
 		}
 	}
@@ -1150,6 +1158,8 @@ namespace HistoricalMap {
 		tabBtn(T("Timeline##ctab"), 0);
 		ImGui::SameLine();
 		tabBtn(T("Relations##ctab"), 1);
+		ImGui::SameLine();
+		tabBtn(T("Events##ctab"), 2);
 		ImGui::Separator();
 
 		if (m_ConceptTab == 0)
@@ -1200,6 +1210,62 @@ namespace HistoricalMap {
 						}
 						if (!ms.Summary.empty())
 							ImGui::TextWrapped("%s", ms.Summary.c_str());
+						ImGui::Spacing();
+					}
+				}
+				ImGui::EndChild();
+			}
+		}
+		else if (m_ConceptTab == 2)
+		{
+			// M165: the concise event NOUNS the lens extracted for this subject
+			// (separate from the sentence-y timeline milestones). Each was wiki-
+			// verified in the background; nouns that hit an exact article are
+			// marked [linked] and were ingested into the Controls event list.
+			if (m_Concept.Events.empty())
+				ImGui::TextDisabled("%s", T("(no events)"));
+			else
+			{
+				if (ImGui::BeginChild("##conceptevents", ImVec2(0.0f, 0.0f), true))
+				{
+					const auto& all = m_Events.All();
+					for (size_t i = 0; i < m_Concept.Events.size(); ++i)
+					{
+						const auto& ev = m_Concept.Events[i];
+						bool linked = false;
+						for (int j = 0; j < (int)all.size(); ++j)
+							if (all[j].Name == ev.Name) { linked = true; break; }
+
+						// Title line (blue like a timeline milestone; [linked] when the
+						// noun hit an exact article and was ingested into the Events list).
+						std::string head = FormatYear(ev.Year) + "   " + LD(ev.Name);
+						if (linked) head += std::string("  ") + T("[linked]");
+						ImGui::PushStyleColor(ImGuiCol_Text, linked
+							? ImVec4(0.60f, 0.82f, 0.98f, 1.0f)
+							: ImVec4(0.72f, 0.72f, 0.72f, 1.0f));
+						ImGui::TextUnformatted(head.c_str());
+						ImGui::PopStyleColor();
+
+						if (ev.AiOnly)
+						{
+							ImGui::SameLine();
+							ImGui::TextColored(ImVec4(0.72f, 0.55f, 0.30f, 1.0f), "%s", T("(unverified)"));
+						}
+
+						// M165: Info button - opens the SAME milestone-style Info window the
+						// timeline uses (name-based: Wikipedia body + Read here / AI deep
+						// answer / Concept lens / Open Wikipedia), so every event has an
+						// Info view whether or not it was ingested.
+						ImGui::SameLine();
+						const std::string ib = std::string(T("Info")) + "##cei" + std::to_string(i);
+						if (ImGui::SmallButton(ib.c_str()))
+						{
+							m_Year              = ev.Year;   // fly the globe to this year too
+							m_MilestoneName     = ev.Name;
+							m_MilestoneDate     = FormatYear(ev.Year);
+							m_MilestoneSummary.clear();
+							m_ShowMilestoneInfo = true;
+						}
 						ImGui::Spacing();
 					}
 				}

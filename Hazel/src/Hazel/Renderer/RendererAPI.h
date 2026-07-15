@@ -26,6 +26,9 @@ namespace Hazel {
 		
 		virtual void SetLineWidth(float width) = 0;
 
+		// M163: toggle depth testing (satellite tiles paint over the base globe).
+		virtual void SetDepthTest(bool enabled) = 0;
+
 		static API GetAPI() { return s_API; }
 		static Scope<RendererAPI> Create();
 	private:

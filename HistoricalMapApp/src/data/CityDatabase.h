@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include <cmath>
+#include <unordered_map>
 
 #include "MapProjection.h"
 #include "Provenance.h"
@@ -21,12 +22,19 @@ namespace HistoricalMap {
 		std::string Description;
 		LatLon      Location;
 		int         FoundedYear = 0;   // 0 or unknown → treat as always-present
+		int         EndYear     = 0;   // M164: abandonment year (0 = still exists)
 		std::vector<std::string> Keywords;
 
 		// Present-day attributes (M84) — used for label tiering + capital marks.
 		std::string Country;
 		int         Population = 0;    // people (0 = unknown)
 		bool        Capital    = false;
+		int         GeonameId  = 0;    // M164: GeoNames id, for the Wikidata join
+
+		// M164: cities whose founding year is unknown (FoundedYear == 0) show
+		// for year >= this - recorded-history default until Wikidata enrichment
+		// fills a real year. Deep antiquity then shows only researched cities.
+		static constexpr int kUnknownFoundedFrom = 1;
 
 		// Was this city standing in `year`? (M99) This drives the timeline: dragging
 		// back past a city's founding must drop it from the Cities list, the labels
@@ -34,7 +42,9 @@ namespace HistoricalMap {
 		// visible rather than us inventing a date for them.
 		bool ExistsAt(int year) const
 		{
-			return FoundedYear == 0 || FoundedYear <= year;
+			if (FoundedYear != 0)
+				return year >= FoundedYear && (EndYear == 0 || year <= EndYear);
+			return year >= kUnknownFoundedFrom;                 // unknown -> modern
 		}
 	};
 
@@ -68,6 +78,29 @@ namespace HistoricalMap {
 				{
 					m_Cities.push_back(c);
 				}
+			}
+		}
+
+		// Bulk-append cities already known to be name-unique vs the current set
+		// (M162: the ~30k GeoNames world layer). Skips Add()'s O(n*m) per-item
+		// name scan - CitiesWorldLoader dedups against All() before calling this.
+		void AppendUnique(std::vector<City>&& more)
+		{
+			m_Cities.reserve(m_Cities.size() + more.size());
+			for (auto& c : more) m_Cities.push_back(std::move(c));
+		}
+
+		// M164: apply Wikidata-resolved founding years by GeoNames id. Only
+		// fills cities whose year is still unknown - curated years always win.
+		void ApplyFoundingYears(const std::unordered_map<int, int>& gidToYear)
+		{
+			if (gidToYear.empty()) return;
+			for (auto& c : m_Cities)
+			{
+				if (c.FoundedYear != 0 || c.GeonameId == 0) continue;
+				auto it = gidToYear.find(c.GeonameId);
+				if (it != gidToYear.end() && it->second != 0)
+					c.FoundedYear = it->second;
 			}
 		}
 

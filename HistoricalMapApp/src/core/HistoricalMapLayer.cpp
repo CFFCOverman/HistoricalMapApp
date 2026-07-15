@@ -26,6 +26,7 @@
 #include "RegionLoader.h"
 #include "EventLoader.h"
 #include "CityLoader.h"
+#include "CitiesWorldLoader.h"
 #include "CountryLoader.h"
 #include "AdminLoader.h"
 #include "PersonLoader.h"
@@ -345,12 +346,16 @@ namespace HistoricalMap {
 		// procedural shaded-ocean globe below — the app never stalls or breaks.
 		if (m_UseGpuGlobe)
 			m_Globe.Init();
+		// M163 REVERTED: satellite tile layer disabled (kept dormant, not
+		// deleted). Re-enable by uncommenting the line below + the checkbox.
+		// m_TileGlobe.Init();
 
 		++m_LoadStep; return;
 		}
 		if (m_LoadStep == 1) {
 
 		// Load polygon regions from GeoJSON.
+		if (!m_Step1CitiesOnly)
 		if (!RegionLoader::LoadGeoJsonFile("assets/data/regions.geojson", m_Regions))
 			HZ_WARN("HistoricalMapLayer: region database is empty — clicks will find nothing.");
 
@@ -363,6 +368,7 @@ namespace HistoricalMap {
 		}
 		if (m_LoadStep == 2) {
 
+		if (!m_Step1CitiesOnly) {
 		// Load historical events (Point features).
 		if (!EventLoader::LoadGeoJsonFile("assets/data/events.geojson", m_Events))
 			HZ_WARN("HistoricalMapLayer: event database is empty.");
@@ -403,6 +409,7 @@ namespace HistoricalMap {
 
 		// Build the similarity index (covers curated + AI events).
 		m_Similarity.Build(m_Events.All());
+		}  // m_Step1CitiesOnly
 
 		// App-wide AI facade (M50): Ask AI from anywhere.
 
@@ -430,6 +437,20 @@ namespace HistoricalMap {
 		if (!CityLoader::LoadGeoJsonFile("assets/data/cities.geojson", m_Cities))
 			HZ_WARN("HistoricalMapLayer: no cities loaded.");
 
+		// M164 Step 3: curated ANCIENT / pre-timeline cities (founding years) so
+		// the deep-antiquity timeline has real place-names, not just modern ones.
+		// Loaded before the modern + GeoNames layers so these founding years win.
+		{
+			CityDatabase ancient;
+			if (CityLoader::LoadGeoJsonFile("assets/data/cities_ancient.geojson", ancient))
+			{
+				const size_t before = m_Cities.All().size();
+				m_Cities.Add(ancient.All());
+				HZ_INFO("Cities: +{} ancient, {} total.",
+				        m_Cities.All().size() - before, m_Cities.All().size());
+			}
+		}
+
 		// M84: merge the present-day world-cities layer (capitals + metros).
 		// Enriches historical entries with population/capital and adds the rest.
 		{
@@ -439,6 +460,13 @@ namespace HistoricalMap {
 				m_Cities.Add(modern.All());
 				HZ_INFO("Cities: {} total after merging modern layer.", m_Cities.All().size());
 			}
+		}
+
+		// M162: bulk GeoNames world layer (~30k, pop>15000). Compact TSV + fast
+		// parser (yaml-cpp would freeze here); curated names above win.
+		{
+			const int nw = CitiesWorldLoader::LoadTsvFile("assets/data/cities_world.tsv", m_Cities);
+			HZ_INFO("Cities: +{} from GeoNames world layer, {} total.", nw, m_Cities.All().size());
 		}
 
 		// M85: present-day country facts (geography / people / politics / economy).
@@ -465,8 +493,9 @@ namespace HistoricalMap {
 
 		// Self-provisioning (M65): whatever world data is missing downloads
 		// itself in the background and hot-loads when ready — no scripts.
-		if (!WorldDataBootstrap::EarthFileExists() ||
-		    !WorldDataBootstrap::WorldFileExists())
+		if (!m_Step1CitiesOnly &&
+		    (!WorldDataBootstrap::EarthFileExists() ||
+		    !WorldDataBootstrap::WorldFileExists()))
 		{
 			m_Bootstrap.Start(
 				[this]()   // terrain ready → hot-load the texture
@@ -497,6 +526,7 @@ namespace HistoricalMap {
 		// M155: enrichment is kicked off by PumpRegionWorld AFTER the world
 		// layer is merged, so its descriptions cover the world polities too.
 
+		if (!m_Step1CitiesOnly) {
 		// Load historical persons + biographies.
 		if (!PersonLoader::LoadGeoJsonFile("assets/data/persons.geojson", m_People))
 			HZ_WARN("HistoricalMapLayer: no persons loaded.");
@@ -516,6 +546,7 @@ namespace HistoricalMap {
 				}
 			}
 		}
+		}  // m_Step1CitiesOnly
 
 		++m_LoadStep; return;
 		}
@@ -571,8 +602,28 @@ namespace HistoricalMap {
 		// files, so a bad scrape can be reverted by deleting the ingest layer
 		// without ever touching the curated datasets. Loaded LAST so curated
 		// records always win a name collision.
+		// M165: even in cities-only mode, reload previously persisted, wiki-
+		// verified events (from period/lens generation) so they survive a
+		// restart. In full mode BeginIngestAsync already merges this file, so we
+		// only do the explicit load when the async ingest path is skipped.
+		if (m_Step1CitiesOnly)
+		{
+			std::error_code ec;
+			if (std::filesystem::exists(SearchIngest::EventsPath(), ec))
+			{
+				EventDatabase tmp;
+				if (EventLoader::LoadGeoJsonFile(SearchIngest::EventsPath(), tmp))
+				{
+					std::vector<HistoricalEvent> ev = tmp.All();
+					for (auto& e : ev) { e.FromAi = true; e.Prov.Ingested = true; }
+					const int n = m_Events.Append(ev);
+					HZ_INFO("M165: reloaded {} persisted event(s) from ingest_events.geojson.", n);
+				}
+			}
+		}
 		m_IngestCount = SearchIngest::Count();
-		BeginIngestAsync();   // M161: parse the ingest layer off the main thread
+		if (!m_Step1CitiesOnly)
+			BeginIngestAsync();   // M161: parse the ingest layer off the main thread
 
 		// Frame the entire world. World quad spans 360x180; with a 2:1 aspect
 		// controller, a zoom of 90 (= half-height in world units) shows
@@ -583,6 +634,9 @@ namespace HistoricalMap {
 		Hazel::Window& win = Hazel::Application::Get().GetWindow();
 		m_OrbitCamera.SetViewport((float)win.GetWidth(), (float)win.GetHeight());
 		m_OrbitCamera.SetDistance(220.0f);
+		// M162: allow a closer zoom-in (was 110 = 1.22R) so the finer city
+		// tiers have room to reveal. Kept above the R=90 surface to avoid clip.
+		m_OrbitCamera.SetDistanceRange(100.0f, 800.0f);   // pre-satellite detail zoom (1.11R)
 		m_OrbitCamera.SetPitch(-15.0f);
 		m_OrbitCamera.SetYaw(0.0f);
 
@@ -680,6 +734,8 @@ namespace HistoricalMap {
 		if (m_RegionWorldThread.joinable()) m_RegionWorldThread.join();
 		if (m_EnrichCacheThread.joinable()) m_EnrichCacheThread.join();
 		if (m_IngestThread.joinable()) m_IngestThread.join();
+		m_TileGlobe.Stop();   // M163: join the tile-fetch worker
+		m_Enricher.Stop();    // M164: join the Wikidata enrichment worker
 		if (m_Music) m_Music->Stop();   // M43: stop MCI playback on shutdown
 	}
 
@@ -719,11 +775,37 @@ namespace HistoricalMap {
 		m_CameraController.OnUpdate(ts);
 		m_Time += (float)ts;
 
+		if (!m_Step1CitiesOnly) {
 		BeginRegionWorldAsync(); // M155: kick off the world-layer parse (once)
 		PumpRegionWorld();       // M155: merge the async-parsed world layer
 		PumpEnrichmentCache();   // M155: apply the async-parsed enrichment cache
 		PumpIngest();            // M161: merge the async-parsed ingest layer
+		}
 		if (m_Music) m_Music->Update();   // M43: auto-advance at end of track
+
+		// M162: lazily load the ~144k fine (village) layer the first time the
+		// camera zooms in close enough to show it (one-time ~100ms parse).
+		if (m_GlobeMode && !m_FineTried &&
+		    glm::length(m_OrbitCamera.GetPosition()) < GlobeView::kRadius * 1.30f)
+		{
+			m_FineTried = true;
+			m_FineLoaded = CitiesFineLoader::LoadTsvFile("assets/data/cities_fine.tsv", m_FineCities);
+			for (auto& fp : m_FineCities) fp.P = GlobeView::ToSphere(fp.Loc);
+			HZ_INFO("Fine layer: loaded {} village-level places.", m_FineCities.size());
+		}
+
+		// M164: kick the Wikidata founding-year enrichment once (background),
+		// then apply resolved years each frame as they arrive.
+		if (!m_EnrichKicked)
+		{
+			m_EnrichKicked = true;
+			std::vector<std::pair<int, int>> tg;
+			for (const auto& c : m_Cities.All())
+				if (c.GeonameId > 0 && c.FoundedYear == 0)
+					tg.emplace_back(c.GeonameId, c.Population);
+			m_Enricher.Start(std::move(tg));
+		}
+		m_Enricher.Pump(m_Cities);
 
 
 		// Globe input: right-drag = orbit, wheel = zoom, idle = drift.
@@ -1034,7 +1116,7 @@ namespace HistoricalMap {
 		if (m_GlobeMode && m_ShowAdminLabels)
 			DrawAdminLabels();
 		// City name labels floating on the globe (projected world→screen).
-		if (m_GlobeMode && m_ShowCityLabels)
+		if (m_GlobeMode)
 			DrawGlobeLabels();
 
 		// HUD overlay: borderless window pinned to top-center showing the
@@ -1825,7 +1907,7 @@ namespace HistoricalMap {
 		if (ImGui::BeginTabBar("##cvtabs"))
 		{
 			// --- Civilizations at the current year -------------------------
-			if (ImGui::BeginTabItem(T("Civilizations")))
+			if (!m_Step1CitiesOnly && ImGui::BeginTabItem(T("Civilizations")))
 			{
 				ImGui::Text(T("Active: %zu"), active.size());
 				if (ImGui::BeginChild("##active", ImVec2(0.0f, 150.0f), true))
@@ -1892,11 +1974,21 @@ namespace HistoricalMap {
 				// The year gate is UNCONDITIONAL (M99). Previously it only ran inside
 				// cityInCiv, so with no civilization selected every city passed and
 				// dragging the timeline changed nothing.
+				// M162: the 30k-city world layer needs a search filter + a clipper.
+				auto lc = [](std::string s){
+					for (char& ch : s) if (ch >= 'A' && ch <= 'Z') ch = (char)(ch + 32);
+					return s; };
+				const std::string cf = lc(m_CityFilter);
+				auto matchesFilter = [&](const City& c) -> bool {
+					if (cf.empty()) return true;
+					return lc(LD(c.Name)).find(cf) != std::string::npos
+					    || lc(c.Name).find(cf) != std::string::npos; };
 				std::vector<const City*> here;
 				int notYetFounded = 0;
 				for (const auto& c : m_Cities.All())
 				{
 					if (!c.ExistsAt(m_Year)) { ++notYetFounded; continue; }
+					if (!matchesFilter(c)) continue;
 					if (cityInCiv(c)) here.push_back(&c);
 				}
 				std::sort(here.begin(), here.end(),
@@ -1907,12 +1999,20 @@ namespace HistoricalMap {
 				ImGui::TextDisabled(T("(year %d)"), m_Year);
 				if (notYetFounded > 0)
 					ImGui::TextDisabled(T("%d not founded yet at this year"), notYetFounded);
-				if (!selCiv)
+				if (!m_Step1CitiesOnly && !selCiv)
 					ImGui::TextDisabled(T("(select a civilization to also filter by polity)"));
-				if (ImGui::BeginChild("##citylist", ImVec2(0.0f, 150.0f), true))
+				ImGui::SetNextItemWidth(-1.0f);
+				ImGui::InputTextWithHint("##cityfilter_in", T("Search cities..."),
+					m_CityFilter, sizeof(m_CityFilter));
+				if (ImGui::BeginChild("##citylist",
+					ImVec2(0.0f, m_Step1CitiesOnly ? 320.0f : 150.0f), true))
 				{
-					for (const City* c : here)
+					ImGuiListClipper clipper;
+					clipper.Begin((int)here.size());
+					while (clipper.Step())
+					for (int ci = clipper.DisplayStart; ci < clipper.DisplayEnd; ++ci)
 					{
+						const City* c = here[ci];
 						const bool isSel = (m_SelectedCityName == c->Name);
 						std::string label = LD(c->Name);
 						if (!c->Country.empty()) label += "  -  " + LD(c->Country);
@@ -1948,7 +2048,7 @@ namespace HistoricalMap {
 			}
 
 			// --- People alive at the current year (M105) --------------------
-			if (ImGui::BeginTabItem(T("People")))
+			if (!m_Step1CitiesOnly && ImGui::BeginTabItem(T("People")))
 			{
 				const Civilization* selCiv = m_Selected.has_value() ? &m_Selected->Civ : nullptr;
 
@@ -2236,7 +2336,7 @@ namespace HistoricalMap {
 				FormatYearRange(civ.FirstYear(), civ.LastYear()).c_str());
 
 			{
-				auto __w = m_WikiBody.find(civ.Name);
+				auto __w = m_WikiBody.find(WikiKey(civ.Name));
 				const bool wikiReady = (__w != m_WikiBody.end() && !__w->second.empty());
 				// The full Wikipedia body (rendered below) supersedes the short
 				// curated summary once it loads.
@@ -2403,7 +2503,12 @@ namespace HistoricalMap {
 			for (const auto& c : m_Cities.All())
 				if (c.Name == m_SelectedCityName) { fcity = &c; break; }
 
-			if (co)
+			// M164: an explicitly-selected city owns the Information window and
+			// shows its OWN article - not the modern country it happens to sit in
+			// (ancient cities have no country, so it's just the nearest match).
+			const bool cityWins = fcity && (m_InfoFocus == InfoFocus::City || !co);
+
+			if (co && !cityWins)
 			{
 				ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.35f, 0.86f, 0.80f, 1.0f));
 				ImGui::TextWrapped("%s", LD(co->Name).c_str());
@@ -2435,7 +2540,7 @@ namespace HistoricalMap {
 				if (fcity->FoundedYear != 0)
 					ImGui::TextDisabled(T("Founded %s"), FormatYear(fcity->FoundedYear).c_str());
 				{
-					auto __w = m_WikiBody.find(fcity->Name);
+					auto __w = m_WikiBody.find(WikiKey(fcity->Name));
 					const bool wikiReady = (__w != m_WikiBody.end() && !__w->second.empty());
 					if (!wikiReady && !fcity->Description.empty())
 						DrawLinkedText(LD(fcity->Description), "fctydesc");

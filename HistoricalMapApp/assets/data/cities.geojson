@@ -14,7 +14,8 @@
      "Papal States",
      "Italy",
      "Latin"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -36,7 +37,8 @@
      "Roman Empire",
      "Turkey",
      "Bosporus"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -58,7 +60,8 @@
      "Achaemenid Persia",
      "Macedonian Empire",
      "philosophy"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -81,7 +84,8 @@
      "Ptolemaic",
      "library",
      "Egypt"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -102,7 +106,8 @@
      "Ottoman Empire",
      "Egypt",
      "Nile"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -124,7 +129,8 @@
      "Islamic Golden Age",
      "Tigris",
      "caliphate"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -145,7 +151,8 @@
      "Ottoman Empire",
      "Roman Empire",
      "Levant"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -167,7 +174,8 @@
      "Ottoman Empire",
      "Crusades",
      "religion"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -187,7 +195,8 @@
      "Achaemenid Persia",
      "Macedonian Empire",
      "Iran"
-    ]
+    ],
+    "endYear": -330
    },
    "geometry": {
     "type": "Point",
@@ -209,7 +218,8 @@
      "Mughal",
      "British Empire",
      "India"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -230,7 +240,8 @@
      "Gupta",
      "India",
      "Ganges"
-    ]
+    ],
+    "endYear": 600
    },
    "geometry": {
     "type": "Point",
@@ -251,7 +262,8 @@
      "Tang Dynasty",
      "Silk Road",
      "China"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -272,7 +284,8 @@
      "Ming",
      "Qing Dynasty",
      "China"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -292,7 +305,8 @@
      "Mongol Empire",
      "Steppe",
      "Genghis Khan"
-    ]
+    ],
+    "endYear": 1380
    },
    "geometry": {
     "type": "Point",
@@ -312,7 +326,8 @@
      "Russian Empire",
      "Mongol Empire",
      "USSR"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -332,7 +347,8 @@
      "Russian Empire",
      "Peter the Great",
      "Baltic"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -353,7 +369,8 @@
      "British Empire",
      "Thames",
      "Parliament"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -374,7 +391,8 @@
      "Frankish",
      "France",
      "revolution"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -394,7 +412,8 @@
      "Ottoman Empire",
      "Habsburg",
      "Austria"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -415,7 +434,8 @@
      "Phoenician",
      "Punic Wars",
      "Tunisia"
-    ]
+    ],
+    "endYear": 698
    },
    "geometry": {
     "type": "Point",
@@ -435,7 +455,8 @@
      "Greece",
      "Persian Wars",
      "Achaemenid Persia"
-    ]
+    ],
+    "endYear": 396
    },
    "geometry": {
     "type": "Point",
@@ -455,7 +476,8 @@
      "Achaemenid Persia",
      "Macedonian Empire",
      "Mesopotamia"
-    ]
+    ],
+    "endYear": -100
    },
    "geometry": {
     "type": "Point",
@@ -476,7 +498,8 @@
      "Songhai",
      "trade",
      "Sahara"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -496,7 +519,8 @@
      "Inca",
      "Peru",
      "Andes"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -516,7 +540,8 @@
      "Aztec",
      "Spanish conquest",
      "Mexico"
-    ]
+    ],
+    "endYear": 1521
    },
    "geometry": {
     "type": "Point",
@@ -536,7 +561,8 @@
      "United States",
      "democracy",
      "federal"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -557,7 +583,8 @@
      "trade",
      "immigration",
      "Dutch"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -577,7 +604,8 @@
      "Japan",
      "Tokugawa",
      "Meiji"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -597,7 +625,8 @@
      "Japan",
      "Heian",
      "imperial"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -617,7 +646,8 @@
      "British Empire",
      "Australia",
      "penal colony"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -636,7 +666,8 @@
     "keywords": [
      "Ancient Egypt",
      "Nile"
-    ]
+    ],
+    "endYear": 640
    },
    "geometry": {
     "type": "Point",
@@ -654,7 +685,8 @@
     "description": "Great religious capital of ancient Egypt (Luxor/Karnak).",
     "keywords": [
      "Ancient Egypt"
-    ]
+    ],
+    "endYear": 100
    },
    "geometry": {
     "type": "Point",
@@ -674,7 +706,8 @@
      "Babylonia",
      "Sumer",
      "Mesopotamia"
-    ]
+    ],
+    "endYear": -500
    },
    "geometry": {
     "type": "Point",
@@ -693,7 +726,8 @@
     "keywords": [
      "Assyria",
      "Mesopotamia"
-    ]
+    ],
+    "endYear": -612
    },
    "geometry": {
     "type": "Point",
@@ -712,7 +746,8 @@
     "keywords": [
      "Sasanian Empire",
      "Parthian"
-    ]
+    ],
+    "endYear": 640
    },
    "geometry": {
     "type": "Point",
@@ -730,7 +765,8 @@
     "description": "Abbasid capital on the Tigris, famed for its spiral minaret.",
     "keywords": [
      "Abbasid Caliphate"
-    ]
+    ],
+    "endYear": 892
    },
    "geometry": {
     "type": "Point",
@@ -749,7 +785,8 @@
     "keywords": [
      "Sasanian Empire",
      "Macedonian Empire"
-    ]
+    ],
+    "endYear": 165
    },
    "geometry": {
     "type": "Point",
@@ -768,7 +805,8 @@
     "keywords": [
      "Frankish Empire",
      "Holy Roman Empire"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -786,7 +824,8 @@
     "description": "Frankish city; site of the 732 battle that checked Umayyad expansion.",
     "keywords": [
      "Frankish Empire"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -805,7 +844,8 @@
     "keywords": [
      "Gupta Empire",
      "Maurya Empire"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -823,7 +863,8 @@
     "description": "One of the world's earliest republics; important in Gupta India.",
     "keywords": [
      "Gupta Empire"
-    ]
+    ],
+    "endYear": 600
    },
    "geometry": {
     "type": "Point",
@@ -842,7 +883,8 @@
     "keywords": [
      "Inca Empire",
      "Andes"
-    ]
+    ],
+    "endYear": 1572
    },
    "geometry": {
     "type": "Point",
@@ -860,7 +902,8 @@
     "description": "Inca town and fortress in the Sacred Valley.",
     "keywords": [
      "Inca Empire"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -879,7 +922,8 @@
     "keywords": [
      "Ming Dynasty",
      "China"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -898,7 +942,8 @@
     "keywords": [
      "Song Dynasty",
      "China"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -917,7 +962,8 @@
     "keywords": [
      "Song Dynasty",
      "China"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -936,7 +982,8 @@
     "keywords": [
      "Mughal Empire",
      "India"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -954,7 +1001,8 @@
     "description": "Akbar's short-lived Mughal capital.",
     "keywords": [
      "Mughal Empire"
-    ]
+    ],
+    "endYear": 1610
    },
    "geometry": {
     "type": "Point",
@@ -973,7 +1021,8 @@
     "keywords": [
      "Mughal Empire",
      "Delhi Sultanate"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -991,7 +1040,8 @@
     "description": "Ally city of the Aztec Triple Alliance.",
     "keywords": [
      "Aztec Empire"
-    ]
+    ],
+    "endYear": 1521
    },
    "geometry": {
     "type": "Point",
@@ -1009,7 +1059,8 @@
     "description": "Aztec twin-city and great marketplace.",
     "keywords": [
      "Aztec Empire"
-    ]
+    ],
+    "endYear": 1521
    },
    "geometry": {
     "type": "Point",
@@ -1028,7 +1079,8 @@
     "keywords": [
      "Spanish Empire",
      "Visigoths"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -1046,7 +1098,8 @@
     "description": "Gateway to the Spanish Empire's American trade.",
     "keywords": [
      "Spanish Empire"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -1065,7 +1118,8 @@
     "keywords": [
      "Umayyad",
      "Al-Andalus"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -1084,7 +1138,8 @@
     "keywords": [
      "Al-Andalus",
      "Spanish Empire"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -1103,7 +1158,8 @@
     "keywords": [
      "Japan",
      "Nara period"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -1122,7 +1178,8 @@
     "keywords": [
      "Japan",
      "Kamakura shogunate"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -1141,7 +1198,8 @@
     "keywords": [
      "Silla",
      "Korea"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -1160,7 +1218,8 @@
     "keywords": [
      "Ayutthaya",
      "Thailand"
-    ]
+    ],
+    "endYear": 1767
    },
    "geometry": {
     "type": "Point",
@@ -1179,7 +1238,8 @@
     "keywords": [
      "Pagan Kingdom",
      "Myanmar"
-    ]
+    ],
+    "endYear": 1287
    },
    "geometry": {
     "type": "Point",
@@ -1198,7 +1258,8 @@
     "keywords": [
      "Vijayanagara",
      "India"
-    ]
+    ],
+    "endYear": 1565
    },
    "geometry": {
     "type": "Point",
@@ -1217,7 +1278,8 @@
     "keywords": [
      "Chola",
      "India"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -1237,7 +1299,8 @@
      "Timurid Empire",
      "Mongol Empire",
      "Silk Road"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -1256,7 +1319,8 @@
     "keywords": [
      "Samanid",
      "Silk Road"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -1275,7 +1339,8 @@
     "keywords": [
      "Sasanian Empire",
      "Silk Road"
-    ]
+    ],
+    "endYear": 1221
    },
    "geometry": {
     "type": "Point",
@@ -1294,7 +1359,8 @@
     "keywords": [
      "Byzantine Empire",
      "Roman Empire"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -1314,7 +1380,8 @@
      "Roman Empire",
      "Byzantine Empire",
      "Macedonian Empire"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -1333,7 +1400,8 @@
     "keywords": [
      "Roman Empire",
      "Byzantine Empire"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -1351,7 +1419,8 @@
     "description": "Caravan city that briefly rivaled Rome under Zenobia.",
     "keywords": [
      "Roman Empire"
-    ]
+    ],
+    "endYear": 273
    },
    "geometry": {
     "type": "Point",
@@ -1370,7 +1439,8 @@
     "keywords": [
      "Zimbabwe",
      "Africa"
-    ]
+    ],
+    "endYear": 1450
    },
    "geometry": {
     "type": "Point",
@@ -1389,7 +1459,8 @@
     "keywords": [
      "Songhai",
      "Mali"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -1408,7 +1479,8 @@
     "keywords": [
      "Mali Empire",
      "Songhai"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -1427,7 +1499,8 @@
     "keywords": [
      "Aksum",
      "Ethiopia"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -1446,7 +1519,8 @@
     "keywords": [
      "Kush",
      "Nubia"
-    ]
+    ],
+    "endYear": 350
    },
    "geometry": {
     "type": "Point",
@@ -1465,7 +1539,8 @@
     "keywords": [
      "Khmer Empire",
      "Cambodia"
-    ]
+    ],
+    "endYear": 1431
    },
    "geometry": {
     "type": "Point",
@@ -1484,7 +1559,8 @@
     "keywords": [
      "Maya",
      "Mesoamerica"
-    ]
+    ],
+    "endYear": 900
    },
    "geometry": {
     "type": "Point",
@@ -1503,7 +1579,8 @@
     "keywords": [
      "Maya",
      "Toltec"
-    ]
+    ],
+    "endYear": 1250
    },
    "geometry": {
     "type": "Point",
@@ -1522,7 +1599,8 @@
     "keywords": [
      "Mississippian",
      "North America"
-    ]
+    ],
+    "endYear": 1350
    },
    "geometry": {
     "type": "Point",
@@ -1541,7 +1619,8 @@
     "keywords": [
      "Kievan Rus",
      "Russian Empire"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",
@@ -1560,7 +1639,8 @@
     "keywords": [
      "Kievan Rus",
      "Russian Empire"
-    ]
+    ],
+    "endYear": 0
    },
    "geometry": {
     "type": "Point",

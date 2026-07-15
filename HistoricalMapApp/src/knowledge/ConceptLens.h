@@ -38,6 +38,13 @@ namespace HistoricalMap {
 		bool        AiOnly = false;
 	};
 
+	struct ConceptEventNoun
+	{
+		int         Year = 0;
+		std::string Name;      // short, canonical, Wikipedia-matchable event title
+		bool        AiOnly = false;
+	};
+
 	struct ConceptGraph
 	{
 		bool        Ok = false;
@@ -45,6 +52,7 @@ namespace HistoricalMap {
 		std::string Essence;
 		std::vector<ConceptMilestone> Timeline;
 		std::vector<ConceptEdge>      Edges;
+		std::vector<ConceptEventNoun> Events;   // M165: concise event nouns for wiki linking
 		std::string Error;
 	};
 
@@ -65,7 +73,8 @@ namespace HistoricalMap {
 			"\"date\": \"short date label\", "
 			"\"title\": \"short\", \"summary\": \"1-2 sentences\", \"ai\": <bool>} ],\n"
 			"  \"edges\": [ {\"from\": \"node\", \"to\": \"related node\", "
-			"\"rel\": \"short relation\", \"ai\": <bool>} ]\n"
+			"\"rel\": \"short relation\", \"ai\": <bool>} ],\n"
+			"  \"events\": [ {\"name\": \"the exact ENGLISH Wikipedia article title of a key event - a short English NOUN phrase, ALWAYS in English even when the summary is another language, never a sentence, e.g. 'Battle of Hastings'\", \"year\": <signed int>, \"ai\": <bool>} ]\n"
 			"}\n"
 			"The \"year\" MUST be a signed integer: NEGATIVE for BCE (476 BCE -> "
 			"-476), positive for CE - never write a BCE year as a positive number. "
@@ -76,7 +85,11 @@ namespace HistoricalMap {
 			"present; set \"ai\":true for anything you add from your own knowledge "
 			"beyond the article, else \"ai\":false. Root the edges at the TOPIC "
 			"itself (at least a few edges must have the topic as \"from\"). Keep "
-			"node names short and canonical so they can match map elements. Write "
+			"node names short and canonical so they can match map elements. Also "
+			"give up to 10 \"events\": the concrete events, battles, treaties or "
+			"foundations most central to the topic, each named by its EXACT "
+			"ENGLISH Wikipedia article title (a short English noun phrase, always English even in other-language mode, NOT a sentence) so it "
+			"can be looked up precisely. Write "
 			"essence, title, summary and rel in " + lang + ".";
 	}
 
@@ -90,9 +103,16 @@ namespace HistoricalMap {
 			"{\"type\":\"json_schema\",\"json_schema\":{"
 			"\"name\":\"concept_graph\",\"strict\":true,\"schema\":{"
 			"\"type\":\"object\",\"additionalProperties\":false,"
-			"\"required\":[\"essence\",\"timeline\",\"edges\"],"
+			"\"required\":[\"essence\",\"timeline\",\"edges\",\"events\"],"
 			"\"properties\":{"
 			"\"essence\":{\"type\":\"string\"},"
+			"\"events\":{\"type\":\"array\",\"items\":{"
+			"\"type\":\"object\",\"additionalProperties\":false,"
+			"\"required\":[\"name\",\"year\",\"ai\"],"
+			"\"properties\":{"
+			"\"name\":{\"type\":\"string\"},"
+			"\"year\":{\"type\":\"integer\"},"
+			"\"ai\":{\"type\":\"boolean\"}}}},"
 			"\"timeline\":{\"type\":\"array\",\"items\":{"
 			"\"type\":\"object\",\"additionalProperties\":false,"
 			"\"required\":[\"year\",\"date\",\"title\",\"summary\",\"ai\"],"
@@ -327,7 +347,23 @@ namespace HistoricalMap {
 			}
 		}
 
-		g.Ok = !g.Timeline.empty() || !g.Edges.empty() || !g.Essence.empty();
+		std::string evs;
+		if (ExtractArray(reply, "events", evs))
+		{
+			for (const std::string& obj : SplitObjects(evs))
+			{
+				ConceptEventNoun ev;
+				double y = 0;
+				FindNumber(obj, "year", y);
+				ev.Year = (int)y;
+				FindString(obj, "name", ev.Name);
+				FindBool(obj, "ai", ev.AiOnly);
+				if (ev.Name.empty()) continue;
+				g.Events.push_back(std::move(ev));
+			}
+		}
+
+		g.Ok = !g.Timeline.empty() || !g.Edges.empty() || !g.Essence.empty() || !g.Events.empty();
 		if (!g.Ok) g.Error = "no structured content parsed";
 		return g;
 	}

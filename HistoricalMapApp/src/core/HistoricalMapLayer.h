@@ -18,7 +18,10 @@
 #include "CoastlineLoader.h"
 #include "OrbitCamera.h"
 #include "GlobeRenderer.h"
+#include "TileGlobe.h"
 #include "CityDatabase.h"
+#include "CitiesFineLoader.h"
+#include "FoundingEnricher.h"
 #include "CountryDatabase.h"
 #include "AdminDatabase.h"
 #include "PersonDatabase.h"
@@ -193,6 +196,9 @@ namespace HistoricalMap {
 		// can't build. m_UseGpuGlobe lets the user turn the GPU path off from
 		// Settings (e.g. on a weak GPU) without touching code.
 		GlobeRenderer m_Globe;
+		// M163: streamed ESRI satellite-imagery layer (close-zoom detail).
+		TileGlobe     m_TileGlobe;
+		bool          m_ShowSatellite = false;   // M163 REVERTED: satellite off
 		bool m_UseGpuGlobe = true;
 
 		// Self-provisioning world data (M65): downloads terrain + country
@@ -286,6 +292,14 @@ namespace HistoricalMap {
 		RegionDatabase m_Regions;
 		EventDatabase  m_Events;
 		CityDatabase   m_Cities;
+		// M162: high-zoom "fine" layer (GeoNames cities1000, ~144k villages).
+		// Lazy-loaded the first time the camera zooms in close; drawn only there.
+		std::vector<FinePlace> m_FineCities;
+		bool m_FineLoaded = false;
+		bool m_FineTried  = false;
+		// M164: runtime Wikidata founding-year enrichment (background + cache).
+		FoundingEnricher m_Enricher;
+		bool m_EnrichKicked = false;
 		CountryDatabase m_Countries;   // M85: present-day country facts
 		AdminDatabase  m_Admin1;       // M90: provinces/states (mid-zoom tier)
 		PersonDatabase m_People;
@@ -515,9 +529,16 @@ namespace HistoricalMap {
 
 		// UI / interaction state.
 		int          m_Year       = 1500;        // current "now" on the timeline
-		int          m_YearMin    = -3000;
+		int          m_YearMin    = -10000;   // M164 Step 3: cover ancient sites (Gobekli Tepe ~-9500)
 		int          m_YearMax    =  2025;
 		bool         m_ShowOverlays = true;      // draw active-region outlines
+		// DB rebuild step 1: strip the map to cities only. When true, the
+		// historical semantic layers (regions/civilizations, events, persons)
+		// and the search-ingest layer are NOT loaded (dormant, not deleted),
+		// their element-list tabs are hidden, and every city shows regardless of
+		// the timeline year. Flip to false to restore the full multi-layer app.
+		bool         m_Step1CitiesOnly = true;
+		char         m_CityFilter[128] = "";   // M162: Cities-list search box
 		std::optional<LookupResult> m_Selected;  // last clicked civ + snapshot
 		LatLon       m_LastClickLatLon = { 0.0f, 0.0f };
 		bool         m_HasLastClick    = false;
@@ -554,6 +575,9 @@ namespace HistoricalMap {
 		std::unordered_map<std::string, std::string> m_WikiBody;     // name -> full text ("" = none)
 		std::unordered_set<std::string>              m_WikiPending;  // names being fetched
 		std::unordered_set<std::string>              m_WikiExpanded; // names showing full text
+		// M164: wiki cache key = name + UI language, so switching zh<->en re-fetches
+		// instead of showing the stale cached (wrong-language) article.
+		std::string WikiKey(const std::string& name) const;
 		void DrawWikiBody(const std::string& name);
 
 		// M150: Concept Lens - turn any concept into a compact structured view

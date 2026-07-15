@@ -341,6 +341,8 @@ namespace HistoricalMap {
 			{ "Ask AI",          "询问AI###AskAI" },
 			{ "Ask",             "提问" },
 			{ "Search",          "搜索" },
+			{ "Search cities...", "搜索城市…" },
+			{ "Satellite (zoom in)", "卫星(近景)" },
 			{ "Add to notes",    "添加到笔记" },
 			{ "Related events:", "相关事件：" },
 			{ "Ask anything about the historical database.", "针对历史数据库提出任何问题。" },

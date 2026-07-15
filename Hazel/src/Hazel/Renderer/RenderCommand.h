@@ -41,6 +41,11 @@ namespace Hazel {
 		{
 			s_RendererAPI->SetLineWidth(width);
 		}
+
+		static void SetDepthTest(bool enabled)
+		{
+			s_RendererAPI->SetDepthTest(enabled);
+		}
 	private:
 		static Scope<RendererAPI> s_RendererAPI;
 	};
