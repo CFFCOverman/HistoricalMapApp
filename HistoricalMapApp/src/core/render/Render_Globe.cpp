@@ -267,6 +267,11 @@ namespace HistoricalMap {
 		for (const auto& co : m_Countries.All())
 		{
 			if (co.Population < minScore) continue;            // zoom tier
+			// M167: coordless lens-ingested country -> (0,0); skip so it doesn't
+			// label at the origin (it stays list-only in the lens).
+			if (co.Location.Latitude == 0.0f && co.Location.Longitude == 0.0f) continue;
+			// M170: time-gate lens polities by their span; present-day (0,0) = always.
+			if (!co.ExistsAt(m_Year)) continue;
 			const glm::vec3 sp = GlobeView::ToSphere(co.Location);
 			if (glm::dot(sp, camPos) <= R2) continue;          // far hemisphere
 			const glm::vec4 clip = vp * glm::vec4(sp * 1.01f, 1.0f);
@@ -871,6 +876,9 @@ namespace HistoricalMap {
 			for (const auto& pr : m_People.All())
 			{
 				if (!pr.AliveAt(m_Year)) continue;
+				// M166: AI-ingested people often have no birthplace coords -> (0,0);
+				// skip them here so they don't pin at the origin (they stay list-only).
+				if (pr.BirthPlace.Latitude == 0.0f && pr.BirthPlace.Longitude == 0.0f) continue;
 				const glm::vec3 surface = GlobeView::ToSphere(pr.BirthPlace);
 				if (!isFront(surface)) continue;
 				const glm::vec3 z = glm::normalize(camPos - surface);

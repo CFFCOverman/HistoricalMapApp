@@ -35,6 +35,7 @@
 #include "PersonLoader.h"
 #include "StubWikipediaClient.h"
 #include "HttpsWikipediaClient.h"
+#include "../story/StoryGen.h"   // M175: story beats prompt + parser
 #include "YearFormat.h"
 #include "SessionState.h"
 #include "Localization.h"
@@ -1161,13 +1162,39 @@ namespace HistoricalMap {
 
 	// M150: Concept Lens - one concept -> essence + timeline + relation graph,
 	// grounded on the Wikipedia body with AI allowed to add flagged extras.
-	void HistoricalMapLayer::RunConceptLens(const std::string& subject)
+	void HistoricalMapLayer::RunConceptLens(const std::string& subject, bool asBase, bool pushHistory)
 	{
 		if (subject.empty()) return;
+		if (asBase) m_ConceptBase = subject;   // M168: remember the geographic base
 		m_ShowConcept     = true;
-		m_ConceptTab      = 0;
+		m_ConceptTab      = 2;   // M172: open on the Events (research) tab
+		// M177: push the concept we are leaving onto the back-stack (browser-like)
+		// so the lens gets a working "Back" across drill-ins / focuses / new opens.
+		if (pushHistory && !m_Concept.Subject.empty() && m_Concept.Subject != subject)
+			m_ConceptHistory.push_back(m_Concept.Subject);
 		m_Concept         = ConceptGraph{};
 		m_Concept.Subject = subject;
+		// M178: a concept search/drill takes over the Information window. If the
+		// selected TOP entity is not this subject, clear it so the top box does
+		// not contradict the concept in the bottom box (matching entity is kept).
+		{
+			const bool keep =
+				(!m_SelectedPersonName.empty()  && m_SelectedPersonName  == subject) ||
+				(!m_SelectedCityName.empty()    && m_SelectedCityName    == subject) ||
+				(!m_SelectedCountryName.empty() && m_SelectedCountryName == subject) ||
+				(m_Selected.has_value() && m_Selected->Civ.Name == subject) ||
+				(m_SelectedEventIndex >= 0 && m_SelectedEventIndex < (int)m_Events.All().size() &&
+				 m_Events.All()[m_SelectedEventIndex].Name == subject);
+			if (!keep)
+			{
+				m_Selected.reset();
+				m_SelectedPersonName.clear();
+				m_SelectedCityName.clear();
+				m_SelectedCountryName.clear();
+				m_SelectedHitName.clear();
+				m_SelectedEventIndex = -1;
+			}
+		}
 		m_ConceptError.clear();
 
 		if (!m_LlmAsk || !m_LlmAsk->Configured())
@@ -1199,7 +1226,7 @@ namespace HistoricalMap {
 				if (r.Ok)
 				{
 					ConceptGraph g = ParseConceptGraph(r.Text, subject);
-					if (g.Ok) { m_Concept = std::move(g); m_ConceptState = FetchState::Loaded; IngestConceptTimelineToEvents(); return; }
+					if (g.Ok) { m_Concept = std::move(g); m_ConceptState = FetchState::Loaded; IngestConceptTimelineToEvents(); IngestConceptPeople(); IngestConceptCountries(); RunStudy(subject); return; }
 				}
 				// Constrained attempt failed → retry once without the schema.
 				m_LlmAsk->AskAsync(sys, usr, [this, myTok, subject](LlmResult r2)
@@ -1208,7 +1235,7 @@ namespace HistoricalMap {
 					if (r2.Ok)
 					{
 						ConceptGraph g = ParseConceptGraph(r2.Text, subject);
-						if (g.Ok) { m_Concept = std::move(g); m_ConceptState = FetchState::Loaded; IngestConceptTimelineToEvents(); return; }
+						if (g.Ok) { m_Concept = std::move(g); m_ConceptState = FetchState::Loaded; IngestConceptTimelineToEvents(); IngestConceptPeople(); IngestConceptCountries(); RunStudy(subject); return; }
 						m_ConceptError = T("AI reply could not be parsed - try again.");
 					}
 					else
@@ -1252,17 +1279,18 @@ namespace HistoricalMap {
 		// Wikipedia titles) - NOT the sentence-y timeline milestones, which
 		// rarely match an article. Snapshot them so the async callbacks don't
 		// depend on m_Concept, which a later lens run may replace.
-		struct Pending { std::string name; int year; };
+		struct Pending { std::string name; std::string wiki; int year; };
 		std::vector<Pending> items;
 		for (const auto& ev : m_Concept.Events)
 		{
 			if (ev.Name.empty()) continue;
-			items.push_back({ ev.Name, ev.Year });
+			// M171: search by the distilled wiki keyword; display the readable name.
+			items.push_back({ ev.Name, ev.WikiKey.empty() ? ev.Name : ev.WikiKey, ev.Year });
 		}
 
 		for (const auto& p : items)
 		{
-			m_Wiki->FetchSummaryAsync(p.name,
+			m_Wiki->FetchSummaryAsync(p.wiki,
 				[this, tok, subject, p](WikipediaSummary s)
 			{
 				if (tok != m_ConceptToken) return;   // a newer lens superseded this run
@@ -1274,8 +1302,8 @@ namespace HistoricalMap {
 				e.Prov.Ingested  = true;
 				e.Prov.Source    = "wikipedia";
 				e.Prov.SourceUrl = s.PageUrl;
-				e.Name        = s.Title.empty() ? p.name : s.Title;   // canonical wiki title
-				e.Description  = s.Extract;
+				e.Name        = p.name;              // M171: readable event (understanding)
+				e.Description  = s.Extract;           // content from the wiki article (p.wiki)
 				e.CivName      = subject;             // group this lens's events together
 				e.Year         = p.year;
 				e.FromAi       = true;                // amber marker / list provenance
@@ -1286,6 +1314,194 @@ namespace HistoricalMap {
 					SearchIngest::AppendEvent(e);   // persist only genuinely new ones
 			});
 		}
+	}
+
+	// M166: person layer, mirroring the event ingest. The lens extracts concise
+	// PERSON nouns (English Wikipedia titles); verify each against Wikipedia and,
+	// on an exact hit, add it to the People list (Controls + globe birthplace)
+	// and persist via SearchIngest. Coordinates come from the summary when the
+	// article carries them, else the person is list-only.
+	void HistoricalMapLayer::IngestConceptPeople()
+	{
+		if (!m_Wiki) return;
+		const std::string subject = m_Concept.Subject;
+		const uint64_t    tok     = m_ConceptToken;
+
+		struct Pending { std::string name; int birth; int death; bool org; };
+		std::vector<Pending> items;
+		for (const auto& pn : m_Concept.People)
+		{
+			if (pn.Name.empty()) continue;
+			items.push_back({ pn.Name, pn.BirthYear, pn.DeathYear, pn.Kind == "organization" });
+		}
+
+		for (const auto& p : items)
+		{
+			m_Wiki->FetchSummaryAsync(p.name,
+				[this, tok, subject, p](WikipediaSummary s)
+			{
+				if (tok != m_ConceptToken) return;   // a newer lens superseded this run
+				if (!s.Ok) return;                    // no article -> skip
+				if (s.Extract.find("may refer to") != std::string::npos) return;
+				HistoricalPerson person;
+				person.Prov.Ingested  = true;
+				person.Prov.Source    = "wikipedia";
+				person.Prov.SourceUrl = s.PageUrl;
+				person.Name        = s.Title.empty() ? p.name : s.Title;   // canonical wiki title
+				person.Description  = s.Extract;
+				person.CivName      = subject;
+				person.BirthYear    = p.birth;
+				// Keep AliveAt() usable when the model omitted a death year.
+				person.DeathYear    = p.death != 0 ? p.death
+				                    : (p.birth != 0 ? p.birth + 100 : 0);
+				person.WikipediaUrl = s.PageUrl;
+				person.FromAi       = true;
+				person.Kind         = p.org ? PersonKind::Organization : PersonKind::Individual;
+				if (s.HasCoords) person.BirthPlace = LatLon{ s.Lat, s.Lon };
+				else             person.BirthPlace = LatLon{ 0.0f, 0.0f };
+				person.DeathPlace = person.BirthPlace;
+				if (m_People.Append({ person }) > 0)
+					SearchIngest::AppendPerson(person);   // persist only genuinely new ones
+			});
+		}
+	}
+
+	// M167: country/polity layer, same wiki-verify pipeline. The lens extracts
+	// English country/empire names; on an exact Wikipedia hit, add a Country
+	// (point label from the summary coords, else list-only) to m_Countries and
+	// persist it. NOTE: m_Countries has NO time dimension, so an ingested polity
+	// shows at every year, alongside the present-day country labels.
+	void HistoricalMapLayer::IngestConceptCountries()
+	{
+		if (!m_Wiki) return;
+		const uint64_t tok = m_ConceptToken;
+
+		struct Pending { std::string name; int start; int end; };
+		std::vector<Pending> items;
+		for (const auto& cn : m_Concept.Countries)
+			if (!cn.Name.empty()) items.push_back({ cn.Name, cn.StartYear, cn.EndYear });
+
+		for (const Pending& p : items)
+		{
+			m_Wiki->FetchSummaryAsync(p.name,
+				[this, tok, p](WikipediaSummary s)
+			{
+				if (tok != m_ConceptToken) return;   // a newer lens superseded this run
+				if (!s.Ok) return;                    // no article -> skip
+				if (s.Extract.find("may refer to") != std::string::npos) return;
+				Country c;
+				c.Name       = s.Title.empty() ? p.name : s.Title;
+				c.Location   = s.HasCoords ? LatLon{ s.Lat, s.Lon } : LatLon{ 0.0f, 0.0f };
+				c.Population  = 50000000;   // sentinel so it clears the zoom-tier gate
+				c.StartYear   = p.start;
+				c.EndYear     = p.end;
+				c.FromAi      = true;       // M170: lens polity -> time-gated
+				if (m_Countries.Append({ c }) > 0)
+					SearchIngest::AppendCountry(c);   // persist only genuinely new ones
+			});
+		}
+	}
+
+	// M173: generate the Study guide for a subject - a separate, deeper AI call
+	// (phased narrative). Independent of RunConceptLens / ConceptGraph.
+	void HistoricalMapLayer::RunStudy(const std::string& subject)
+	{
+		if (subject.empty()) return;
+		m_StudySubject = subject;   // mark as attempted so the tab doesn't re-kick
+		m_Study.clear();
+		if (!m_LlmAsk || !m_LlmAsk->Configured())
+		{
+			m_StudyState = FetchState::Failed;
+			return;
+		}
+		m_StudyState = FetchState::Loading;
+		const uint64_t tok = ++m_StudyToken;
+		const bool zh = (GetLanguage() == Language::Chinese);
+		std::string body;
+		auto it = m_WikiBody.find(subject);
+		if (it != m_WikiBody.end()) body = it->second;
+
+		m_LlmAsk->AskAsync(StudySystemPrompt(zh), StudyUserPrompt(subject, body),
+			[this, tok](LlmResult r)
+		{
+			if (tok != m_StudyToken) return;   // superseded
+			if (r.Ok)
+			{
+				std::vector<StudyPhase> ph = ParseStudyPhases(r.Text);
+				if (!ph.empty()) { m_Study = std::move(ph); m_StudyState = FetchState::Loaded; return; }
+			}
+			m_StudyState = FetchState::Failed;
+		});
+	}
+
+	// M174: generate the reference-class comparison for a subject (separate AI
+	// call). Lazy - kicked from the Compare tab when first opened for a subject.
+	void HistoricalMapLayer::RunCompare(const std::string& subject)
+	{
+		if (subject.empty()) return;
+		m_CompareSubject = subject;
+		m_Compare = CompareResult{};
+		if (!m_LlmAsk || !m_LlmAsk->Configured())
+		{
+			m_CompareState = FetchState::Failed;
+			return;
+		}
+		m_CompareState = FetchState::Loading;
+		const uint64_t tok = ++m_CompareToken;
+		const bool zh = (GetLanguage() == Language::Chinese);
+		std::string body;
+		auto it = m_WikiBody.find(subject);
+		if (it != m_WikiBody.end()) body = it->second;
+
+		m_LlmAsk->AskAsync(ComparePromptSystem(zh), ComparePromptUser(subject, body),
+			[this, tok](LlmResult r)
+		{
+			if (tok != m_CompareToken) return;   // superseded
+			if (r.Ok)
+			{
+				CompareResult c = ParseCompareResult(r.Text);
+				if (!c.Factors.empty() || !c.ClassName.empty())
+				{ m_Compare = std::move(c); m_CompareState = FetchState::Loaded; return; }
+			}
+			m_CompareState = FetchState::Failed;
+		});
+	}
+
+	// M175: geo-temporal story playback (decoupled src/story module). One AI
+	// call turns the subject into an ordered set of place-in-time beats, then
+	// loads the headless player and starts it. Single LLM slot: callers guard.
+	void HistoricalMapLayer::RunStory(const std::string& subject)
+	{
+		if (subject.empty()) return;
+		m_StorySubject = subject;
+		m_Story.Clear();
+		if (!m_LlmAsk || !m_LlmAsk->Configured())
+		{
+			m_StoryState = FetchState::Failed;
+			return;
+		}
+		m_StoryState = FetchState::Loading;
+		const uint64_t tok = ++m_StoryToken;
+		const bool zh = (GetLanguage() == Language::Chinese);
+
+		m_LlmAsk->AskAsync(story::StoryGenSystemPrompt(zh),
+		                   story::StoryGenUserPrompt(subject, zh),
+			[this, tok, subject](LlmResult r)
+		{
+			if (tok != m_StoryToken) return;   // superseded
+			if (r.Ok)
+			{
+				story::Story s = story::ParseStory(r.Text, subject);
+				if (!s.Empty())
+				{
+					m_Story.Load(std::move(s));
+					m_Story.Play();
+					m_StoryState = FetchState::Loaded;
+					return;
+				}
+			}
+			m_StoryState = FetchState::Failed;
+		});
 	}
 
 	void HistoricalMapLayer::RefreshElementRelations()

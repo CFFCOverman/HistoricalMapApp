@@ -31,6 +31,8 @@ namespace HistoricalMap {
 	class EventDatabase;
 	class PersonDatabase;
 	struct HistoricalEvent;
+	struct HistoricalPerson;
+	struct Country;
 
 	class SearchIngest
 	{
@@ -38,6 +40,7 @@ namespace HistoricalMap {
 		static const char* CitiesPath()  { return "assets/data/ingest_cities.geojson"; }
 		static const char* EventsPath()  { return "assets/data/ingest_events.geojson"; }
 		static const char* PersonsPath() { return "assets/data/ingest_persons.geojson"; }
+		static const char* CountriesPath() { return "assets/data/ingest_countries.geojson"; }
 
 		// M161: parse the ingest files into the given (temporary) databases,
 		// WITHOUT merging - the slow yaml-cpp work, run it on a worker thread.
@@ -50,6 +53,15 @@ namespace HistoricalMap {
 		// name). Lets Concept-Lens milestones survive restarts - they reload via
 		// LoadAll. Returns true when a new feature was actually written.
 		static bool AppendEvent(const HistoricalEvent& e);
+
+		// M166: append one person as a provisional ingest record (idempotent by
+		// name), mirroring AppendEvent. Lets Concept-Lens person nouns survive
+		// restarts. Returns true when a new feature was actually written.
+		static bool AppendPerson(const HistoricalPerson& p);
+
+		// M167: append one country/polity as a provisional ingest record
+		// (idempotent by name), mirroring AppendEvent/AppendPerson.
+		static bool AppendCountry(const Country& c);
 
 		// ---- per-record edit surface (M102) --------------------------------
 		// These only ever touch the ingest files. A curated record is not in

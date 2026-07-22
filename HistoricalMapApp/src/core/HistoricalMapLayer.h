@@ -31,6 +31,7 @@
 #include "NotesStore.h"
 #include "LlmAskClient.h"
 #include "ConceptLens.h"
+#include "../story/StoryPlayer.h"   // M175: decoupled geo-temporal story module
 #include "Console.h"
 #include "MusicPlayer.h"
 #include "WorldDataBootstrap.h"
@@ -545,6 +546,7 @@ namespace HistoricalMap {
 		std::string  m_SelectedCityName;   // "" when no city under the click
 		std::string  m_SelectedPersonName; // "" when no biography open
 		int          m_SelectedEventIndex = -1;  // -1 when no event window open
+		std::string  m_LastTopSubject;           // M178: top/bottom (entity/concept) sync
 
 		// Similarity engine (built once after events load).
 		SimilarityIndex m_Similarity;
@@ -591,8 +593,37 @@ namespace HistoricalMap {
 		int          m_ConceptTab   = 0;          // 0 = timeline, 1 = relations
 		std::string  m_ConceptPending;            // drill-in target (applied after draw)
 		char         m_ConceptInput[128] = { 0 }; // free-text concept box
-		void RunConceptLens(const std::string& subject);
+		// M168: in-lens category focus - re-scope the current geographic subject
+		// (m_ConceptBase) by a typed category (e.g. "philosophers").
+		char         m_ConceptRefine[128] = { 0 };
+		std::string  m_ConceptBase;               // geographic base for refine
+		std::string  m_ConceptRefinePending;      // deferred scoped re-run
+		std::vector<std::string> m_ConceptHistory; // M177: concept drill-in back-stack
+		std::string  m_ConceptBackPending;         // M177: deferred "go back one concept"
+		void RunConceptLens(const std::string& subject, bool asBase = true, bool pushHistory = true);
+		// M173: Study guide tab - separate deeper AI generation (phased narrative).
+		void RunStudy(const std::string& subject);
+		std::vector<StudyPhase> m_Study;
+		FetchState   m_StudyState   = FetchState::Idle;
+		uint64_t     m_StudyToken   = 0;
+		std::string  m_StudySubject;   // subject the current m_Study was built for
+		// M174: Compare tab - reference-class benchmark (separate AI call).
+		void RunCompare(const std::string& subject);
+		CompareResult m_Compare;
+		FetchState   m_CompareState   = FetchState::Idle;
+		uint64_t     m_CompareToken   = 0;
+		std::string  m_CompareSubject;
+
+		// M175: geo-temporal story playback (decoupled src/story module). The
+		// player owns the beats; these three track the async generation.
+		void RunStory(const std::string& subject);
+		story::StoryPlayer m_Story;
+		FetchState   m_StoryState   = FetchState::Idle;
+		uint64_t     m_StoryToken   = 0;
+		std::string  m_StorySubject;
 		void IngestConceptTimelineToEvents();   // M158: bg wiki-verify timeline -> Events list
+		void IngestConceptPeople();             // M166: bg wiki-verify person nouns -> People list
+		void IngestConceptCountries();          // M167: bg wiki-verify country nouns -> Countries
 		void DrawConceptWindow();
 
 		// M156: a timeline milestone opens a SEPARATE "Info" window (the full

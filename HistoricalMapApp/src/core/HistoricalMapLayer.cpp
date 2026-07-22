@@ -2,6 +2,7 @@
 #include "UiHelpers.h"
 #include "Palette.h"
 #include "Paths.h"
+#include "../story/StoryView.h"   // M175: story playback overlay
 
 #include <imgui.h>
 #include <imgui_internal.h>   // PushItemFlag — see UiBeginDisabled below
@@ -620,6 +621,28 @@ namespace HistoricalMap {
 					HZ_INFO("M165: reloaded {} persisted event(s) from ingest_events.geojson.", n);
 				}
 			}
+			// M166: same durability for ingested persons.
+			if (std::filesystem::exists(SearchIngest::PersonsPath(), ec))
+			{
+				PersonDatabase tmp;
+				if (PersonLoader::LoadGeoJsonFile(SearchIngest::PersonsPath(), tmp))
+				{
+					std::vector<HistoricalPerson> pp = tmp.All();
+					for (auto& pr : pp) { pr.FromAi = true; pr.Prov.Ingested = true; }
+					const int n = m_People.Append(pp);
+					HZ_INFO("M166: reloaded {} persisted person(s) from ingest_persons.geojson.", n);
+				}
+			}
+			// M167: same durability for ingested countries/polities.
+			if (std::filesystem::exists(SearchIngest::CountriesPath(), ec))
+			{
+				CountryDatabase tmp;
+				if (CountryLoader::LoadGeoJsonFile(SearchIngest::CountriesPath(), tmp))
+				{
+					const int n = m_Countries.Append(tmp.All());
+					HZ_INFO("M167: reloaded {} persisted country(ies) from ingest_countries.geojson.", n);
+				}
+			}
 		}
 		m_IngestCount = SearchIngest::Count();
 		if (!m_Step1CitiesOnly)
@@ -774,6 +797,7 @@ namespace HistoricalMap {
 
 		m_CameraController.OnUpdate(ts);
 		m_Time += (float)ts;
+		m_Story.Update((float)ts);   // M175: advance story playback clock (seconds)
 
 		if (!m_Step1CitiesOnly) {
 		BeginRegionWorldAsync(); // M155: kick off the world-layer parse (once)
@@ -1118,6 +1142,15 @@ namespace HistoricalMap {
 		// City name labels floating on the globe (projected world→screen).
 		if (m_GlobeMode)
 			DrawGlobeLabels();
+
+		// M175: geo-temporal story overlay (decoupled module). Flies the camera
+		// to the current beat and draws its callout bubble. No-op if no story.
+		if (m_GlobeMode && m_Story.HasStory())
+		{
+			Hazel::Window& stWin = Hazel::Application::Get().GetWindow();
+			story::StoryView::Draw(m_Story, m_OrbitCamera,
+				(float)stWin.GetWidth(), (float)stWin.GetHeight());
+		}
 
 		// HUD overlay: borderless window pinned to top-center showing the
 		// current year in big text plus the count of active civs. Drawn
@@ -1795,12 +1828,19 @@ namespace HistoricalMap {
 
 		ImGui::Separator();
 
+		// M169: single year control - a direct numeric input (type the year;
+		// negative = BCE) plus +/-100 nudges. The draggable timeline ribbon below
+		// is the one visual scrubber (the old SliderInt was a redundant 2nd bar).
 		ImGui::Text(T("Year"));
-		ImGui::SliderInt("##year", &m_Year, m_YearMin, m_YearMax);
 		ImGui::SameLine();
-		if (ImGui::SmallButton("-100")) m_Year = std::max(m_YearMin, m_Year - 100);
+		ImGui::PushItemWidth(96.0f);
+		ImGui::InputInt("##yearinput", &m_Year, 0, 0);
+		ImGui::PopItemWidth();
 		ImGui::SameLine();
-		if (ImGui::SmallButton("+100")) m_Year = std::min(m_YearMax, m_Year + 100);
+		if (ImGui::SmallButton("-100")) m_Year -= 100;
+		ImGui::SameLine();
+		if (ImGui::SmallButton("+100")) m_Year += 100;
+		m_Year = glm::clamp(m_Year, m_YearMin, m_YearMax);   // keep typed value in range
 
 		// Scrubbing back past the selected city's founding must release it (M99),
 		// otherwise the Info window keeps describing a city that doesn't exist yet.
@@ -2048,7 +2088,7 @@ namespace HistoricalMap {
 			}
 
 			// --- People alive at the current year (M105) --------------------
-			if (!m_Step1CitiesOnly && ImGui::BeginTabItem(T("People")))
+			if (ImGui::BeginTabItem(T("People")))
 			{
 				const Civilization* selCiv = m_Selected.has_value() ? &m_Selected->Civ : nullptr;
 
@@ -2270,6 +2310,50 @@ namespace HistoricalMap {
 				ImGui::EndTabItem();
 			}
 
+			// M170: Polities tab - lens-ingested regimes/empires, TIME-GATED. The
+			// same region shows different polities as you scrub the year. Present-day
+			// countries are the base label layer (toggle "Country labels"), not here.
+			if (ImGui::BeginTabItem(T("Polities")))
+			{
+				struct PolRef { int Index; const Country* C; };
+				std::vector<PolRef> here;
+				const auto& allc = m_Countries.All();
+				for (int i = 0; i < (int)allc.size(); ++i)
+					if (allc[i].FromAi && allc[i].ExistsAt(m_Year))
+						here.push_back({ i, &allc[i] });
+				std::sort(here.begin(), here.end(),
+					[](const PolRef& a, const PolRef& b) { return a.C->StartYear < b.C->StartYear; });
+
+				ImGui::Text(T("Polities: %zu"), here.size());
+				ImGui::SameLine();
+				ImGui::TextDisabled(T("(year %d)"), m_Year);
+				if (ImGui::BeginChild("##pollist", ImVec2(0.0f, 150.0f), true))
+				{
+					for (const PolRef& r : here)
+					{
+						const bool isSel = (m_SelectedCountryName == r.C->Name);
+						std::string lbl = LD(r.C->Name);
+						if (r.C->StartYear || r.C->EndYear)
+							lbl += "  (" + FormatYear(r.C->StartYear) + " - " +
+							       (r.C->EndYear ? FormatYear(r.C->EndYear) : std::string("...")) + ")";
+						lbl += "##pol_" + std::to_string(r.Index);
+						if (ImGui::Selectable(lbl.c_str(), isSel))
+						{
+							m_SelectedPersonName.clear();
+							m_SelectedEventIndex = -1;
+							m_SelectedCityName.clear();
+							m_SelectedCountryName = r.C->Name;
+							m_HasLastClick    = true;
+							m_LastClickLatLon = r.C->Location;
+						}
+					}
+					if (here.empty())
+						ImGui::TextDisabled(T("(no polities this year - open a Concept lens to generate some)"));
+				}
+				ImGui::EndChild();
+				ImGui::EndTabItem();
+			}
+
 			// (M112: the Analysis tab is gone — analysis runs automatically on
 			// every search and shows its result in the Information window.)
 			ImGui::EndTabBar();
@@ -2291,6 +2375,32 @@ namespace HistoricalMap {
 		//  Information window — selected civ + nav + events + AI + Wiki
 		// ============================================================
 		placeAtClick(0);   // pop from the clicked globe point
+		// M178: keep the Information window TOP (selected entity) and BOTTOM
+		// (concept lens) about the same subject. When the selection changes to a
+		// NEW entity that differs from the open concept, drop the stale concept so
+		// the two boxes never contradict. (Search->clear-selection is the other
+		// direction, in RunConceptLens.)
+		{
+			std::string top;
+			if      (!m_SelectedPersonName.empty())  top = m_SelectedPersonName;
+			else if (!m_SelectedCityName.empty())    top = m_SelectedCityName;
+			else if (!m_SelectedCountryName.empty()) top = m_SelectedCountryName;
+			else if (m_Selected.has_value())         top = m_Selected->Civ.Name;
+			else if (m_SelectedEventIndex >= 0 &&
+			         m_SelectedEventIndex < (int)m_Events.All().size())
+				top = m_Events.All()[m_SelectedEventIndex].Name;
+			else if (!m_SelectedHitName.empty())     top = m_SelectedHitName;
+
+			if (top != m_LastTopSubject)
+			{
+				if (!top.empty() && m_ShowConcept &&
+				    m_ConceptState != FetchState::Loading &&
+				    m_Concept.Subject != top)
+					m_ShowConcept = false;
+				m_LastTopSubject = top;
+			}
+		}
+
 		ImGui::Begin(T("Information"));
 
 		// Back button (always visible; disabled when stack is empty).
@@ -2513,16 +2623,33 @@ namespace HistoricalMap {
 				ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.35f, 0.86f, 0.80f, 1.0f));
 				ImGui::TextWrapped("%s", LD(co->Name).c_str());
 				ImGui::PopStyleColor();
-				ImGui::TextDisabled(T("Present-day country (no historical polity at year %d)"), m_Year);
-				DrawCountryFacts(*co);
+				// M170: a lens-ingested historical polity vs a present-day country.
+				if (co->FromAi)
+				{
+					if (co->StartYear || co->EndYear)
+						ImGui::TextDisabled(T("Historical polity (existed %s - %s)"),
+							FormatYear(co->StartYear).c_str(),
+							co->EndYear ? FormatYear(co->EndYear).c_str() : T("now"));
+					else
+						ImGui::TextDisabled("%s", T("Historical polity"));
+					// no present-day facts for a polity (sentinel pop / no capital) - skip them
+				}
+				else
+				{
+					ImGui::TextDisabled(T("Present-day country (no historical polity at year %d)"), m_Year);
+					DrawCountryFacts(*co);
+				}
 				DrawWikiBody(co->Name);
 				ImGui::Separator();
 				if (ImGui::SmallButton(T("Read here##fco")))      OpenReader(co->Name);
 				ImGui::SameLine();
 				if (ImGui::SmallButton(T("AI deep answer##fco"))) RunDeepAnswer(co->Name);
 				ImGui::SameLine();
-				if (ImGui::SmallButton(T("Concept lens##fco")))   RunConceptLens(co->Name);
-				ImGui::SameLine();
+				if (m_Year >= 1500)   // M169: no lens on a present-day country at anachronistic years
+				{
+					if (ImGui::SmallButton(T("Concept lens##fco")))   RunConceptLens(co->Name);
+					ImGui::SameLine();
+				}
 				if (ImGui::SmallButton(T("Open Wikipedia##fco")))
 					OpenUrl(WikipediaSearchUrl(co->Name));
 				if (ImGui::SmallButton(T("Street View##fco")))
@@ -2578,14 +2705,21 @@ namespace HistoricalMap {
 		}
 
 
+		// M176: concept lens renders as a section pinned to the BOTTOM of the
+		// shared Information window instead of its own floating window.
+		if (m_ShowConcept)
+		{
+			ImGui::Separator();
+			ImGui::Spacing();
+			DrawConceptWindow();
+		}
+
 		ImGui::End();   // end Information
 
 		// (M96) The standalone "Country" popup was folded into the main
 		// Information panel — country facts now show there as the fallback layer
 		// when no historical polity is selected, so there's one place to look.
 
-		// M150: Concept Lens window (essence + timeline + relation tree).
-		DrawConceptWindow();
 		// M156: full-toolset Info window summoned from a timeline milestone.
 		DrawMilestoneInfoWindow();
 		// M159: developer console (decoupled - see Console.h).
@@ -2963,11 +3097,18 @@ namespace HistoricalMap {
 		// to China's interior centroid). Only fall back to nearest-centroid when
 		// no city was hit.
 		m_SelectedCountryName.clear();
-		if (nearCity && !nearCity->Country.empty() &&
-		    m_Countries.Find(nearCity->Country))
-			m_SelectedCountryName = nearCity->Country;
-		else if (const Country* co = m_Countries.Nearest(m_LastClickLatLon, 16.0f))
-			m_SelectedCountryName = co->Name;
+		// M169: only attach a PRESENT-DAY country near the modern era. Before
+		// ~1500 a modern sovereign state is anachronistic, so clicking 5019 BCE
+		// must NOT resolve to "United States" - leave it empty (the info window
+		// then shows "no historical polity here" instead of a wrong country).
+		if (m_Year >= 1500)
+		{
+			if (nearCity && !nearCity->Country.empty() &&
+			    m_Countries.Find(nearCity->Country))
+				m_SelectedCountryName = nearCity->Country;
+			else if (const Country* co = m_Countries.Nearest(m_LastClickLatLon, 16.0f))
+				m_SelectedCountryName = co->Name;
+		}
 		// Nearest person within 4° whose lifetime includes the current year.
 		m_SelectedPersonName.clear();
 		if (const HistoricalPerson* pr = m_People.Nearest(m_LastClickLatLon, 4.0f))

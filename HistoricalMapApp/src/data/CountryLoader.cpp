@@ -61,6 +61,9 @@ namespace HistoricalMap {
 			c.Government   = PropString(p, "government");
 			c.Currency     = PropString(p, "currency");
 			c.Languages    = PropStrArray(p, "languages");
+			c.StartYear = (int)PropLL(p, "startYear");   // M170: polity span (0 = timeless)
+			c.EndYear   = (int)PropLL(p, "endYear");
+			c.FromAi    = (bool)(p["ingest"] && p["ingest"].as<bool>(false));
 			c.Location.Longitude = coords[0].as<float>();
 			c.Location.Latitude  = coords[1].as<float>();
 			if (!c.Name.empty()) countries.push_back(std::move(c));

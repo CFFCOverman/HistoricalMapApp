@@ -6,6 +6,8 @@
 #include "EventLoader.h"
 #include "PersonDatabase.h"
 #include "PersonLoader.h"
+#include "CountryDatabase.h"
+#include "CountryLoader.h"
 
 #include <Hazel/Core/Log.h>
 #include <yaml-cpp/yaml.h>   // M142: the pending queue is YAML
@@ -355,10 +357,85 @@ namespace HistoricalMap {
 		return WriteAtomic(path, "{\"type\":\"FeatureCollection\",\"features\":[" + features + "]}");
 	}
 
+	bool SearchIngest::AppendCountry(const Country& c)
+	{
+		if (c.Name.empty()) return false;
+
+		const char* path = CountriesPath();
+		const std::string inner = FeaturesInner(ReadFile(path));
+		if (ExistingNames(inner).count(c.Name)) return false;   // idempotent by name
+
+		char coords[64];
+		std::snprintf(coords, sizeof(coords), "[%.5f,%.5f]",
+			c.Location.Longitude, c.Location.Latitude);
+
+		std::string langs = "[";
+		for (size_t i = 0; i < c.Languages.size(); ++i)
+		{
+			if (i) langs += ",";
+			langs += "\""; langs += JsonEsc(c.Languages[i]); langs += "\"";
+		}
+		langs += "]";
+
+		std::string f = "{\"type\":\"Feature\",\"geometry\":{\"type\":\"Point\",\"coordinates\":";
+		f += coords;
+		f += "},\"properties\":{";
+		f += "\"name\":\""       + JsonEsc(c.Name) + "\",";
+		f += "\"capital\":\""    + JsonEsc(c.Capital) + "\",";
+		f += "\"population\":"     + std::to_string(c.Population) + ",";
+		f += "\"area_km2\":"       + std::to_string(c.AreaKm2) + ",";
+		f += "\"region\":\""     + JsonEsc(c.Region) + "\",";
+		f += "\"government\":\""  + JsonEsc(c.Government) + "\",";
+		f += "\"currency\":\""    + JsonEsc(c.Currency) + "\",";
+		f += "\"languages\":"      + langs + ",";
+		f += "\"startYear\":"      + std::to_string(c.StartYear) + ",";
+		f += "\"endYear\":"        + std::to_string(c.EndYear) + ",";
+		f += "\"ingest\":true,\"verified\":false,\"source\":\"wikipedia\"";
+		f += "}}";
+
+		const std::string features = inner.empty() ? f : (inner + "," + f);
+		return WriteAtomic(path, "{\"type\":\"FeatureCollection\",\"features\":[" + features + "]}");
+	}
+
+	bool SearchIngest::AppendPerson(const HistoricalPerson& p)
+	{
+		if (p.Name.empty()) return false;
+
+		const char* path = PersonsPath();
+		const std::string inner = FeaturesInner(ReadFile(path));
+		if (ExistingNames(inner).count(p.Name)) return false;   // idempotent by name
+
+		// People without a resolved birthplace get (0,0); renderer skips (0,0) so
+		// there is no stray pin at the origin - they stay list-only.
+		char coords[64];
+		std::snprintf(coords, sizeof(coords), "[%.5f,%.5f]",
+			p.BirthPlace.Longitude, p.BirthPlace.Latitude);
+
+		std::string f = "{\"type\":\"Feature\",\"geometry\":{\"type\":\"Point\",\"coordinates\":";
+		f += coords;
+		f += "},\"properties\":{";
+		f += "\"name\":\""        + JsonEsc(p.Name) + "\",";
+		f += "\"altName\":\""     + JsonEsc(p.AlternateName) + "\",";
+		f += "\"birthYear\":"       + std::to_string(p.BirthYear) + ",";
+		f += "\"deathYear\":"       + std::to_string(p.DeathYear) + ",";
+		f += "\"civ\":\""         + JsonEsc(p.CivName) + "\",";
+		f += "\"description\":\"" + JsonEsc(p.Description) + "\",";
+		f += "\"kind\":\""        + std::string(p.Kind == PersonKind::Organization ? "organization" : "individual") + "\",";
+		f += "\"wikipedia\":\""   + JsonEsc(p.WikipediaUrl) + "\",";
+		f += "\"ingest\":true,\"verified\":false,";
+		f += "\"source\":\""      + JsonEsc(p.Prov.Source.empty() ? std::string("wikipedia") : p.Prov.Source) + "\",";
+		f += "\"sourceUrl\":\""   + JsonEsc(p.Prov.SourceUrl) + "\",";
+		f += "\"owner\":\"\",\"locked\":false";
+		f += "}}";
+
+		const std::string features = inner.empty() ? f : (inner + "," + f);
+		return WriteAtomic(path, "{\"type\":\"FeatureCollection\",\"features\":[" + features + "]}");
+	}
+
 	int SearchIngest::Count()
 	{
 		int n = 0;
-		for (const char* p : { CitiesPath(), EventsPath(), PersonsPath() })
+		for (const char* p : { CitiesPath(), EventsPath(), PersonsPath(), CountriesPath() })
 			n += (int)ExistingNames(FeaturesInner(ReadFile(p))).size();
 		return n;
 	}

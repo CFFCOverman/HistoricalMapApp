@@ -1100,27 +1100,27 @@ namespace HistoricalMap {
 	{
 		if (!m_ShowConcept) return;
 
-		ImGui::SetNextWindowSize(ImVec2(470.0f, 540.0f), ImGuiCond_FirstUseEver);
-		bool open = true;
-		const std::string title = std::string(T("Concept")) + ": " +
-		                          LD(m_Concept.Subject) + "###ConceptLens";
-		if (!ImGui::Begin(title.c_str(), &open))
-		{
-			ImGui::End();
-			if (!open) m_ShowConcept = false;
-			return;
-		}
-		if (!open) { m_ShowConcept = false; ImGui::End(); return; }
+		// M176: the concept lens now renders as a SECTION at the bottom of the
+		// shared Information window (no longer its own floating window). The
+		// caller draws it inside Information's Begin/End, guarded by m_ShowConcept,
+		// so there is NO ImGui::Begin/End here - only content.
 
 		ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.95f, 0.78f, 0.35f, 1.0f));
 		ImGui::TextWrapped("%s", LD(m_Concept.Subject).c_str());
 		ImGui::PopStyleColor();
+		ImGui::SameLine();
+		if (!m_ConceptHistory.empty())
+		{
+			if (ImGui::SmallButton(T("<- Back##conceptnav")))
+				m_ConceptBackPending = m_ConceptHistory.back();
+			ImGui::SameLine();
+		}
+		if (ImGui::SmallButton(T("Hide##concept"))) { m_ShowConcept = false; return; }
 
 		if (m_ConceptState == FetchState::Loading)
 		{
 			ImGui::Separator();
 			ImGui::TextDisabled("%s", T("thinking..."));
-			ImGui::End();
 			return;
 		}
 		if (m_ConceptState == FetchState::Failed)
@@ -1128,7 +1128,6 @@ namespace HistoricalMap {
 			ImGui::Separator();
 			ImGui::TextWrapped("%s", m_ConceptError.c_str());
 			if (ImGui::SmallButton(T("Retry##concept"))) m_ConceptPending = m_Concept.Subject;
-			ImGui::End();
 			if (!m_ConceptPending.empty())
 			{
 				std::string sub = m_ConceptPending; m_ConceptPending.clear();
@@ -1136,15 +1135,35 @@ namespace HistoricalMap {
 			}
 			return;
 		}
-		if (m_ConceptState != FetchState::Loaded) { ImGui::End(); return; }
+		if (m_ConceptState != FetchState::Loaded) return;
 
-		ImGui::SameLine();
 		ImGui::TextDisabled("%s", T("(wiki + AI)"));
+		ImGui::BeginChild("##conceptbody", ImVec2(0.0f, 380.0f), false);
 
 		if (!m_Concept.Essence.empty())
 		{
 			ImGui::Separator();
 			ImGui::TextWrapped("%s", m_Concept.Essence.c_str());
+		}
+
+		// M168: in-lens category focus. Type a category (e.g. "philosophers",
+		// "battles", "inventions") to re-scope the CURRENT geographic subject:
+		// the lens regenerates people / events / timeline / relations for that
+		// category within the base region, then wiki-verifies each name.
+		{
+			const std::string base = m_ConceptBase.empty() ? m_Concept.Subject : m_ConceptBase;
+			ImGui::Separator();
+			ImGui::TextDisabled("%s", T("Focus (category) within this subject:"));
+			ImGui::PushItemWidth(-90.0f);
+			const bool go = ImGui::InputText("##conceptrefine", m_ConceptRefine,
+				sizeof(m_ConceptRefine), ImGuiInputTextFlags_EnterReturnsTrue);
+			ImGui::PopItemWidth();
+			ImGui::SameLine();
+			if ((ImGui::Button(T("Focus##refine")) || go) && m_ConceptRefine[0] != '\0' && !base.empty())
+			{
+				m_ConceptRefinePending = std::string(m_ConceptRefine) + " in " + base;
+				m_ConceptRefine[0] = '\0';
+			}
 		}
 
 		ImGui::Separator();
@@ -1160,6 +1179,16 @@ namespace HistoricalMap {
 		tabBtn(T("Relations##ctab"), 1);
 		ImGui::SameLine();
 		tabBtn(T("Events##ctab"), 2);
+		ImGui::SameLine();
+		tabBtn(T("People##ctab"), 3);
+		ImGui::SameLine();
+		tabBtn(T("Countries##ctab"), 4);
+		ImGui::SameLine();
+		tabBtn(T("Study##ctab"), 5);
+		ImGui::SameLine();
+		tabBtn(T("Compare##ctab"), 6);
+		ImGui::SameLine();
+		tabBtn(T("Story##ctab"), 7);
 		ImGui::Separator();
 
 		if (m_ConceptTab == 0)
@@ -1261,12 +1290,290 @@ namespace HistoricalMap {
 						if (ImGui::SmallButton(ib.c_str()))
 						{
 							m_Year              = ev.Year;   // fly the globe to this year too
-							m_MilestoneName     = ev.Name;
+							// M171: open Info on the distilled wiki keyword so the wiki body hits.
+							m_MilestoneName     = ev.WikiKey.empty() ? ev.Name : ev.WikiKey;
 							m_MilestoneDate     = FormatYear(ev.Year);
 							m_MilestoneSummary.clear();
 							m_ShowMilestoneInfo = true;
 						}
 						ImGui::Spacing();
+					}
+				}
+				ImGui::EndChild();
+			}
+		}
+		else if (m_ConceptTab == 3)
+		{
+			// M166: the concise PERSON nouns the lens extracted. Wiki-verified in
+			// the background; the ones that hit an exact article are marked
+			// [linked] and were ingested into the Controls People list. Info opens
+			// the same name-based window as the timeline / events.
+			if (m_Concept.People.empty())
+				ImGui::TextDisabled("%s", T("(no people)"));
+			else
+			{
+				if (ImGui::BeginChild("##conceptpeople", ImVec2(0.0f, 0.0f), true))
+				{
+					const auto& all = m_People.All();
+					for (size_t i = 0; i < m_Concept.People.size(); ++i)
+					{
+						const auto& pn = m_Concept.People[i];
+						bool linked = false;
+						for (const auto& pr : all)
+							if (pr.Name == pn.Name) { linked = true; break; }
+
+						std::string head = LD(pn.Name);
+						if (pn.BirthYear)
+						{
+							head += "  (" + FormatYear(pn.BirthYear);
+							if (pn.DeathYear) head += " - " + FormatYear(pn.DeathYear);
+							head += ")";
+						}
+						if (linked) head += std::string("  ") + T("[linked]");
+						ImGui::PushStyleColor(ImGuiCol_Text, linked
+							? ImVec4(0.85f, 0.70f, 1.00f, 1.0f)
+							: ImVec4(0.72f, 0.72f, 0.72f, 1.0f));
+						ImGui::TextUnformatted(head.c_str());
+						ImGui::PopStyleColor();
+
+						if (pn.AiOnly)
+						{
+							ImGui::SameLine();
+							ImGui::TextColored(ImVec4(0.72f, 0.55f, 0.30f, 1.0f), "%s", T("(unverified)"));
+						}
+
+						ImGui::SameLine();
+						const std::string ib = std::string(T("Info")) + "##cpi" + std::to_string(i);
+						if (ImGui::SmallButton(ib.c_str()))
+						{
+							if (pn.BirthYear) m_Year = pn.BirthYear;
+							m_MilestoneName     = pn.Name;
+							m_MilestoneDate     = FormatYear(pn.BirthYear);
+							m_MilestoneSummary.clear();
+							m_ShowMilestoneInfo = true;
+						}
+						ImGui::Spacing();
+					}
+				}
+				ImGui::EndChild();
+			}
+		}
+		else if (m_ConceptTab == 4)
+		{
+			// M167: the country/polity nouns the lens extracted. Wiki-verified;
+			// [linked] ones were ingested into the country layer (globe labels).
+			if (m_Concept.Countries.empty())
+				ImGui::TextDisabled("%s", T("(no countries)"));
+			else
+			{
+				if (ImGui::BeginChild("##conceptcountries", ImVec2(0.0f, 0.0f), true))
+				{
+					const auto& all = m_Countries.All();
+					for (size_t i = 0; i < m_Concept.Countries.size(); ++i)
+					{
+						const auto& cn = m_Concept.Countries[i];
+						bool linked = false;
+						for (const auto& co : all)
+							if (co.Name == cn.Name) { linked = true; break; }
+
+						std::string head = LD(cn.Name);
+						if (linked) head += std::string("  ") + T("[linked]");
+						ImGui::PushStyleColor(ImGuiCol_Text, linked
+							? ImVec4(0.55f, 0.85f, 0.70f, 1.0f)
+							: ImVec4(0.72f, 0.72f, 0.72f, 1.0f));
+						ImGui::TextUnformatted(head.c_str());
+						ImGui::PopStyleColor();
+
+						if (cn.AiOnly)
+						{
+							ImGui::SameLine();
+							ImGui::TextColored(ImVec4(0.72f, 0.55f, 0.30f, 1.0f), "%s", T("(unverified)"));
+						}
+
+						ImGui::SameLine();
+						const std::string ib = std::string(T("Info")) + "##cci" + std::to_string(i);
+						if (ImGui::SmallButton(ib.c_str()))
+						{
+							m_MilestoneName     = cn.Name;
+							m_MilestoneDate.clear();
+							m_MilestoneSummary.clear();
+							m_ShowMilestoneInfo = true;
+						}
+						ImGui::Spacing();
+					}
+				}
+				ImGui::EndChild();
+			}
+		}
+		else if (m_ConceptTab == 5)
+		{
+			// M173: Study guide - a separate, deeper phased narrative (lazy-generated
+			// on its own AI call the first time this tab is opened for a subject).
+			if (m_StudySubject != m_Concept.Subject && m_StudyState != FetchState::Loading)
+				RunStudy(m_Concept.Subject);
+
+			if (m_StudyState == FetchState::Loading)
+				ImGui::TextDisabled("%s", T("studying..."));
+			else if (m_StudyState == FetchState::Failed)
+			{
+				ImGui::TextDisabled("%s", T("(study unavailable - needs AI)"));
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("Retry##study"))) m_StudySubject.clear();
+			}
+			else if (m_Study.empty())
+				ImGui::TextDisabled("%s", T("(no study)"));
+			else
+			{
+				if (ImGui::BeginChild("##studyview", ImVec2(0.0f, 0.0f), true))
+				{
+					for (size_t i = 0; i < m_Study.size(); ++i)
+					{
+						const auto& ph = m_Study[i];
+						std::string hdr = ph.Title;
+						if (!ph.Years.empty()) hdr += "  (" + ph.Years + ")";
+						hdr += "##sph" + std::to_string(i);
+						ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.60f, 0.82f, 0.98f, 1.0f));
+						const bool op = ImGui::CollapsingHeader(hdr.c_str(),
+							i == 0 ? ImGuiTreeNodeFlags_DefaultOpen : 0);
+						ImGui::PopStyleColor();
+						if (op)
+						{
+							ImGui::TextWrapped("%s", ph.Text.c_str());
+							ImGui::Spacing();
+						}
+					}
+				}
+				ImGui::EndChild();
+			}
+		}
+		else if (m_ConceptTab == 6)
+		{
+			// M174: reference-class comparison. Lazy; guard against kicking while
+			// Study is mid-flight (single LLM slot).
+			if (m_CompareSubject != m_Concept.Subject &&
+			    m_CompareState != FetchState::Loading &&
+			    m_StudyState != FetchState::Loading)
+				RunCompare(m_Concept.Subject);
+
+			if (m_CompareState == FetchState::Loading)
+				ImGui::TextDisabled("%s", T("comparing..."));
+			else if (m_CompareState == FetchState::Failed)
+			{
+				ImGui::TextDisabled("%s", T("(compare unavailable - needs AI)"));
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("Retry##cmp"))) m_CompareSubject.clear();
+			}
+			else if (m_Compare.ClassName.empty() && m_Compare.Factors.empty())
+				ImGui::TextDisabled("%s", T("(no comparison)"));
+			else
+			{
+				if (ImGui::BeginChild("##compareview", ImVec2(0.0f, 0.0f), true))
+				{
+					if (!m_Compare.ClassName.empty())
+					{
+						ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.95f, 0.78f, 0.35f, 1.0f));
+						ImGui::TextWrapped(T("Class: %s"), m_Compare.ClassName.c_str());
+						ImGui::PopStyleColor();
+					}
+					if (!m_Compare.Cases.empty())
+					{
+						ImGui::Separator();
+						ImGui::TextDisabled("%s", T("Comparable cases (click to open):"));
+						for (size_t i = 0; i < m_Compare.Cases.size(); ++i)
+						{
+							const std::string btn = LD(m_Compare.Cases[i]) + "##cmpc" + std::to_string(i);
+							if (ImGui::SmallButton(btn.c_str()))
+								m_ConceptPending = m_Compare.Cases[i];   // deferred: open lens on it
+							if (i + 1 < m_Compare.Cases.size()) ImGui::SameLine();
+						}
+					}
+					if (!m_Compare.Factors.empty())
+					{
+						ImGui::Separator();
+						ImGui::TextDisabled("%s", T("Factors - this case vs the pattern:"));
+						for (const auto& f : m_Compare.Factors)
+						{
+							ImVec4 col(0.72f, 0.72f, 0.72f, 1.0f);
+							if (f.Rating.find("dominant") != std::string::npos) col = ImVec4(0.95f, 0.60f, 0.35f, 1.0f);
+							else if (f.Rating.find("present") != std::string::npos) col = ImVec4(0.60f, 0.82f, 0.98f, 1.0f);
+							else if (f.Rating.find("absent")  != std::string::npos) col = ImVec4(0.55f, 0.55f, 0.55f, 1.0f);
+							ImGui::PushStyleColor(ImGuiCol_Text, col);
+							ImGui::TextWrapped("[%s] %s", f.Rating.c_str(), f.Name.c_str());
+							ImGui::PopStyleColor();
+							if (!f.Note.empty()) ImGui::TextWrapped("    %s", f.Note.c_str());
+							ImGui::Spacing();
+						}
+					}
+					if (!m_Compare.Synthesis.empty())
+					{
+						ImGui::Separator();
+						ImGui::TextWrapped("%s", m_Compare.Synthesis.c_str());
+					}
+				}
+				ImGui::EndChild();
+			}
+		}
+		else if (m_ConceptTab == 7)
+		{
+			// M175: geo-temporal story playback. Lazy-generate on first open for
+			// this subject; guard the single LLM slot against Study/Compare.
+			if (m_StorySubject != m_Concept.Subject &&
+			    m_StoryState   != FetchState::Loading &&
+			    m_StudyState   != FetchState::Loading &&
+			    m_CompareState != FetchState::Loading)
+				RunStory(m_Concept.Subject);
+
+			if (m_StoryState == FetchState::Loading)
+				ImGui::TextDisabled("%s", T("building story..."));
+			else if (m_StoryState == FetchState::Failed)
+			{
+				ImGui::TextDisabled("%s", T("(story needs AI)"));
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("Retry##story"))) m_StorySubject.clear();
+			}
+			else if (!m_Story.HasStory())
+				ImGui::TextDisabled("%s", T("(no story)"));
+			else
+			{
+				if (ImGui::SmallButton(m_Story.Playing() ? T("Pause##story") : T("Play##story")))
+					m_Story.Toggle();
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("Prev##story"))) m_Story.Prev();
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("Next##story"))) m_Story.Next();
+				ImGui::SameLine();
+				if (ImGui::SmallButton(T("Restart##story"))) { m_Story.Restart(); m_Story.Play(); }
+
+				ImGui::Text("%d / %d", m_Story.Index() + 1, m_Story.Count());
+				ImGui::ProgressBar(m_Story.BeatProgress(), ImVec2(-1.0f, 4.0f), "");
+				ImGui::Separator();
+
+				if (ImGui::BeginChild("##storybeats", ImVec2(0.0f, 0.0f), true))
+				{
+					const auto& st = m_Story.GetStory();
+					for (int i = 0; i < (int)st.Beats.size(); ++i)
+					{
+						const auto& b = st.Beats[i];
+						const bool cur = (i == m_Story.Index());
+						std::string yr;
+						if (b.Year < 0)      yr = std::to_string(-b.Year) + " BCE";
+						else if (b.Year > 0) yr = std::to_string(b.Year);
+						std::string lbl = (cur ? "> " : "   ") + yr + "  " +
+							LD(b.Title) + "##storybeat" + std::to_string(i);
+						if (cur) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.95f, 0.82f, 0.35f, 1.0f));
+						if (ImGui::Selectable(lbl.c_str(), cur))
+						{
+							while (m_Story.Index() < i) m_Story.Next();
+							while (m_Story.Index() > i) m_Story.Prev();
+							m_Story.Pause();
+						}
+						if (cur) ImGui::PopStyleColor();
+						if (cur && !b.Text.empty())
+						{
+							ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.80f, 0.84f, 0.90f, 1.0f));
+							ImGui::TextWrapped("    %s", LD(b.Text).c_str());
+							ImGui::PopStyleColor();
+						}
 					}
 				}
 				ImGui::EndChild();
@@ -1287,14 +1594,28 @@ namespace HistoricalMap {
 			}
 		}
 
-		ImGui::End();
+		ImGui::EndChild();
 
 		// Deferred drill-in (set by a node's ">>" button) — safe now that the
 		// draw pass that iterates m_Concept.Edges has finished.
+		// M177: go back one concept (pop the back-stack; do NOT re-push).
+		if (!m_ConceptBackPending.empty())
+		{
+			std::string prev = m_ConceptBackPending; m_ConceptBackPending.clear();
+			if (!m_ConceptHistory.empty()) m_ConceptHistory.pop_back();
+			RunConceptLens(prev, /*asBase=*/true, /*pushHistory=*/false);
+		}
 		if (!m_ConceptPending.empty())
 		{
 			std::string sub = m_ConceptPending; m_ConceptPending.clear();
 			RunConceptLens(sub);
+		}
+		// M168: deferred scoped re-run - asBase=false keeps m_ConceptBase fixed so
+		// repeated focuses don't stack ("battles in philosophers in ...").
+		if (!m_ConceptRefinePending.empty())
+		{
+			std::string s = m_ConceptRefinePending; m_ConceptRefinePending.clear();
+			RunConceptLens(s, /*asBase=*/false);
 		}
 	}
 

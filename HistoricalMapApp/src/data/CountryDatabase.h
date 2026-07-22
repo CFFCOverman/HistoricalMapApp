@@ -23,6 +23,17 @@ namespace HistoricalMap {
 		std::string Currency;
 		std::vector<std::string> Languages;
 		LatLon      Location;      // representative point (near capital/centroid)
+		int         StartYear = 0; // M170: polity span; 0/0 = timeless present-day country
+		int         EndYear   = 0;
+		bool        FromAi    = false; // lens-ingested polity (vs curated present-day)
+
+		// Timeless present-day countries (0,0) always exist; lens polities with a
+		// span exist only within [StartYear, EndYear] (EndYear 0 = still ongoing).
+		bool ExistsAt(int year) const
+		{
+			if (StartYear == 0 && EndYear == 0) return true;
+			return year >= StartYear && (EndYear == 0 || year <= EndYear);
+		}
 	};
 
 	class CountryDatabase
@@ -31,6 +42,20 @@ namespace HistoricalMap {
 		void Set(std::vector<Country> v) { m_Countries = std::move(v); }
 		const std::vector<Country>& All() const { return m_Countries; }
 		bool Empty() const { return m_Countries.empty(); }
+
+		// M167: append (idempotent by name) - for lens-ingested countries/polities.
+		int Append(const std::vector<Country>& more)
+		{
+			int added = 0;
+			for (const auto& c : more)
+			{
+				bool dup = false;
+				for (const auto& have : m_Countries)
+					if (have.Name == c.Name) { dup = true; break; }
+				if (!dup) { m_Countries.push_back(c); ++added; }
+			}
+			return added;
+		}
 
 		// Nearest country centroid to a lat/lon within a radius (equirectangular
 		// degrees). Used to resolve a globe click to a present-day country even
